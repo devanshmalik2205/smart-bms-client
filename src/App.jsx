@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { healthCheck } from './services/api';
+
 import { 
   Building2, ShieldCheck, CarFront, Users, Wrench, 
   MessageSquare, BarChart3, LogOut, LayoutDashboard, 
@@ -308,6 +310,12 @@ const Dashboard = ({ user, onLogout }) => {
 
 export default function App() {
   const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    healthCheck()
+      .then(data => console.log("Backend Connected:", data))
+      .catch(err => console.error("Backend Error:", err));
+  }, []);
 
   if (!user) {
     return <LoginScreen onLogin={setUser} />;
