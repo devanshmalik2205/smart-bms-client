@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Building2, ShieldCheck, CarFront, Users, Wrench, 
   MessageSquare, BarChart3, LogOut, LayoutDashboard, 
-  ChevronRight, Bell, Search, Loader2
+  ChevronRight, Bell, Search, Loader2, Sun, Moon
 } from 'lucide-react';
 
 // --- RBAC FEATURE MATRIX ---
@@ -106,37 +106,38 @@ const FEATURE_MODULES = [
 ];
 
 // --- ISOMETRIC CUBE SVG HELPER ---
-const IsometricCube = ({ x, y, color = 'white', scale = 1 }) => {
-  // Define color palettes based on the requested theme
+const IsometricCube = ({ x, y, color = 'white', scale = 1, isDark = false, className = '', style = {} }) => {
+  const strokeColor = isDark ? '#475569' : '#27272a';
+  const gridStroke = isDark ? '#334155' : '#e4e4e7';
+  
+  // High contrast palettes for perfect light/dark mode visibility
   const palettes = {
-    white: { top: '#ffffff', left: '#f4f4f5', right: '#e4e4e7', stroke: '#18181b' },
-    orange: { top: '#fbd38d', left: '#f6ad55', right: '#dd6b20', stroke: '#18181b' },
-    green: { top: '#9ae6b4', left: '#68d391', right: '#38a169', stroke: '#18181b' },
-    maroon: { top: '#f687b3', left: '#d53f8c', right: '#97266d', stroke: '#18181b' },
-    grid: { top: 'transparent', left: 'transparent', right: 'transparent', stroke: '#d4d4d8' }
+    white: { top: isDark ? '#334155' : '#ffffff', left: isDark ? '#1e293b' : '#f4f4f5', right: isDark ? '#0f172a' : '#e4e4e7', stroke: strokeColor },
+    orange: { top: '#fbd38d', left: '#f6ad55', right: '#dd6b20', stroke: strokeColor },
+    green: { top: '#9ae6b4', left: '#68d391', right: '#38a169', stroke: strokeColor },
+    maroon: { top: '#f687b3', left: '#d53f8c', right: '#97266d', stroke: strokeColor },
+    grid: { top: 'transparent', left: 'transparent', right: 'transparent', stroke: gridStroke }
   };
   
   const p = palettes[color];
-  // Base dimensions for isometric grid (width: 40, height: 20 per face)
   const w = 40 * scale;
   const h = 20 * scale;
   const depth = 45 * scale;
 
   return (
-    <g transform={`translate(${x}, ${y})`} strokeLinejoin="round">
-      {/* Right Face */}
-      <polygon points={`${w},0 ${w},${depth} 0,${depth+h} 0,${h}`} fill={p.right} stroke={p.stroke} strokeWidth={color === 'grid' ? 1 : 1.5} />
-      {/* Left Face */}
-      <polygon points={`${-w},0 ${-w},${depth} 0,${depth+h} 0,${h}`} fill={p.left} stroke={p.stroke} strokeWidth={color === 'grid' ? 1 : 1.5} />
-      {/* Top Face */}
-      <polygon points={`0,0 ${w},${-h} 0,${-h*2} ${-w},${-h}`} fill={p.top} stroke={p.stroke} strokeWidth={color === 'grid' ? 1 : 1.5} />
+    <g transform={`translate(${x}, ${y})`}>
+      <g strokeLinejoin="round" className={className} style={style}>
+        <polygon points={`${w},0 ${w},${depth} 0,${depth+h} 0,${h}`} fill={p.right} stroke={p.stroke} strokeWidth={color === 'grid' ? 1 : 1.5} />
+        <polygon points={`${-w},0 ${-w},${depth} 0,${depth+h} 0,${h}`} fill={p.left} stroke={p.stroke} strokeWidth={color === 'grid' ? 1 : 1.5} />
+        <polygon points={`0,0 ${w},${-h} 0,${-h*2} ${-w},${-h}`} fill={p.top} stroke={p.stroke} strokeWidth={color === 'grid' ? 1 : 1.5} />
+      </g>
     </g>
   );
 };
 
 // --- COMPONENTS ---
 
-const LoginScreen = ({ onLogin }) => {
+const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -171,39 +172,78 @@ const LoginScreen = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] flex items-center justify-center p-4 sm:p-8 font-sans selection:bg-slate-200">
-      <div className="bg-white rounded-[2rem] shadow-2xl shadow-slate-200/50 w-full max-w-6xl min-h-[650px] flex flex-col md:flex-row overflow-hidden border border-slate-100 relative">
+    <div className={`h-screen w-full overflow-hidden flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans transition-colors duration-300 ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
+      
+      {/* CSS For Complex Isometric Animations */}
+      <style>
+        {`
+          @keyframes cubeUp {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+          }
+          @keyframes cubeDown {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(12px); }
+          }
+          @keyframes cubeIsoRight {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(12px, -6px); }
+          }
+          @keyframes cubeIsoLeft {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(-12px, -6px); }
+          }
+          .cube-anim-up { animation: cubeUp 4s ease-in-out infinite; }
+          .cube-anim-down { animation: cubeDown 4.5s ease-in-out infinite; }
+          .cube-anim-right { animation: cubeIsoRight 5s ease-in-out infinite; }
+          .cube-anim-left { animation: cubeIsoLeft 5.5s ease-in-out infinite; }
+        `}
+      </style>
+
+      {/* Main Container */}
+      <div className={`rounded-[2rem] shadow-2xl w-full max-w-6xl h-full max-h-[750px] flex flex-col md:flex-row overflow-hidden border relative transition-colors duration-300 ${isDark ? 'bg-slate-900 shadow-black/60 border-slate-800' : 'bg-white shadow-slate-300/50 border-slate-200'}`}>
         
         {/* Left Side: Clean Form */}
-        <div className="w-full md:w-5/12 p-10 md:p-16 lg:p-20 flex flex-col justify-center relative z-10 bg-white">
+        <div className={`w-full md:w-5/12 p-8 md:p-12 lg:p-16 flex flex-col justify-center relative z-10 overflow-y-auto transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
           
-          {/* Minimalist Logo */}
-          <div className="flex items-center mb-16">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12" stroke="#18181B" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M12 2V12L19 19" stroke="#E11D48" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          {/* Theme Toggle Button */}
+          <div className="flex items-center mb-8 lg:mb-10">
+            <button 
+              onClick={toggleTheme}
+              className={`p-2.5 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 border ${
+                isDark 
+                  ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 border-slate-700' 
+                  : 'bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200 border-transparent'
+              }`}
+              aria-label="Toggle Dark Mode"
+            >
+              {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            </button>
           </div>
 
-          <h1 className="text-[2.25rem] leading-[1.15] font-extrabold text-slate-900 tracking-tight mb-12">
-            Sign in to Smart BMS<br />Analysis Dashboard
+          <h1 className={`text-[2rem] lg:text-[2.25rem] leading-[1.15] font-extrabold tracking-tight mb-8 lg:mb-10 transition-colors duration-300 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            Sign in to Smart BMS Dashboard
           </h1>
 
-          <form onSubmit={handleLogin} className="space-y-8">
+          <form onSubmit={handleLogin} className="space-y-6">
             {error && (
-              <div className="text-red-500 text-sm font-medium">
+              <div className={`px-4 py-3 rounded-xl text-sm font-medium border ${isDark ? 'text-red-400 bg-red-900/20 border-red-800/50' : 'text-red-600 bg-red-50 border-red-100'}`}>
                 {error}
               </div>
             )}
 
             <div className="relative">
-              <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
+              <label className={`block text-[11px] font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 Email Address
               </label>
               <input
                 type="email"
                 required
-                className="w-full border-0 border-b-2 border-slate-200 focus:border-slate-900 focus:ring-0 px-0 py-2 text-slate-900 bg-transparent placeholder-slate-300 font-medium text-base transition-colors"
+                className={`w-full border-0 border-b-2 focus:ring-0 px-0 py-2 bg-transparent font-medium text-base transition-colors ${
+                  isDark 
+                    ? 'border-slate-700 focus:border-white text-white placeholder-slate-600' 
+                    : 'border-slate-200 focus:border-slate-900 text-slate-900 placeholder-slate-300'
+                }`}
                 placeholder="peter.parker@mail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -211,13 +251,17 @@ const LoginScreen = ({ onLogin }) => {
             </div>
 
             <div className="relative">
-              <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
+              <label className={`block text-[11px] font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 Password
               </label>
               <input
                 type="password"
                 required
-                className="w-full border-0 border-b-2 border-slate-200 focus:border-slate-900 focus:ring-0 px-0 py-2 text-slate-900 bg-transparent placeholder-slate-300 font-medium text-base transition-colors"
+                className={`w-full border-0 border-b-2 focus:ring-0 px-0 py-2 bg-transparent font-medium text-base transition-colors ${
+                  isDark 
+                    ? 'border-slate-700 focus:border-white text-white placeholder-slate-600' 
+                    : 'border-slate-200 focus:border-slate-900 text-slate-900 placeholder-slate-300'
+                }`}
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -228,9 +272,13 @@ const LoginScreen = ({ onLogin }) => {
               <input
                 id="remember_me"
                 type="checkbox"
-                className="h-4 w-4 text-slate-900 border-slate-300 rounded focus:ring-slate-900 focus:ring-offset-0 cursor-pointer"
+                className={`h-4 w-4 bg-transparent rounded cursor-pointer transition-colors focus:ring-offset-0 ${
+                  isDark 
+                    ? 'text-white border-slate-600 focus:ring-white' 
+                    : 'text-slate-900 border-slate-300 focus:ring-slate-900'
+                }`}
               />
-              <label htmlFor="remember_me" className="ml-2 block text-xs text-slate-500 font-medium cursor-pointer">
+              <label htmlFor="remember_me" className={`ml-2 block text-xs font-medium cursor-pointer ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 Remember me
               </label>
             </div>
@@ -239,7 +287,11 @@ const LoginScreen = ({ onLogin }) => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="bg-[#18181B] hover:bg-black text-white px-8 py-3.5 rounded-full text-sm font-semibold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center shadow-lg shadow-slate-900/20"
+                className={`px-8 py-3.5 rounded-full text-sm font-bold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${
+                  isDark 
+                    ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-100' 
+                    : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'
+                }`}
               >
                 {isLoading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null}
                 {isLoading ? 'Signing in...' : 'Sign in'}
@@ -249,69 +301,73 @@ const LoginScreen = ({ onLogin }) => {
         </div>
 
         {/* Right Side: Isometric Illustration */}
-        <div className="hidden md:flex w-7/12 bg-[#FAFAFA] items-center justify-center relative overflow-hidden border-l border-slate-100">
-          {/* Subtle background radial gradient for depth */}
-          <div className="absolute inset-0 bg-radial-gradient from-white to-transparent opacity-60"></div>
+        <div className={`hidden md:flex w-7/12 items-center justify-center relative overflow-hidden border-l transition-colors duration-300 ${
+          isDark ? 'bg-slate-800/40 border-slate-800' : 'bg-slate-50 border-slate-100'
+        }`}>
           
-          <svg className="w-full h-full max-w-[800px]" viewBox="-300 -200 600 500" xmlns="http://www.w3.org/2000/svg">
-            <g transform="translate(0, 50)">
-              {/* --- BACKGROUND GRID --- */}
-              <g opacity="0.4">
-                <IsometricCube x={0} y={150} scale={3.5} color="grid" />
-                <path d="M-140,150 L-140,250 M140,150 L140,250 M-70,115 L-70,215 M70,115 L70,215 M0,80 L0,180" stroke="#d4d4d8" strokeWidth="1" />
-                <path d="M-140,250 L0,320 L140,250" stroke="#d4d4d8" fill="none" strokeWidth="1"/>
-                <path d="M-70,215 L0,250 L70,215" stroke="#d4d4d8" fill="none" strokeWidth="1"/>
-                {/* Circuit board traces */}
-                <path d="M-180,180 L-140,200 L-140,220" fill="none" stroke="#a1a1aa" strokeWidth="1.5" strokeLinejoin="round"/>
-                <circle cx="-140" cy="220" r="2" fill="#a1a1aa" />
-                <path d="M180,120 L120,150 L120,180" fill="none" stroke="#a1a1aa" strokeWidth="1.5" strokeLinejoin="round"/>
-                <circle cx="120" cy="180" r="2" fill="#a1a1aa" />
-              </g>
+          {/* Responsive SVG Container */}
+          <div className="w-full h-full max-w-[800px] flex items-center justify-center p-8">
+            <svg viewBox="-300 -200 600 500" className="w-full h-auto drop-shadow-2xl" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+              <g transform="translate(0, 50)">
+                {/* --- BACKGROUND GRID --- */}
+                <g opacity={isDark ? "0.6" : "0.5"}>
+                  <IsometricCube x={0} y={150} scale={3.5} color="grid" isDark={isDark} />
+                  <path d="M-140,150 L-140,250 M140,150 L140,250 M-70,115 L-70,215 M70,115 L70,215 M0,80 L0,180" stroke={isDark ? '#475569' : '#cbd5e1'} strokeWidth="1" />
+                  <path d="M-140,250 L0,320 L140,250" stroke={isDark ? '#475569' : '#cbd5e1'} fill="none" strokeWidth="1"/>
+                  <path d="M-70,215 L0,250 L70,215" stroke={isDark ? '#475569' : '#cbd5e1'} fill="none" strokeWidth="1"/>
+                  {/* Circuit board traces */}
+                  <path d="M-180,180 L-140,200 L-140,220" fill="none" stroke={isDark ? '#64748b' : '#94a3b8'} strokeWidth="1.5" strokeLinejoin="round"/>
+                  <circle cx="-140" cy="220" r="2" fill={isDark ? '#64748b' : '#94a3b8'} />
+                  <path d="M180,120 L120,150 L120,180" fill="none" stroke={isDark ? '#64748b' : '#94a3b8'} strokeWidth="1.5" strokeLinejoin="round"/>
+                  <circle cx="120" cy="180" r="2" fill={isDark ? '#64748b' : '#94a3b8'} />
+                </g>
 
-              {/* --- BASE CUBES (WHITE/GREY) --- */}
-              {/* Bottom Layer */}
-              <IsometricCube x={0} y={120} color="white" />
-              <IsometricCube x={-40} y={100} color="white" />
-              <IsometricCube x={40} y={100} color="white" />
-              <IsometricCube x={-80} y={80} color="white" />
-              <IsometricCube x={0} y={80} color="white" />
-              <IsometricCube x={80} y={80} color="white" />
-              
-              {/* Middle Layer */}
-              <IsometricCube x={-40} y={55} color="white" />
-              <IsometricCube x={0} y={75} color="white" />
-              <IsometricCube x={40} y={55} color="white" />
-              <IsometricCube x={0} y={35} color="white" />
-
-              {/* --- FLOATING ACCENT CUBES --- */}
-              <g transform="translate(-160, 160)">
-                <IsometricCube x={0} y={0} color="white" />
-                <IsometricCube x={40} y={-20} color="white" />
-                <IsometricCube x={0} y={-45} color="green" /> {/* Green Accent */}
-              </g>
-
-              <g transform="translate(180, 140)">
-                <IsometricCube x={0} y={0} color="maroon" /> {/* Maroon Accent */}
-              </g>
-
-              {/* --- TOP CUBES (ORANGE CLUSTER) --- */}
-              <g transform="translate(0, -20)">
-                {/* Connecting lines from base to top cluster */}
-                <path d="M-40,55 L-40,0 M40,55 L40,0 M0,35 L0,-20 M0,75 L0,20" stroke="#d4d4d8" strokeWidth="1.5" strokeDasharray="4 4" />
+                {/* --- STATIC BASE CUBES (WHITE/GREY) --- */}
+                {/* Bottom Layer */}
+                <IsometricCube x={0} y={120} color="white" isDark={isDark} />
+                <IsometricCube x={-40} y={100} color="white" isDark={isDark} />
+                <IsometricCube x={40} y={100} color="white" isDark={isDark} />
+                <IsometricCube x={-80} y={80} color="white" isDark={isDark} />
+                <IsometricCube x={0} y={80} color="white" isDark={isDark} />
+                <IsometricCube x={80} y={80} color="white" isDark={isDark} />
                 
-                <IsometricCube x={-40} y={0} color="orange" />
-                <IsometricCube x={0} y={20} color="orange" />
-                <IsometricCube x={40} y={0} color="orange" />
+                {/* Middle Layer (Animated in different directions) */}
+                <IsometricCube x={-40} y={55} color="white" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.2s' }} />
+                <IsometricCube x={0} y={75} color="white" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.5s' }} />
+                <IsometricCube x={40} y={55} color="white" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.2s' }} />
+                <IsometricCube x={0} y={35} color="white" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.8s' }} />
+
+                {/* --- FLOATING ACCENT CUBES --- */}
+                <g transform="translate(-160, 160)">
+                  <IsometricCube x={0} y={0} color="white" isDark={isDark} className="cube-anim-up" />
+                  <IsometricCube x={40} y={-20} color="white" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1s' }} />
+                  <IsometricCube x={0} y={-45} color="green" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.5s' }} />
+                </g>
+
+                <g transform="translate(180, 140)">
+                  <IsometricCube x={0} y={0} color="maroon" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.3s' }} />
+                </g>
+
+                {/* --- TOP CUBES (ORANGE CLUSTER) --- */}
+                <g transform="translate(0, -20)">
+                  {/* Connecting dashed lines from base to top cluster */}
+                  <path d="M-40,55 L-40,0 M40,55 L40,0 M0,35 L0,-20 M0,75 L0,20" stroke={isDark ? '#475569' : '#cbd5e1'} strokeWidth="1.5" strokeDasharray="4 4" />
+                  
+                  {/* Dynamic Orange Cubes */}
+                  <IsometricCube x={-40} y={0} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.1s' }} />
+                  <IsometricCube x={0} y={20} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.5s' }} />
+                  <IsometricCube x={40} y={0} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.8s' }} />
+                  
+                  <IsometricCube x={-40} y={-45} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.4s' }} />
+                  <IsometricCube x={0} y={-25} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '2.1s' }} />
+                  <IsometricCube x={40} y={-45} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '1.2s' }} />
+                  
+                  <IsometricCube x={0} y={-70} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.6s' }} />
+                </g>
                 
-                <IsometricCube x={-40} y={-45} color="orange" />
-                <IsometricCube x={0} y={-25} color="orange" />
-                <IsometricCube x={40} y={-45} color="orange" />
-                
-                <IsometricCube x={0} y={-70} color="orange" />
               </g>
-              
-            </g>
-          </svg>
+            </svg>
+          </div>
         </div>
 
       </div>
@@ -319,7 +375,7 @@ const LoginScreen = ({ onLogin }) => {
   );
 };
 
-const Dashboard = ({ user, onLogout }) => {
+const Dashboard = ({ user, onLogout, isDark }) => {
   const allowedModules = FEATURE_MODULES.map(module => ({
     ...module,
     features: module.features.filter(f => f.roles.includes(user.roleCode))
@@ -329,27 +385,28 @@ const Dashboard = ({ user, onLogout }) => {
 
   if (!activeModule) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className={`min-h-screen flex items-center justify-center transition-colors ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
         <div className="text-center">
-          <ShieldCheck className="mx-auto h-12 w-12 text-slate-400 mb-4" />
-          <h2 className="text-xl font-bold text-slate-700">Access Denied</h2>
-          <p className="text-slate-500 mb-4">Your role ({user.roleName}) has no authorized features.</p>
-          <button onClick={onLogout} className="text-blue-600 hover:underline">Return to Login</button>
+          <ShieldCheck className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
+          <h2 className="text-xl font-bold mb-2">Access Denied</h2>
+          <p className={`mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Your role ({user.roleName}) has no authorized features.</p>
+          <button onClick={onLogout} className="text-blue-500 hover:underline">Return to Login</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 flex">
-      {/* Sidebar */}
-      <aside className="w-64 bg-slate-900 text-white flex flex-col hidden md:flex">
-        <div className="h-16 flex items-center px-6 border-b border-slate-800">
+    <div className={`min-h-screen flex transition-colors duration-300 ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
+      
+      {/* Sidebar - Explicit JS themes */}
+      <aside className={`w-64 flex-col hidden md:flex border-r transition-colors duration-300 ${isDark ? 'bg-[#0f172a] border-slate-800 text-white' : 'bg-slate-900 border-slate-900 text-white'}`}>
+        <div className={`h-16 flex items-center px-6 border-b ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
           <Building2 className="h-6 w-6 text-blue-400 mr-3" />
           <span className="text-lg font-bold tracking-wide">Smart BMS</span>
         </div>
         
-        <div className="p-4 border-b border-slate-800">
+        <div className={`p-4 border-b ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
           <div className="flex items-center space-x-3">
             <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold uppercase shrink-0">
               {user.name.charAt(0)}
@@ -372,8 +429,8 @@ const Dashboard = ({ user, onLogout }) => {
                 onClick={() => setActiveModule(module)}
                 className={`w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
                   isActive 
-                    ? 'bg-blue-600 text-white' 
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' 
+                    : `text-slate-300 hover:text-white ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-800'}`
                 }`}
               >
                 <Icon className={`mr-3 h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
@@ -383,10 +440,10 @@ const Dashboard = ({ user, onLogout }) => {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800">
+        <div className={`p-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
           <button 
             onClick={onLogout}
-            className="flex items-center w-full px-3 py-2 text-sm font-medium text-slate-300 rounded-lg hover:bg-slate-800 hover:text-white transition-colors"
+            className={`flex items-center w-full px-3 py-2 text-sm font-medium text-slate-300 rounded-lg hover:text-white transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-800'}`}
           >
             <LogOut className="mr-3 h-5 w-5 shrink-0 text-slate-400" />
             Sign out
@@ -396,11 +453,12 @@ const Dashboard = ({ user, onLogout }) => {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
+        
         {/* Header */}
-        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shrink-0">
+        <header className={`h-16 border-b flex items-center justify-between px-6 shrink-0 transition-colors duration-300 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex items-center">
-            <h1 className="text-xl font-semibold text-slate-800 flex items-center">
-              <LayoutDashboard className="mr-2 h-5 w-5 text-slate-500" />
+            <h1 className={`text-xl font-semibold flex items-center ${isDark ? 'text-white' : 'text-slate-800'}`}>
+              <LayoutDashboard className={`mr-2 h-5 w-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
               Platform Overview
             </h1>
           </div>
@@ -410,55 +468,58 @@ const Dashboard = ({ user, onLogout }) => {
               <input 
                 type="text" 
                 placeholder="Search..." 
-                className="pl-9 pr-4 py-1.5 border border-slate-300 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50 w-64"
+                className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-64 transition-colors ${
+                  isDark ? 'border-slate-700 bg-slate-800 text-white' : 'border-slate-300 bg-slate-50 text-slate-900'
+                }`}
               />
             </div>
-            <button className="text-slate-400 hover:text-slate-600 relative">
+            <button className={`relative ${isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-400 hover:text-slate-600'}`}>
               <Bell className="h-5 w-5" />
             </button>
           </div>
         </header>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-auto p-8 bg-slate-50">
+        <div className="flex-1 overflow-auto p-8">
           <div className="max-w-5xl mx-auto">
             
             <div className="mb-8">
-              <h2 className="text-2xl font-bold text-slate-900">Welcome, {user.name}</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                You are securely logged in as a <span className="font-medium text-slate-700">{user.roleName}</span>. 
+              <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Welcome, {user.name}</h2>
+              <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                You are securely logged in as a <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{user.roleName}</span>. 
                 Your dashboard has been dynamically filtered to show only the features you are authorized to access.
               </p>
             </div>
 
             {/* Feature List for Active Module */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="px-6 py-5 border-b border-slate-200 flex items-center bg-slate-50/50">
+            <div className={`rounded-2xl shadow-sm border overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div className={`px-6 py-5 border-b flex items-center ${isDark ? 'border-slate-800 bg-slate-800/30' : 'border-slate-200 bg-slate-50/50'}`}>
                 <div className={`p-2 rounded-lg ${activeModule.color} text-white mr-4`}>
                   <activeModule.icon className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">{activeModule.title}</h3>
-                  <p className="text-sm text-slate-500">{activeModule.features.length} authorized features in this module</p>
+                  <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
+                  <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{activeModule.features.length} authorized features in this module</p>
                 </div>
               </div>
-              <ul className="divide-y divide-slate-100">
+              <ul className={`divide-y ${isDark ? 'divide-slate-800/50' : 'divide-slate-100'}`}>
                 {activeModule.features.map((feature, idx) => (
-                  <li key={idx} className="px-6 py-4 flex items-center hover:bg-slate-50 transition-colors group cursor-pointer">
+                  <li key={idx} className={`px-6 py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
                     <div className="flex-shrink-0 mr-4">
-                      <div className="h-8 w-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 font-semibold text-sm">
+                      <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-semibold text-sm ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>
                         {idx + 1}
                       </div>
                     </div>
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-slate-900">{feature.name}</p>
+                      <p className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>{feature.name}</p>
                       <p className="text-xs text-slate-500 mt-0.5">Feature deployment scheduled for next stage</p>
                     </div>
-                    <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-blue-500 transition-colors" />
+                    <ChevronRight className={`h-5 w-5 transition-colors ${isDark ? 'text-slate-600 group-hover:text-blue-400' : 'text-slate-300 group-hover:text-blue-500'}`} />
                   </li>
                 ))}
               </ul>
             </div>
+
           </div>
         </div>
       </main>
@@ -468,10 +529,27 @@ const Dashboard = ({ user, onLogout }) => {
 
 export default function App() {
   const [user, setUser] = useState(null);
+  
+  // Track theme preference using local state.
+  const [isDark, setIsDark] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    return false;
+  });
 
-  if (!user) {
-    return <LoginScreen onLogin={setUser} />;
-  }
+  const toggleTheme = () => {
+    setIsDark(!isDark);
+  };
 
-  return <Dashboard user={user} onLogout={() => setUser(null)} />;
+  return (
+    // Top level wrapper to ensure CSS variables pass down if needed, but styling relies primarily on explicit props now
+    <div className={isDark ? 'dark' : ''}>
+      {!user ? (
+        <LoginScreen onLogin={setUser} isDark={isDark} toggleTheme={toggleTheme} />
+      ) : (
+        <Dashboard user={user} onLogout={() => setUser(null)} isDark={isDark} />
+      )}
+    </div>
+  );
 }
