@@ -5,7 +5,8 @@ import {
   ChevronRight, Lock, Mail, Bell, Search, Loader2
 } from 'lucide-react';
 
-// --- RBAC CONFIGURATION ---
+// --- RBAC FEATURE MATRIX ---
+// Mapped exactly from the "Finalized Features List" document
 
 const FEATURE_MODULES = [
   {
@@ -37,7 +38,7 @@ const FEATURE_MODULES = [
       { name: 'Access Permission Management', roles: ['SA', 'SM', 'SS'] },
       { name: 'Access Logging', roles: ['SA', 'SM', 'SS'] },
       { name: 'Security Incident Management', roles: ['SA', 'SM', 'SS'] },
-      { name: 'Emergency Alert System', roles: ['SA', 'CEO', 'BM', 'SM'] },
+      { name: 'Emergency Alert System', roles: ['SA', 'CEO', 'BM', 'SM'] }
     ]
   },
   {
@@ -82,6 +83,7 @@ const FEATURE_MODULES = [
     icon: MessageSquare,
     color: 'bg-teal-500',
     features: [
+      // "All Users" translates to all listed role codes
       { name: 'Messaging System', roles: ['SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
       { name: 'Notification Center', roles: ['SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
       { name: 'Knowledge Base', roles: ['SA', 'HR', 'IT', 'EMP'] }
@@ -120,7 +122,7 @@ const LoginScreen = ({ onLogin }) => {
     setIsLoading(true);
 
     try {
-      // Connects to the local backend during dev, or Render URL in production
+      // Points to Render backend / Localhost depending on .env
       const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
       const response = await fetch(`${apiUrl}/api/auth/login`, {
         method: 'POST',
@@ -136,6 +138,7 @@ const LoginScreen = ({ onLogin }) => {
         setError(data.error || 'Invalid credentials.');
       }
     } catch (err) {
+      console.error(err);
       setError('Failed to connect to the server. Is the backend running?');
     } finally {
       setIsLoading(false);
@@ -164,6 +167,7 @@ const LoginScreen = ({ onLogin }) => {
                 {error}
               </div>
             )}
+
             <div>
               <label className="block text-sm font-medium text-slate-700">Email address</label>
               <div className="mt-1 relative rounded-md shadow-sm">
@@ -174,7 +178,7 @@ const LoginScreen = ({ onLogin }) => {
                   type="email"
                   required
                   className="focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 sm:text-sm border-slate-300 rounded-lg border py-2"
-                  placeholder="admin@techpark.com"
+                  placeholder="name@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -216,7 +220,7 @@ const LoginScreen = ({ onLogin }) => {
 };
 
 const Dashboard = ({ user, onLogout }) => {
-  // Filter modules based on user role RBAC BEFORE setting initial state
+  // --- CORE RBAC LOGIC: Filter modules AND features based on user.roleCode ---
   const allowedModules = FEATURE_MODULES.map(module => ({
     ...module,
     features: module.features.filter(f => f.roles.includes(user.roleCode))
@@ -230,7 +234,7 @@ const Dashboard = ({ user, onLogout }) => {
         <div className="text-center">
           <ShieldCheck className="mx-auto h-12 w-12 text-slate-400 mb-4" />
           <h2 className="text-xl font-bold text-slate-700">Access Denied</h2>
-          <p className="text-slate-500 mb-4">You do not have permission to view any modules.</p>
+          <p className="text-slate-500 mb-4">Your role ({user.roleName}) has no authorized features.</p>
           <button onClick={onLogout} className="text-blue-600 hover:underline">Return to Login</button>
         </div>
       </div>
@@ -248,10 +252,10 @@ const Dashboard = ({ user, onLogout }) => {
         
         <div className="p-4 border-b border-slate-800">
           <div className="flex items-center space-x-3">
-            <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold uppercase">
+            <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold uppercase shrink-0">
               {user.name.charAt(0)}
             </div>
-            <div>
+            <div className="overflow-hidden">
               <p className="text-sm font-medium truncate">{user.name}</p>
               <p className="text-xs text-slate-400 truncate">{user.roleName}</p>
             </div>
@@ -259,7 +263,7 @@ const Dashboard = ({ user, onLogout }) => {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-          <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Modules</p>
+          <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Authorized Modules</p>
           {allowedModules.map((module) => {
             const Icon = module.icon;
             const isActive = activeModule.id === module.id;
@@ -273,7 +277,7 @@ const Dashboard = ({ user, onLogout }) => {
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
-                <Icon className={`mr-3 h-5 w-5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                <Icon className={`mr-3 h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                 {module.title}
               </button>
             );
@@ -285,7 +289,7 @@ const Dashboard = ({ user, onLogout }) => {
             onClick={onLogout}
             className="flex items-center w-full px-3 py-2 text-sm font-medium text-slate-300 rounded-lg hover:bg-slate-800 hover:text-white transition-colors"
           >
-            <LogOut className="mr-3 h-5 w-5 text-slate-400" />
+            <LogOut className="mr-3 h-5 w-5 shrink-0 text-slate-400" />
             Sign out
           </button>
         </div>
@@ -312,7 +316,6 @@ const Dashboard = ({ user, onLogout }) => {
             </div>
             <button className="text-slate-400 hover:text-slate-600 relative">
               <Bell className="h-5 w-5" />
-              <span className="absolute top-0 right-0 block h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"></span>
             </button>
           </div>
         </header>
@@ -321,12 +324,11 @@ const Dashboard = ({ user, onLogout }) => {
         <div className="flex-1 overflow-auto p-8 bg-slate-50">
           <div className="max-w-5xl mx-auto">
             
-            {/* Greeting */}
             <div className="mb-8">
-              <h2 className="text-2xl font-bold text-slate-900">Welcome back, {user.name}</h2>
+              <h2 className="text-2xl font-bold text-slate-900">Welcome, {user.name}</h2>
               <p className="mt-1 text-sm text-slate-500">
-                You are logged in as <span className="font-medium text-slate-700">{user.roleName}</span>. 
-                Based on your authorized role, you only have access to the features listed below.
+                You are securely logged in as a <span className="font-medium text-slate-700">{user.roleName}</span>. 
+                Your dashboard has been dynamically filtered to show only the features you are authorized to access.
               </p>
             </div>
 
@@ -338,7 +340,7 @@ const Dashboard = ({ user, onLogout }) => {
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">{activeModule.title}</h3>
-                  <p className="text-sm text-slate-500">Stage-by-stage implementation plan</p>
+                  <p className="text-sm text-slate-500">{activeModule.features.length} authorized features in this module</p>
                 </div>
               </div>
               <ul className="divide-y divide-slate-100">
@@ -351,26 +353,13 @@ const Dashboard = ({ user, onLogout }) => {
                     </div>
                     <div className="flex-1">
                       <p className="text-sm font-medium text-slate-900">{feature.name}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Pending development in upcoming stages</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Feature deployment scheduled for next stage</p>
                     </div>
                     <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-blue-500 transition-colors" />
                   </li>
                 ))}
               </ul>
             </div>
-
-            {/* Next Steps Card */}
-            <div className="mt-8 bg-blue-50 border border-blue-100 rounded-2xl p-6">
-              <h4 className="text-base font-bold text-blue-900 mb-2">Stage 1 Complete</h4>
-              <p className="text-sm text-blue-800 mb-4">
-                We have successfully mapped out the database schema and established the feature taxonomy. 
-                The next stage will involve building out the <strong>Organization & Building Management</strong> CRUD interfaces, connecting to the Neon database via the Render backend.
-              </p>
-              <button className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors shadow-sm">
-                Acknowledge & Proceed to Stage 2
-              </button>
-            </div>
-
           </div>
         </div>
       </main>
