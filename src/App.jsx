@@ -1,24 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { healthCheck } from './services/api';
-
+import React, { useState } from 'react';
 import { 
   Building2, ShieldCheck, CarFront, Users, Wrench, 
   MessageSquare, BarChart3, LogOut, LayoutDashboard, 
-  ChevronRight, Lock, Mail, Bell, Search
+  ChevronRight, Lock, Mail, Bell, Search, Loader2
 } from 'lucide-react';
 
-// --- DATA BASED ON UPLOADED DOCUMENTS ---
-
-const ROLES = [
-  { id: 'SA', name: 'Super Admin', description: 'Full platform access' },
-  { id: 'CEO', name: 'CEO / Org Head', description: 'Strategic insights & reports' },
-  { id: 'BM', name: 'Branch Manager', description: 'Branch-level management' },
-  { id: 'HR', name: 'HR Manager', description: 'Workforce & payroll' },
-  { id: 'IT', name: 'IT Administrator', description: 'System & asset management' },
-  { id: 'MM', name: 'Maintenance Manager', description: 'Facility & issues' },
-  { id: 'SM', name: 'Security Manager', description: 'Access & incidents' },
-  { id: 'EMP', name: 'Employee', description: 'Standard access & self-service' },
-];
+// --- RBAC CONFIGURATION ---
 
 const FEATURE_MODULES = [
   {
@@ -26,63 +13,133 @@ const FEATURE_MODULES = [
     title: 'Building & Facility',
     icon: Building2,
     color: 'bg-blue-500',
-    features: ['Organization Management', 'Branch Management', 'Building Management', 'Floor Management', 'Room Management', 'Facility Issue Management', 'Maintenance Work Orders', 'Asset Management', 'Room Booking System', 'Utility Consumption']
+    features: [
+      { name: 'Organization Management', roles: ['SA'] },
+      { name: 'Branch Management', roles: ['SA', 'CEO', 'BM'] },
+      { name: 'Building Management', roles: ['SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Floor Management', roles: ['SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Room Management', roles: ['SA', 'CEO', 'BM', 'MM', 'SM'] },
+      { name: 'Facility Issue Management', roles: ['SA', 'BM', 'MM', 'MS', 'EMP'] },
+      { name: 'Maintenance Work Orders', roles: ['SA', 'MM', 'MS'] },
+      { name: 'Maintenance History Tracking', roles: ['SA', 'MM', 'MS'] },
+      { name: 'Asset Management', roles: ['SA', 'CEO', 'BM', 'IT', 'MM'] },
+      { name: 'Asset Lifecycle Management', roles: ['SA', 'IT', 'MM'] },
+      { name: 'Utility Consumption Monitoring', roles: ['SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Room Booking System', roles: ['SA', 'BM', 'EMP'] }
+    ]
   },
   {
     id: 'security',
     title: 'Security & Access',
     icon: ShieldCheck,
     color: 'bg-red-500',
-    features: ['Access Permission Management', 'Access Logging', 'Security Incident Management', 'Emergency Alert System', 'Security Command Center']
+    features: [
+      { name: 'Access Permission Management', roles: ['SA', 'SM', 'SS'] },
+      { name: 'Access Logging', roles: ['SA', 'SM', 'SS'] },
+      { name: 'Security Incident Management', roles: ['SA', 'SM', 'SS'] },
+      { name: 'Emergency Alert System', roles: ['SA', 'CEO', 'BM', 'SM'] },
+    ]
   },
   {
     id: 'parking',
     title: 'Smart Parking',
     icon: CarFront,
     color: 'bg-emerald-500',
-    features: ['Parking Zone Management', 'Parking Slot Management', 'Parking Reservation System', 'Real-Time Availability', 'Parking Utilization Analytics']
+    features: [
+      { name: 'Smart Parking Management', roles: ['SA', 'BM', 'SM'] },
+      { name: 'Parking Reservation System', roles: ['SA', 'BM', 'EMP'] },
+      { name: 'Parking Utilization Analytics', roles: ['SA', 'BM', 'SM'] }
+    ]
   },
   {
     id: 'workforce',
     title: 'Workforce Management',
     icon: Users,
     color: 'bg-purple-500',
-    features: ['Employee Management', 'Role-Based Access Control (RBAC)', 'Attendance Management', 'Leave Management', 'Payroll Management', 'Employee Self-Service Portal']
+    features: [
+      { name: 'Employee Management', roles: ['SA', 'CEO', 'HR', 'BM', 'DM'] },
+      { name: 'Role-Based Access Control (RBAC)', roles: ['SA'] },
+      { name: 'Attendance Management', roles: ['SA', 'HR', 'BM', 'DM', 'EMP'] },
+      { name: 'Leave Management', roles: ['SA', 'HR', 'BM', 'DM', 'EMP'] },
+      { name: 'Payroll Management', roles: ['SA', 'HR', 'CEO'] },
+      { name: 'Employee Self-Service Portal', roles: ['EMP'] }
+    ]
   },
   {
     id: 'operations',
     title: 'Operations & Support',
     icon: Wrench,
     color: 'bg-orange-500',
-    features: ['Ticket Management System', 'Ticket Comments & Collaboration', 'Department Management', 'Predictive Maintenance']
+    features: [
+      { name: 'Ticket Management System', roles: ['SA', 'CEO', 'BM', 'IT', 'MM', 'EMP'] },
+      { name: 'Ticket Comments & Collaboration', roles: ['SA', 'IT', 'MM', 'EMP'] },
+      { name: 'Department Management', roles: ['SA', 'CEO', 'BM', 'HR'] }
+    ]
   },
   {
     id: 'communication',
     title: 'Communication',
     icon: MessageSquare,
     color: 'bg-teal-500',
-    features: ['Messaging System', 'Notification Center', 'Knowledge Base']
+    features: [
+      { name: 'Messaging System', roles: ['SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
+      { name: 'Notification Center', roles: ['SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
+      { name: 'Knowledge Base', roles: ['SA', 'HR', 'IT', 'EMP'] }
+    ]
   },
   {
     id: 'analytics',
     title: 'Analytics & AI',
     icon: BarChart3,
     color: 'bg-indigo-500',
-    features: ['Reports & Analytics Dashboard', 'Audit Log Management', 'Facility Heatmap', 'Executive Decision Dashboard', 'AI Command Center', 'Enterprise Operations Dashboard']
+    features: [
+      { name: 'Organization Galaxy', roles: ['SA', 'CEO', 'HR', 'BM'] },
+      { name: 'Facility Heatmap', roles: ['SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Reports & Analytics Dashboard', roles: ['SA', 'CEO', 'BM', 'HR', 'IT', 'MM', 'SM'] },
+      { name: 'Audit Log Management', roles: ['SA', 'IT'] },
+      { name: 'AI Ticket Classification', roles: ['SA', 'IT', 'MM'] },
+      { name: 'Predictive Maintenance', roles: ['SA', 'MM'] },
+      { name: 'Resource Utilization Analytics', roles: ['SA', 'CEO', 'BM'] },
+      { name: 'Executive Decision Dashboard', roles: ['SA', 'CEO'] },
+      { name: 'AI Command Center', roles: ['SA', 'CEO'] }
+    ]
   }
 ];
 
 // --- COMPONENTS ---
 
 const LoginScreen = ({ onLogin }) => {
-  const [selectedRole, setSelectedRole] = useState(ROLES[0].id);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const role = ROLES.find(r => r.id === selectedRole);
-    onLogin({ name: email.split('@')[0] || 'User', role: role });
+    setError('');
+    setIsLoading(true);
+
+    try {
+      // Connects to the local backend during dev, or Render URL in production
+      const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+      const response = await fetch(`${apiUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        onLogin({ name: data.name, roleCode: data.roleCode, roleName: data.roleName });
+      } else {
+        setError(data.error || 'Invalid credentials.');
+      }
+    } catch (err) {
+      setError('Failed to connect to the server. Is the backend running?');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -102,19 +159,11 @@ const LoginScreen = ({ onLogin }) => {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-xl shadow-slate-200/50 sm:rounded-2xl sm:px-10 border border-slate-100">
           <form className="space-y-6" onSubmit={handleLogin}>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Login Role (Simulation)</label>
-              <select 
-                className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-slate-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-lg border bg-slate-50"
-                value={selectedRole}
-                onChange={(e) => setSelectedRole(e.target.value)}
-              >
-                {ROLES.map(role => (
-                  <option key={role.id} value={role.id}>{role.name}</option>
-                ))}
-              </select>
-            </div>
-
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-600 text-sm p-3 rounded-lg">
+                {error}
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium text-slate-700">Email address</label>
               <div className="mt-1 relative rounded-md shadow-sm">
@@ -152,9 +201,11 @@ const LoginScreen = ({ onLogin }) => {
             <div>
               <button
                 type="submit"
-                className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                disabled={isLoading}
+                className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors disabled:opacity-70"
               >
-                Sign in to Workspace
+                {isLoading ? <Loader2 className="animate-spin h-5 w-5 mr-2" /> : null}
+                {isLoading ? 'Authenticating...' : 'Sign in to Workspace'}
               </button>
             </div>
           </form>
@@ -165,7 +216,26 @@ const LoginScreen = ({ onLogin }) => {
 };
 
 const Dashboard = ({ user, onLogout }) => {
-  const [activeModule, setActiveModule] = useState(FEATURE_MODULES[0]);
+  // Filter modules based on user role RBAC BEFORE setting initial state
+  const allowedModules = FEATURE_MODULES.map(module => ({
+    ...module,
+    features: module.features.filter(f => f.roles.includes(user.roleCode))
+  })).filter(module => module.features.length > 0);
+
+  const [activeModule, setActiveModule] = useState(allowedModules[0] || null);
+
+  if (!activeModule) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <ShieldCheck className="mx-auto h-12 w-12 text-slate-400 mb-4" />
+          <h2 className="text-xl font-bold text-slate-700">Access Denied</h2>
+          <p className="text-slate-500 mb-4">You do not have permission to view any modules.</p>
+          <button onClick={onLogout} className="text-blue-600 hover:underline">Return to Login</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 flex">
@@ -183,14 +253,14 @@ const Dashboard = ({ user, onLogout }) => {
             </div>
             <div>
               <p className="text-sm font-medium truncate">{user.name}</p>
-              <p className="text-xs text-slate-400 truncate">{user.role.name}</p>
+              <p className="text-xs text-slate-400 truncate">{user.roleName}</p>
             </div>
           </div>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
           <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Modules</p>
-          {FEATURE_MODULES.map((module) => {
+          {allowedModules.map((module) => {
             const Icon = module.icon;
             const isActive = activeModule.id === module.id;
             return (
@@ -255,8 +325,8 @@ const Dashboard = ({ user, onLogout }) => {
             <div className="mb-8">
               <h2 className="text-2xl font-bold text-slate-900">Welcome back, {user.name}</h2>
               <p className="mt-1 text-sm text-slate-500">
-                You are logged in as <span className="font-medium text-slate-700">{user.role.name}</span>. 
-                Below is the structured roadmap of features we are building for the Smart BMS platform.
+                You are logged in as <span className="font-medium text-slate-700">{user.roleName}</span>. 
+                Based on your authorized role, you only have access to the features listed below.
               </p>
             </div>
 
@@ -280,7 +350,7 @@ const Dashboard = ({ user, onLogout }) => {
                       </div>
                     </div>
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-slate-900">{feature}</p>
+                      <p className="text-sm font-medium text-slate-900">{feature.name}</p>
                       <p className="text-xs text-slate-500 mt-0.5">Pending development in upcoming stages</p>
                     </div>
                     <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-blue-500 transition-colors" />
@@ -310,12 +380,6 @@ const Dashboard = ({ user, onLogout }) => {
 
 export default function App() {
   const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    healthCheck()
-      .then(data => console.log("Backend Connected:", data))
-      .catch(err => console.error("Backend Error:", err));
-  }, []);
 
   if (!user) {
     return <LoginScreen onLogin={setUser} />;
