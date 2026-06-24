@@ -5,6 +5,9 @@ import {
   ChevronRight, Bell, Search, Loader2, Sun, Moon
 } from 'lucide-react';
 
+// Import your new modular component
+import OrganizationManagement from './components/OrganizationManagement';
+
 // --- RBAC FEATURE MATRIX ---
 const FEATURE_MODULES = [
   {
@@ -14,17 +17,17 @@ const FEATURE_MODULES = [
     color: 'bg-blue-500',
     features: [
       { name: 'Organization Management', roles: ['SA'] },
-      { name: 'Branch Management', roles: ['SA', 'CEO', 'BM'] },
-      { name: 'Building Management', roles: ['SA', 'CEO', 'BM', 'MM'] },
-      { name: 'Floor Management', roles: ['SA', 'CEO', 'BM', 'MM'] },
-      { name: 'Room Management', roles: ['SA', 'CEO', 'BM', 'MM', 'SM'] },
-      { name: 'Facility Issue Management', roles: ['SA', 'BM', 'MM', 'MS', 'EMP'] },
-      { name: 'Maintenance Work Orders', roles: ['SA', 'MM', 'MS'] },
-      { name: 'Maintenance History Tracking', roles: ['SA', 'MM', 'MS'] },
-      { name: 'Asset Management', roles: ['SA', 'CEO', 'BM', 'IT', 'MM'] },
-      { name: 'Asset Lifecycle Management', roles: ['SA', 'IT', 'MM'] },
-      { name: 'Utility Consumption Monitoring', roles: ['SA', 'CEO', 'BM', 'MM'] },
-      { name: 'Room Booking System', roles: ['SA', 'BM', 'EMP'] }
+      { name: 'Branch Management', roles: ['SA', 'CEO', 'DM'] },
+      { name: 'Building Management', roles: ['SA', 'CEO', 'DM', 'MM'] },
+      { name: 'Floor Management', roles: ['SA', 'CEO', 'DM', 'MM'] },
+      { name: 'Room Management', roles: ['SA', 'CEO', 'DM', 'MM', 'SS'] },
+      { name: 'Facility Issue Management', roles: ['SA', 'DM', 'MM', 'EMP'] },
+      { name: 'Maintenance Work Orders', roles: ['SA', 'MM'] },
+      { name: 'Maintenance History Tracking', roles: ['SA', 'MM'] },
+      { name: 'Asset Management', roles: ['SA', 'CEO', 'DM', 'MM'] },
+      { name: 'Asset Lifecycle Management', roles: ['SA', 'DM', 'MM'] },
+      { name: 'Utility Consumption Monitoring', roles: ['SA', 'CEO', 'DM', 'MM'] },
+      { name: 'Room Booking System', roles: ['SA', 'DM', 'EMP'] }
     ]
   },
   {
@@ -33,10 +36,10 @@ const FEATURE_MODULES = [
     icon: ShieldCheck,
     color: 'bg-red-500',
     features: [
-      { name: 'Access Permission Management', roles: ['SA', 'SM', 'SS'] },
-      { name: 'Access Logging', roles: ['SA', 'SM', 'SS'] },
-      { name: 'Security Incident Management', roles: ['SA', 'SM', 'SS'] },
-      { name: 'Emergency Alert System', roles: ['SA', 'CEO', 'BM', 'SM'] }
+      { name: 'Access Permission Management', roles: ['SA', 'SS'] },
+      { name: 'Access Logging', roles: ['SA', 'SS'] },
+      { name: 'Security Incident Management', roles: ['SA', 'SS'] },
+      { name: 'Emergency Alert System', roles: ['SA', 'CEO', 'DM', 'SS'] }
     ]
   },
   {
@@ -45,9 +48,9 @@ const FEATURE_MODULES = [
     icon: CarFront,
     color: 'bg-emerald-500',
     features: [
-      { name: 'Smart Parking Management', roles: ['SA', 'BM', 'SM'] },
-      { name: 'Parking Reservation System', roles: ['SA', 'BM', 'EMP'] },
-      { name: 'Parking Utilization Analytics', roles: ['SA', 'BM', 'SM'] }
+      { name: 'Smart Parking Management', roles: ['SA', 'DM', 'SS'] },
+      { name: 'Parking Reservation System', roles: ['SA', 'DM', 'EMP'] },
+      { name: 'Parking Utilization Analytics', roles: ['SA', 'DM', 'SS'] }
     ]
   },
   {
@@ -56,11 +59,11 @@ const FEATURE_MODULES = [
     icon: Users,
     color: 'bg-purple-500',
     features: [
-      { name: 'Employee Management', roles: ['SA', 'CEO', 'HR', 'BM', 'DM'] },
+      { name: 'Employee Management', roles: ['SA', 'CEO', 'DM'] },
       { name: 'Role-Based Access Control (RBAC)', roles: ['SA'] },
-      { name: 'Attendance Management', roles: ['SA', 'HR', 'BM', 'DM', 'EMP'] },
-      { name: 'Leave Management', roles: ['SA', 'HR', 'BM', 'DM', 'EMP'] },
-      { name: 'Payroll Management', roles: ['SA', 'HR', 'CEO'] },
+      { name: 'Attendance Management', roles: ['SA', 'DM', 'EMP'] },
+      { name: 'Leave Management', roles: ['SA', 'DM', 'EMP'] },
+      { name: 'Payroll Management', roles: ['SA', 'CEO', 'DM'] },
       { name: 'Employee Self-Service Portal', roles: ['EMP'] }
     ]
   },
@@ -70,9 +73,9 @@ const FEATURE_MODULES = [
     icon: Wrench,
     color: 'bg-orange-500',
     features: [
-      { name: 'Ticket Management System', roles: ['SA', 'CEO', 'BM', 'IT', 'MM', 'EMP'] },
-      { name: 'Ticket Comments & Collaboration', roles: ['SA', 'IT', 'MM', 'EMP'] },
-      { name: 'Department Management', roles: ['SA', 'CEO', 'BM', 'HR'] }
+      { name: 'Ticket Management System', roles: ['SA', 'CEO', 'DM', 'MM', 'EMP'] },
+      { name: 'Ticket Comments & Collaboration', roles: ['SA', 'DM', 'MM', 'EMP'] },
+      { name: 'Department Management', roles: ['SA', 'CEO', 'DM'] }
     ]
   },
   {
@@ -81,9 +84,9 @@ const FEATURE_MODULES = [
     icon: MessageSquare,
     color: 'bg-teal-500',
     features: [
-      { name: 'Messaging System', roles: ['SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
-      { name: 'Notification Center', roles: ['SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
-      { name: 'Knowledge Base', roles: ['SA', 'HR', 'IT', 'EMP'] }
+      { name: 'Messaging System', roles: ['SA', 'CEO', 'DM', 'MM', 'SS', 'EMP'] },
+      { name: 'Notification Center', roles: ['SA', 'CEO', 'DM', 'MM', 'SS', 'EMP'] },
+      { name: 'Knowledge Base', roles: ['SA', 'DM', 'EMP'] }
     ]
   },
   {
@@ -92,13 +95,13 @@ const FEATURE_MODULES = [
     icon: BarChart3,
     color: 'bg-indigo-500',
     features: [
-      { name: 'Organization Galaxy', roles: ['SA', 'CEO', 'HR', 'BM'] },
-      { name: 'Facility Heatmap', roles: ['SA', 'CEO', 'BM', 'MM'] },
-      { name: 'Reports & Analytics Dashboard', roles: ['SA', 'CEO', 'BM', 'HR', 'IT', 'MM', 'SM'] },
-      { name: 'Audit Log Management', roles: ['SA', 'IT'] },
-      { name: 'AI Ticket Classification', roles: ['SA', 'IT', 'MM'] },
+      { name: 'Organization Galaxy', roles: ['SA', 'CEO', 'DM'] },
+      { name: 'Facility Heatmap', roles: ['SA', 'CEO', 'DM', 'MM'] },
+      { name: 'Reports & Analytics Dashboard', roles: ['SA', 'CEO', 'DM', 'MM', 'SS'] },
+      { name: 'Audit Log Management', roles: ['SA', 'DM'] },
+      { name: 'AI Ticket Classification', roles: ['SA', 'DM', 'MM'] },
       { name: 'Predictive Maintenance', roles: ['SA', 'MM'] },
-      { name: 'Resource Utilization Analytics', roles: ['SA', 'CEO', 'BM'] },
+      { name: 'Resource Utilization Analytics', roles: ['SA', 'CEO', 'DM'] },
       { name: 'Executive Decision Dashboard', roles: ['SA', 'CEO'] },
       { name: 'AI Command Center', roles: ['SA', 'CEO'] }
     ]
@@ -323,7 +326,6 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                 </g>
 
                 {/* --- STATIC BASE CUBES (WHITE/GREY) --- */}
-                {/* Bottom Layer */}
                 <IsometricCube x={0} y={120} color="white" isDark={isDark} />
                 <IsometricCube x={-40} y={100} color="white" isDark={isDark} />
                 <IsometricCube x={40} y={100} color="white" isDark={isDark} />
@@ -382,6 +384,40 @@ const Dashboard = ({ user, onLogout, isDark }) => {
   })).filter(module => module.features.length > 0);
 
   const [activeModule, setActiveModule] = useState(allowedModules[0] || null);
+  const [activeFeature, setActiveFeature] = useState(null);
+
+  const handleModuleChange = (module) => {
+    setActiveModule(module);
+    setActiveFeature(null);
+  };
+
+  // --- SCALABLE FEATURE ROUTER ---
+  const renderFeature = () => {
+    switch (activeFeature) {
+      case 'Organization Management':
+        return <OrganizationManagement onBack={() => setActiveFeature(null)} isDark={isDark} />;
+      
+      // Easily map future components here as we build them
+      case 'Branch Management':
+        return fallbackFeatureView();
+        
+      case 'Building Management':
+        return fallbackFeatureView();
+
+      default:
+        return fallbackFeatureView();
+    }
+  };
+
+  // Fallback view for features not yet built
+  const fallbackFeatureView = () => (
+    <div className="text-center py-20 animate-in fade-in duration-500">
+      <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
+      <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeFeature}</h3>
+      <p className={`mt-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>This feature is currently under development in this sprint.</p>
+      <button onClick={() => setActiveFeature(null)} className="mt-4 text-blue-500 hover:underline">Go Back</button>
+    </div>
+  );
 
   if (!activeModule) {
     return (
@@ -426,7 +462,7 @@ const Dashboard = ({ user, onLogout, isDark }) => {
             return (
               <button
                 key={module.id}
-                onClick={() => setActiveModule(module)}
+                onClick={() => handleModuleChange(module)}
                 className={`w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
                   isActive 
                     ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' 
@@ -483,42 +519,50 @@ const Dashboard = ({ user, onLogout, isDark }) => {
         <div className="flex-1 overflow-auto p-8">
           <div className="max-w-5xl mx-auto">
             
-            <div className="mb-8">
-              <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Welcome, {user.name}</h2>
-              <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                You are securely logged in as a <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{user.roleName}</span>. 
-                Your dashboard has been dynamically filtered to show only the features you are authorized to access.
-              </p>
-            </div>
-
-            {/* Feature List for Active Module */}
-            <div className={`rounded-2xl shadow-sm border overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
-              <div className={`px-6 py-5 border-b flex items-center ${isDark ? 'border-slate-800 bg-slate-800/30' : 'border-slate-200 bg-slate-50/50'}`}>
-                <div className={`p-2 rounded-lg ${activeModule.color} text-white mr-4`}>
-                  <activeModule.icon className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
-                  <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{activeModule.features.length} authorized features in this module</p>
-                </div>
+            {activeFeature ? null : (
+              <div className="mb-8">
+                <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Welcome, {user.name}</h2>
+                <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  You are securely logged in as a <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{user.roleName}</span>. 
+                  Your dashboard has been dynamically filtered to show only the features you are authorized to access.
+                </p>
               </div>
-              <ul className={`divide-y ${isDark ? 'divide-slate-800/50' : 'divide-slate-100'}`}>
-                {activeModule.features.map((feature, idx) => (
-                  <li key={idx} className={`px-6 py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
-                    <div className="flex-shrink-0 mr-4">
-                      <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-semibold text-sm ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>
-                        {idx + 1}
+            )}
+
+            {/* Feature View Router */}
+            {activeFeature ? renderFeature() : (
+              <div className={`rounded-2xl shadow-sm border overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <div className={`px-6 py-5 border-b flex items-center ${isDark ? 'border-slate-800 bg-slate-800/30' : 'border-slate-200 bg-slate-50/50'}`}>
+                  <div className={`p-2 rounded-lg ${activeModule.color} text-white mr-4`}>
+                    <activeModule.icon className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
+                    <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{activeModule.features.length} authorized features in this module</p>
+                  </div>
+                </div>
+                <ul className={`divide-y ${isDark ? 'divide-slate-800/50' : 'divide-slate-100'}`}>
+                  {activeModule.features.map((feature, idx) => (
+                    <li 
+                      key={idx} 
+                      onClick={() => setActiveFeature(feature.name)}
+                      className={`px-6 py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}
+                    >
+                      <div className="flex-shrink-0 mr-4">
+                        <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-semibold text-sm ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>
+                          {idx + 1}
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex-1">
-                      <p className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>{feature.name}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Feature deployment scheduled for next stage</p>
-                    </div>
-                    <ChevronRight className={`h-5 w-5 transition-colors ${isDark ? 'text-slate-600 group-hover:text-blue-400' : 'text-slate-300 group-hover:text-blue-500'}`} />
-                  </li>
-                ))}
-              </ul>
-            </div>
+                      <div className="flex-1">
+                        <p className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>{feature.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Click to access this module</p>
+                      </div>
+                      <ChevronRight className={`h-5 w-5 transition-colors ${isDark ? 'text-slate-600 group-hover:text-blue-400' : 'text-slate-300 group-hover:text-blue-500'}`} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
           </div>
         </div>
