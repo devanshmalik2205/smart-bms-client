@@ -163,7 +163,13 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
       const data = await response.json();
 
       if (response.ok) {
-        onLogin({ name: data.name, roleCode: data.roleCode, roleName: data.roleName });
+        // FIX: Included orgId in the onLogin callback so the frontend knows the tenant ID
+        onLogin({ 
+          name: data.name, 
+          roleCode: data.roleCode, 
+          roleName: data.roleName,
+          orgId: data.orgId 
+        });
       } else {
         setError(data.error || 'Invalid credentials.');
       }
