@@ -14,6 +14,15 @@ export default function SmartParkingManagement({ onBack, isDark }) {
   const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingSlot, setEditingSlot] = useState(null);
+
+
+  const [formData, setFormData] = useState({
+    parking_zone_id: '',
+    slot_number: '',
+    slot_type: 'standard',
+    status: 'available'
+  });
   const fetchSlots = async () => {
     try {
       const response = await fetch(
@@ -47,6 +56,64 @@ const deleteSlot = async (id) => {
     console.error("Error deleting slot:", error);
   }
 };
+const openModal = (slot = null) => {
+  if (slot) {
+    setEditingSlot(slot);
+
+    setFormData({
+      parking_zone_id: slot.parking_zone_id,
+      slot_number: slot.slot_number,
+      slot_type: slot.slot_type,
+      status: slot.status
+    });
+  } else {
+    setEditingSlot(null);
+
+    setFormData({
+      parking_zone_id: '',
+      slot_number: '',
+      slot_type: 'standard',
+      status: 'available'
+    });
+  }
+
+  setIsModalOpen(true);
+};
+
+const handleInputChange = (e) => {
+  setFormData({
+    ...formData,
+    [e.target.name]: e.target.value
+  });
+};
+
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  console.log("HANDLE SUBMIT WORKING");
+
+  try {
+    const url = editingSlot
+      ? `http://localhost:5000/api/parking-slots/${editingSlot.slot_id}`
+      : `http://localhost:5000/api/parking-slots`;
+
+    const method = editingSlot ? "PUT" : "POST";
+
+    await fetch(url, {
+      method,
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(formData)
+    });
+
+    setIsModalOpen(false);
+    fetchSlots();
+
+  } catch (error) {
+    console.error(error);
+  }
+};
+
 useEffect(() => {
   fetchSlots();
 }, []);
@@ -65,6 +132,7 @@ useEffect(() => {
         return '';
     }
   };
+
 
   return (
     <div className="space-y-6">
@@ -93,7 +161,7 @@ useEffect(() => {
         </div>
 
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => openModal()}
           className="flex items-center px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
         >
           <Plus className="h-4 w-4 mr-2" />
@@ -186,9 +254,11 @@ useEffect(() => {
 
               <td className="px-6 py-4 flex gap-2">
 
-                <button>
-                  <Edit2 className="h-4 w-4 text-blue-500" />
-                </button>
+               <button
+                 onClick={() => openModal(slot)}
+               >
+                 <Edit2 className="h-4 w-4 text-blue-500" />
+               </button>
 
                 <button
                   onClick={() => {
@@ -209,16 +279,15 @@ useEffect(() => {
         </table>
       </div>
 
-      {/* Placeholder Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center">
 
-          <div className="bg-white rounded-xl p-6 w-[400px]">
+          <div className="bg-white rounded-xl p-6 w-[450px]">
 
             <div className="flex justify-between items-center mb-4">
 
               <h3 className="font-bold text-lg">
-                Add Parking Slot
+                {editingSlot ? "Edit Parking Slot" : "Add Parking Slot"}
               </h3>
 
               <button onClick={() => setIsModalOpen(false)}>
@@ -227,15 +296,75 @@ useEffect(() => {
 
             </div>
 
-            <p className="text-gray-500">
-              Form integration will be added with backend APIs.
-            </p>
+            <form onSubmit={handleSubmit} className="space-y-4">
+
+              <input
+                type="number"
+                name="parking_zone_id"
+                placeholder="Parking Zone ID"
+                value={formData.parking_zone_id}
+                onChange={handleInputChange}
+                className="w-full border rounded-lg px-3 py-2"
+                required
+              />
+
+              <input
+                type="text"
+                name="slot_number"
+                placeholder="Slot Number"
+                value={formData.slot_number}
+                onChange={handleInputChange}
+                className="w-full border rounded-lg px-3 py-2"
+                required
+              />
+
+              <select
+                name="slot_type"
+                value={formData.slot_type}
+                onChange={handleInputChange}
+                className="w-full border rounded-lg px-3 py-2"
+              >
+                <option value="standard">Standard</option>
+                <option value="handicap">Handicap</option>
+                <option value="reserved">Reserved</option>
+              </select>
+
+              <select
+                name="status"
+                value={formData.status}
+                onChange={handleInputChange}
+                className="w-full border rounded-lg px-3 py-2"
+              >
+                <option value="available">Available</option>
+                <option value="occupied">Occupied</option>
+                <option value="reserved">Reserved</option>
+              </select>
+
+              <div className="flex justify-end gap-2 pt-2">
+
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 border rounded-lg"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg"
+                >
+                  {editingSlot ? "Update Slot" : "Create Slot"}
+                </button>
+
+              </div>
+
+            </form>
 
           </div>
 
-        </div>
-      )}
-
-    </div>
-  );
-}
+         </div>
+       )}
+     </div>
+   );
+ }
