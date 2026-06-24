@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+
 import { 
   Building2, ShieldCheck, CarFront, Users, Wrench, 
   MessageSquare, BarChart3, LogOut, LayoutDashboard, 
@@ -7,6 +8,7 @@ import {
 
 // Import your new modular component
 import OrganizationManagement from './components/OrganizationManagement';
+import SmartParkingManagement from './components/SmartParkingManagement';
 
 // --- RBAC FEATURE MATRIX ---
 // Added 'PA' (Platform Admin) to every role array so the Master Admin sees all menus
@@ -411,6 +413,14 @@ const Dashboard = ({ user, onLogout, isDark }) => {
         
       case 'Building Management':
         return fallbackFeatureView();
+      case 'Smart Parking Management':
+        return (
+          <SmartParkingManagement
+            user={user}
+            onBack={() => setActiveFeature(null)}
+            isDark={isDark}
+          />
+        );
 
       default:
         return fallbackFeatureView();
