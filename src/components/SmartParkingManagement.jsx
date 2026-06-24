@@ -26,7 +26,7 @@ export default function SmartParkingManagement({ onBack, isDark }) {
   const fetchSlots = async () => {
     try {
       const response = await fetch(
-        "http://localhost:5000/api/parking-slots"
+        "https://smart-bms-api.onrender.com/api/parking-slots"
       );
 
       const data = await response.json();
@@ -41,7 +41,7 @@ export default function SmartParkingManagement({ onBack, isDark }) {
 const deleteSlot = async (id) => {
   try {
     const response = await fetch(
-      `http://localhost:5000/api/parking-slots/${id}`,
+      `https://smart-bms-api.onrender.com/api/parking-slots/${id}`,
       {
         method: "DELETE"
       }
@@ -93,8 +93,8 @@ const handleSubmit = async (e) => {
 
   try {
     const url = editingSlot
-      ? `http://localhost:5000/api/parking-slots/${editingSlot.slot_id}`
-      : `http://localhost:5000/api/parking-slots`;
+      ? `https://smart-bms-api.onrender.com/api/parking-slots/${editingSlot.slot_id}`
+       : `https://smart-bms-api.onrender.com/api/parking-slots`;
 
     const method = editingSlot ? "PUT" : "POST";
 
