@@ -9,6 +9,7 @@ import {
 import OrganizationManagement from './components/OrganizationManagement';
 
 // --- RBAC FEATURE MATRIX ---
+// Added 'PA' (Platform Admin) to every role array so the Master Admin sees all menus
 const FEATURE_MODULES = [
   {
     id: 'facility',
@@ -16,18 +17,18 @@ const FEATURE_MODULES = [
     icon: Building2,
     color: 'bg-blue-500',
     features: [
-      { name: 'Organization Management', roles: ['SA'] },
-      { name: 'Branch Management', roles: ['SA', 'CEO', 'DM'] },
-      { name: 'Building Management', roles: ['SA', 'CEO', 'DM', 'MM'] },
-      { name: 'Floor Management', roles: ['SA', 'CEO', 'DM', 'MM'] },
-      { name: 'Room Management', roles: ['SA', 'CEO', 'DM', 'MM', 'SS'] },
-      { name: 'Facility Issue Management', roles: ['SA', 'DM', 'MM', 'EMP'] },
-      { name: 'Maintenance Work Orders', roles: ['SA', 'MM'] },
-      { name: 'Maintenance History Tracking', roles: ['SA', 'MM'] },
-      { name: 'Asset Management', roles: ['SA', 'CEO', 'DM', 'MM'] },
-      { name: 'Asset Lifecycle Management', roles: ['SA', 'DM', 'MM'] },
-      { name: 'Utility Consumption Monitoring', roles: ['SA', 'CEO', 'DM', 'MM'] },
-      { name: 'Room Booking System', roles: ['SA', 'DM', 'EMP'] }
+      { name: 'Organization Management', roles: ['PA', 'SA'] },
+      { name: 'Branch Management', roles: ['PA', 'SA', 'CEO', 'BM'] },
+      { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Floor Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Room Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'SM'] },
+      { name: 'Facility Issue Management', roles: ['PA', 'SA', 'BM', 'MM', 'MS', 'EMP'] },
+      { name: 'Maintenance Work Orders', roles: ['PA', 'SA', 'MM', 'MS'] },
+      { name: 'Maintenance History Tracking', roles: ['PA', 'SA', 'MM', 'MS'] },
+      { name: 'Asset Management', roles: ['PA', 'SA', 'CEO', 'BM', 'IT', 'MM'] },
+      { name: 'Asset Lifecycle Management', roles: ['PA', 'SA', 'IT', 'MM'] },
+      { name: 'Utility Consumption Monitoring', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Room Booking System', roles: ['PA', 'SA', 'BM', 'EMP'] }
     ]
   },
   {
@@ -36,10 +37,10 @@ const FEATURE_MODULES = [
     icon: ShieldCheck,
     color: 'bg-red-500',
     features: [
-      { name: 'Access Permission Management', roles: ['SA', 'SS'] },
-      { name: 'Access Logging', roles: ['SA', 'SS'] },
-      { name: 'Security Incident Management', roles: ['SA', 'SS'] },
-      { name: 'Emergency Alert System', roles: ['SA', 'CEO', 'DM', 'SS'] }
+      { name: 'Access Permission Management', roles: ['PA', 'SA', 'SM', 'SS'] },
+      { name: 'Access Logging', roles: ['PA', 'SA', 'SM', 'SS'] },
+      { name: 'Security Incident Management', roles: ['PA', 'SA', 'SM', 'SS'] },
+      { name: 'Emergency Alert System', roles: ['PA', 'SA', 'CEO', 'BM', 'SM'] }
     ]
   },
   {
@@ -48,9 +49,9 @@ const FEATURE_MODULES = [
     icon: CarFront,
     color: 'bg-emerald-500',
     features: [
-      { name: 'Smart Parking Management', roles: ['SA', 'DM', 'SS'] },
-      { name: 'Parking Reservation System', roles: ['SA', 'DM', 'EMP'] },
-      { name: 'Parking Utilization Analytics', roles: ['SA', 'DM', 'SS'] }
+      { name: 'Smart Parking Management', roles: ['PA', 'SA', 'BM', 'SM'] },
+      { name: 'Parking Reservation System', roles: ['PA', 'SA', 'BM', 'EMP'] },
+      { name: 'Parking Utilization Analytics', roles: ['PA', 'SA', 'BM', 'SM'] }
     ]
   },
   {
@@ -59,12 +60,12 @@ const FEATURE_MODULES = [
     icon: Users,
     color: 'bg-purple-500',
     features: [
-      { name: 'Employee Management', roles: ['SA', 'CEO', 'DM'] },
-      { name: 'Role-Based Access Control (RBAC)', roles: ['SA'] },
-      { name: 'Attendance Management', roles: ['SA', 'DM', 'EMP'] },
-      { name: 'Leave Management', roles: ['SA', 'DM', 'EMP'] },
-      { name: 'Payroll Management', roles: ['SA', 'CEO', 'DM'] },
-      { name: 'Employee Self-Service Portal', roles: ['EMP'] }
+      { name: 'Employee Management', roles: ['PA', 'SA', 'CEO', 'HR', 'BM', 'DM'] },
+      { name: 'Role-Based Access Control (RBAC)', roles: ['PA', 'SA'] },
+      { name: 'Attendance Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'EMP'] },
+      { name: 'Leave Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'EMP'] },
+      { name: 'Payroll Management', roles: ['PA', 'SA', 'HR', 'CEO'] },
+      { name: 'Employee Self-Service Portal', roles: ['PA', 'EMP'] }
     ]
   },
   {
@@ -73,9 +74,9 @@ const FEATURE_MODULES = [
     icon: Wrench,
     color: 'bg-orange-500',
     features: [
-      { name: 'Ticket Management System', roles: ['SA', 'CEO', 'DM', 'MM', 'EMP'] },
-      { name: 'Ticket Comments & Collaboration', roles: ['SA', 'DM', 'MM', 'EMP'] },
-      { name: 'Department Management', roles: ['SA', 'CEO', 'DM'] }
+      { name: 'Ticket Management System', roles: ['PA', 'SA', 'CEO', 'BM', 'IT', 'MM', 'EMP'] },
+      { name: 'Ticket Comments & Collaboration', roles: ['PA', 'SA', 'IT', 'MM', 'EMP'] },
+      { name: 'Department Management', roles: ['PA', 'SA', 'CEO', 'BM', 'HR'] }
     ]
   },
   {
@@ -84,9 +85,9 @@ const FEATURE_MODULES = [
     icon: MessageSquare,
     color: 'bg-teal-500',
     features: [
-      { name: 'Messaging System', roles: ['SA', 'CEO', 'DM', 'MM', 'SS', 'EMP'] },
-      { name: 'Notification Center', roles: ['SA', 'CEO', 'DM', 'MM', 'SS', 'EMP'] },
-      { name: 'Knowledge Base', roles: ['SA', 'DM', 'EMP'] }
+      { name: 'Messaging System', roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
+      { name: 'Notification Center', roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
+      { name: 'Knowledge Base', roles: ['PA', 'SA', 'HR', 'IT', 'EMP'] }
     ]
   },
   {
@@ -95,15 +96,15 @@ const FEATURE_MODULES = [
     icon: BarChart3,
     color: 'bg-indigo-500',
     features: [
-      { name: 'Organization Galaxy', roles: ['SA', 'CEO', 'DM'] },
-      { name: 'Facility Heatmap', roles: ['SA', 'CEO', 'DM', 'MM'] },
-      { name: 'Reports & Analytics Dashboard', roles: ['SA', 'CEO', 'DM', 'MM', 'SS'] },
-      { name: 'Audit Log Management', roles: ['SA', 'DM'] },
-      { name: 'AI Ticket Classification', roles: ['SA', 'DM', 'MM'] },
-      { name: 'Predictive Maintenance', roles: ['SA', 'MM'] },
-      { name: 'Resource Utilization Analytics', roles: ['SA', 'CEO', 'DM'] },
-      { name: 'Executive Decision Dashboard', roles: ['SA', 'CEO'] },
-      { name: 'AI Command Center', roles: ['SA', 'CEO'] }
+      { name: 'Organization Galaxy', roles: ['PA', 'SA', 'CEO', 'HR', 'BM'] },
+      { name: 'Facility Heatmap', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
+      { name: 'Reports & Analytics Dashboard', roles: ['PA', 'SA', 'CEO', 'BM', 'HR', 'IT', 'MM', 'SM'] },
+      { name: 'Audit Log Management', roles: ['PA', 'SA', 'IT'] },
+      { name: 'AI Ticket Classification', roles: ['PA', 'SA', 'IT', 'MM'] },
+      { name: 'Predictive Maintenance', roles: ['PA', 'SA', 'MM'] },
+      { name: 'Resource Utilization Analytics', roles: ['PA', 'SA', 'CEO', 'BM'] },
+      { name: 'Executive Decision Dashboard', roles: ['PA', 'SA', 'CEO'] },
+      { name: 'AI Command Center', roles: ['PA', 'SA', 'CEO'] }
     ]
   }
 ];
@@ -395,7 +396,8 @@ const Dashboard = ({ user, onLogout, isDark }) => {
   const renderFeature = () => {
     switch (activeFeature) {
       case 'Organization Management':
-        return <OrganizationManagement onBack={() => setActiveFeature(null)} isDark={isDark} />;
+        // Passed 'user' so the component knows who is looking at it
+        return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
       
       // Easily map future components here as we build them
       case 'Branch Management':
