@@ -5,8 +5,9 @@ import {
   ChevronRight, Bell, Search, Loader2, Sun, Moon
 } from 'lucide-react';
 
-// Import your new modular component
+// Import our modular components
 import OrganizationManagement from './components/OrganizationManagement';
+import BranchManagement from './components/BranchManagement';
 
 // --- RBAC FEATURE MATRIX ---
 // Added 'PA' (Platform Admin) to every role array so the Master Admin sees all menus
@@ -114,7 +115,6 @@ const IsometricCube = ({ x, y, color = 'white', scale = 1, isDark = false, class
   const strokeColor = isDark ? '#475569' : '#27272a';
   const gridStroke = isDark ? '#334155' : '#e4e4e7';
   
-  // High contrast palettes for perfect light/dark mode visibility
   const palettes = {
     white: { top: isDark ? '#334155' : '#ffffff', left: isDark ? '#1e293b' : '#f4f4f5', right: isDark ? '#0f172a' : '#e4e4e7', stroke: strokeColor },
     orange: { top: '#fbd38d', left: '#f6ad55', right: '#dd6b20', stroke: strokeColor },
@@ -163,7 +163,6 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
       const data = await response.json();
 
       if (response.ok) {
-        // FIX: Included orgId in the onLogin callback so the frontend knows the tenant ID
         onLogin({ 
           name: data.name, 
           roleCode: data.roleCode, 
@@ -314,25 +313,20 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
         <div className={`hidden md:flex w-7/12 items-center justify-center relative overflow-hidden border-l transition-colors duration-300 ${
           isDark ? 'bg-slate-800/40 border-slate-800' : 'bg-slate-50 border-slate-100'
         }`}>
-          
-          {/* Responsive SVG Container */}
           <div className="w-full h-full max-w-[800px] flex items-center justify-center p-8">
             <svg viewBox="-300 -200 600 500" className="w-full h-auto drop-shadow-2xl" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
               <g transform="translate(0, 50)">
-                {/* --- BACKGROUND GRID --- */}
                 <g opacity={isDark ? "0.6" : "0.5"}>
                   <IsometricCube x={0} y={150} scale={3.5} color="grid" isDark={isDark} />
                   <path d="M-140,150 L-140,250 M140,150 L140,250 M-70,115 L-70,215 M70,115 L70,215 M0,80 L0,180" stroke={isDark ? '#475569' : '#cbd5e1'} strokeWidth="1" />
                   <path d="M-140,250 L0,320 L140,250" stroke={isDark ? '#475569' : '#cbd5e1'} fill="none" strokeWidth="1"/>
                   <path d="M-70,215 L0,250 L70,215" stroke={isDark ? '#475569' : '#cbd5e1'} fill="none" strokeWidth="1"/>
-                  {/* Circuit board traces */}
                   <path d="M-180,180 L-140,200 L-140,220" fill="none" stroke={isDark ? '#64748b' : '#94a3b8'} strokeWidth="1.5" strokeLinejoin="round"/>
                   <circle cx="-140" cy="220" r="2" fill={isDark ? '#64748b' : '#94a3b8'} />
                   <path d="M180,120 L120,150 L120,180" fill="none" stroke={isDark ? '#64748b' : '#94a3b8'} strokeWidth="1.5" strokeLinejoin="round"/>
                   <circle cx="120" cy="180" r="2" fill={isDark ? '#64748b' : '#94a3b8'} />
                 </g>
 
-                {/* --- STATIC BASE CUBES (WHITE/GREY) --- */}
                 <IsometricCube x={0} y={120} color="white" isDark={isDark} />
                 <IsometricCube x={-40} y={100} color="white" isDark={isDark} />
                 <IsometricCube x={40} y={100} color="white" isDark={isDark} />
@@ -340,13 +334,11 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                 <IsometricCube x={0} y={80} color="white" isDark={isDark} />
                 <IsometricCube x={80} y={80} color="white" isDark={isDark} />
                 
-                {/* Middle Layer (Animated in different directions) */}
                 <IsometricCube x={-40} y={55} color="white" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.2s' }} />
                 <IsometricCube x={0} y={75} color="white" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.5s' }} />
                 <IsometricCube x={40} y={55} color="white" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.2s' }} />
                 <IsometricCube x={0} y={35} color="white" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.8s' }} />
 
-                {/* --- FLOATING ACCENT CUBES --- */}
                 <g transform="translate(-160, 160)">
                   <IsometricCube x={0} y={0} color="white" isDark={isDark} className="cube-anim-up" />
                   <IsometricCube x={40} y={-20} color="white" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1s' }} />
@@ -357,12 +349,8 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                   <IsometricCube x={0} y={0} color="maroon" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.3s' }} />
                 </g>
 
-                {/* --- TOP CUBES (ORANGE CLUSTER) --- */}
                 <g transform="translate(0, -20)">
-                  {/* Connecting dashed lines from base to top cluster */}
                   <path d="M-40,55 L-40,0 M40,55 L40,0 M0,35 L0,-20 M0,75 L0,20" stroke={isDark ? '#475569' : '#cbd5e1'} strokeWidth="1.5" strokeDasharray="4 4" />
-                  
-                  {/* Dynamic Orange Cubes */}
                   <IsometricCube x={-40} y={0} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.1s' }} />
                   <IsometricCube x={0} y={20} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.5s' }} />
                   <IsometricCube x={40} y={0} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.8s' }} />
@@ -370,7 +358,6 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                   <IsometricCube x={-40} y={-45} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.4s' }} />
                   <IsometricCube x={0} y={-25} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '2.1s' }} />
                   <IsometricCube x={40} y={-45} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '1.2s' }} />
-                  
                   <IsometricCube x={0} y={-70} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.6s' }} />
                 </g>
                 
@@ -402,12 +389,11 @@ const Dashboard = ({ user, onLogout, isDark }) => {
   const renderFeature = () => {
     switch (activeFeature) {
       case 'Organization Management':
-        // Passed 'user' so the component knows who is looking at it
         return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
       
-      // Easily map future components here as we build them
+      // Hook up the new Branch Management Module!
       case 'Branch Management':
-        return fallbackFeatureView();
+        return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
         
       case 'Building Management':
         return fallbackFeatureView();
@@ -432,7 +418,7 @@ const Dashboard = ({ user, onLogout, isDark }) => {
       <div className={`min-h-screen flex items-center justify-center transition-colors ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
         <div className="text-center">
           <ShieldCheck className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
-          <h2 className="text-xl font-bold mb-2">Access Denied</h2>
+          <h2 className className="text-xl font-bold mb-2">Access Denied</h2>
           <p className={`mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Your role ({user.roleName}) has no authorized features.</p>
           <button onClick={onLogout} className="text-blue-500 hover:underline">Return to Login</button>
         </div>
@@ -513,7 +499,7 @@ const Dashboard = ({ user, onLogout, isDark }) => {
                 type="text" 
                 placeholder="Search..." 
                 className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-64 transition-colors ${
-                  isDark ? 'border-slate-700 bg-slate-800 text-white' : 'border-slate-300 bg-slate-50 text-slate-900'
+                  isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
                 }`}
               />
             </div>
@@ -582,7 +568,6 @@ const Dashboard = ({ user, onLogout, isDark }) => {
 export default function App() {
   const [user, setUser] = useState(null);
   
-  // Track theme preference using local state.
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -595,7 +580,6 @@ export default function App() {
   };
 
   return (
-    // Top level wrapper to ensure CSS variables pass down if needed, but styling relies primarily on explicit props now
     <div className={isDark ? 'dark' : ''}>
       {!user ? (
         <LoginScreen onLogin={setUser} isDark={isDark} toggleTheme={toggleTheme} />
