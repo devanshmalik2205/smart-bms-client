@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ChevronRight,
   Plus,
@@ -10,31 +10,48 @@ import {
 
 export default function SmartParkingManagement({ onBack, isDark }) {
 
-  const [slots, setSlots] = useState([
-    {
-      slot_id: 1,
-      parking_zone_id: 1,
-      slot_number: 'A-101',
-      slot_type: 'standard',
-      status: 'available'
-    },
-    {
-      slot_id: 2,
-      parking_zone_id: 1,
-      slot_number: 'A-102',
-      slot_type: 'handicap',
-      status: 'occupied'
-    },
-    {
-      slot_id: 3,
-      parking_zone_id: 2,
-      slot_number: 'B-201',
-      slot_type: 'standard',
-      status: 'reserved'
-    }
-  ]);
+  const [slots, setSlots] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const fetchSlots = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/parking-slots"
+      );
+
+      const data = await response.json();
+
+      setSlots(data);
+    } catch (error) {
+      console.error("Error fetching parking slots:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+const deleteSlot = async (id) => {
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/parking-slots/${id}`,
+      {
+        method: "DELETE"
+      }
+    );
+
+    const data = await response.json();
+
+    console.log("Delete response:", data);
+
+    fetchSlots();
+  } catch (error) {
+    console.error("Error deleting slot:", error);
+  }
+};
+useEffect(() => {
+  fetchSlots();
+}, []);
+
+
 
   const statusBadge = (status) => {
     switch (status) {
@@ -167,15 +184,22 @@ export default function SmartParkingManagement({ onBack, isDark }) {
                   </span>
                 </td>
 
-                <td className="px-6 py-4 flex gap-2">
-                  <button>
-                    <Edit2 className="h-4 w-4 text-blue-500" />
-                  </button>
+              <td className="px-6 py-4 flex gap-2">
 
-                  <button>
-                    <Trash2 className="h-4 w-4 text-red-500" />
-                  </button>
-                </td>
+                <button>
+                  <Edit2 className="h-4 w-4 text-blue-500" />
+                </button>
+
+                <button
+                  onClick={() => {
+                    console.log("Delete clicked", slot.slot_id);
+                    deleteSlot(slot.slot_id);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 text-red-500 cursor-pointer" />
+                </button>
+
+              </td>
 
               </tr>
             ))}
