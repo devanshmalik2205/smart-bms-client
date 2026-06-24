@@ -8,9 +8,13 @@ import {
 
 // Import our modular components
 import OrganizationManagement from './components/OrganizationManagement';
+import BranchManagement from './components/BranchManagement';
+import EmployeeManagement, { initialEmployees } from './components/EmployeeManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
 import BranchManagement from './components/BranchManagement';
 import MessagingSystem from './components/MessagingSystem'; // Imported Messaging Component
+
+const EMPLOYEE_MANAGEMENT_PATH = '/workforce/employee-management';
 
 // --- RBAC FEATURE MATRIX ---
 // Added 'PA' (Platform Admin) to every role array so the Master Admin sees all menus
@@ -429,6 +433,47 @@ const Dashboard = ({ user, onLogout, isDark }) => {
     );
 
     if (!activeModule) {
+const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows, setEmployeeRows }) => {
+  const allowedModules = FEATURE_MODULES.map(module => ({
+    ...module,
+    features: module.features.filter(f => f.roles.includes(user.roleCode))
+  })).filter(module => module.features.length > 0);
+
+  const initialModule = initialFeature
+    ? allowedModules.find((module) => module.id === 'workforce') || allowedModules[0] || null
+    : allowedModules[0] || null;
+
+  const [activeModule, setActiveModule] = useState(initialModule);
+  const [activeFeature, setActiveFeature] = useState(initialFeature);
+
+  const handleModuleChange = (module) => {
+    setActiveModule(module);
+    setActiveFeature(null);
+  };
+
+  // --- SCALABLE FEATURE ROUTER ---
+  const renderFeature = () => {
+    switch (activeFeature) {
+      case 'Organization Management':
+        return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+      
+      // Hook up the new Branch Management Module!
+      case 'Branch Management':
+        return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+
+      case 'Employee Management':
+        return (
+          <EmployeeManagement
+            onBack={() => setActiveFeature(null)}
+            isDark={isDark}
+            employees={employeeRows}
+            setEmployees={setEmployeeRows}
+          />
+        );
+        
+      case 'Building Management':
+        return fallbackFeatureView();
+      case 'Smart Parking Management':
         return (
             <div className={`min-h-screen flex items-center justify-center transition-colors ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
                 <div className="text-center">
@@ -603,4 +648,44 @@ export default function App() {
             )}
         </div>
     );
+  const [user, setUser] = useState(null);
+  const [pathname, setPathname] = useState(() => (typeof window !== 'undefined' ? window.location.pathname : '/'));
+  const [employeeRows, setEmployeeRows] = useState(initialEmployees);
+  
+  const [isDark, setIsDark] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    return false;
+  });
+
+  const toggleTheme = () => {
+    setIsDark(!isDark);
+  };
+
+  useEffect(() => {
+    const handlePopState = () => setPathname(window.location.pathname);
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const initialFeature = pathname === EMPLOYEE_MANAGEMENT_PATH ? 'Employee Management' : null;
+
+  return (
+    <div className={isDark ? 'dark' : ''}>
+      {!user ? (
+        <LoginScreen onLogin={setUser} isDark={isDark} toggleTheme={toggleTheme} />
+      ) : (
+        <Dashboard
+          user={user}
+          onLogout={() => setUser(null)}
+          isDark={isDark}
+          initialFeature={initialFeature}
+          employeeRows={employeeRows}
+          setEmployeeRows={setEmployeeRows}
+        />
+      )}
+    </div>
+  );
 }
