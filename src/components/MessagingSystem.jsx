@@ -9,24 +9,30 @@ export default function MessagingSystem({ user, onBack, isDark }) {
     const [orgMembers, setOrgMembers] = useState([]);
     const [chatHistory, setChatHistory] = useState([]);
     const [activeChatUser, setActiveChatUser] = useState(null);
+    const [isLoadingDirectory, setIsLoadingDirectory] = useState(true); // Added loading state
 
     const editorRef = useRef(null);
     const chatEndRef = useRef(null);
     const quickEmojis = ['😊', '👍', '🔥', '❤️', '😂', '🙌', '🚀', '🎉', '💯', '👏', '⚠️', '👀'];
 
-    const currentUserId = user?.id;
+    const currentUserId = user?.id || user?.employee_id;
+    const currentOrgId = user?.orgId || user?.organisation_id || 1;
     const apiUrl = 'http://localhost:5000';
 
     // 1. INITIAL BACKEND LOAD: Fetch Org Members
     useEffect(() => {
-        if (!currentUserId) return;
+        if (!currentUserId) {
+            setIsLoadingDirectory(false);
+            return;
+        }
 
         const fetchMembers = async () => {
+            setIsLoadingDirectory(true);
             try {
                 const response = await fetch(`${apiUrl}/api/messages/members`, {
                     headers: {
                         'x-user-id': currentUserId,
-                        'x-org-id': user?.orgId || 1
+                        'x-org-id': currentOrgId
                     }
                 });
 
@@ -39,6 +45,8 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                 }
             } catch (error) {
                 console.error("Error connecting to member directory:", error);
+            } finally {
+                setIsLoadingDirectory(false); // Stop loading whether successful or not
             }
         };
         fetchMembers();
@@ -207,11 +215,18 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                         Team Directory
                     </div>
                     <div className="overflow-y-auto flex-1 p-3 space-y-5">
-                        {Object.keys(groupedMembers).length === 0 && (
+                        {/* Improved Loading & Empty States */}
+                        {isLoadingDirectory && (
                             <div className="text-center text-sm text-slate-500 mt-4">Loading directory...</div>
                         )}
                         
-                        {Object.entries(groupedMembers).map(([role, members]) => (
+                        {!isLoadingDirectory && Object.keys(groupedMembers).length === 0 && (
+                            <div className="text-center text-sm text-slate-500 mt-4 px-2">
+                                No other team members found in your organization.
+                            </div>
+                        )}
+                        
+                        {!isLoadingDirectory && Object.entries(groupedMembers).map(([role, members]) => (
                             <div key={role} className="space-y-1">
                                 <div className={`text-xs font-bold uppercase tracking-wider px-2 mb-2 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                                     {role} ({members.length})
@@ -254,7 +269,7 @@ export default function MessagingSystem({ user, onBack, isDark }) {
 
                     {/* Chat Messages Log */}
                     <div className="flex-1 p-5 space-y-4 overflow-y-auto">
-                        {!activeChatUser && (
+                        {!activeChatUser && !isLoadingDirectory && (
                             <div className="h-full flex items-center justify-center text-slate-400">
                                 Select a team member from the directory to start messaging.
                             </div>
