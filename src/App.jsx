@@ -10,7 +10,7 @@ import OrganizationManagement from './components/OrganizationManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
 import BranchManagement from './components/BranchManagement';
 import MessagingSystem from './components/MessagingSystem';
-import FloorManagement from './components/FloorManagement'; // Imported newly created component
+import BuildingManagement from './components/BuildingManagement'; // Replaced FloorManagement
 import EmployeeManagement from './components/EmployeeManagement';
 
 const FEATURE_MODULES = [
@@ -23,7 +23,6 @@ const FEATURE_MODULES = [
             { name: 'Organization Management', roles: ['PA', 'SA'] },
             { name: 'Branch Management', roles: ['PA', 'SA', 'CEO', 'BM'] },
             { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
-            { name: 'Floor Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
             { name: 'Room Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'SM'] },
             { name: 'Facility Issue Management', roles: ['PA', 'SA', 'BM', 'MM', 'MS', 'EMP'] },
             { name: 'Maintenance Work Orders', roles: ['PA', 'SA', 'MM', 'MS'] },
@@ -376,8 +375,8 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                 return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
             case 'Branch Management':
                 return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
-            case 'Floor Management':
-                return <FloorManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+            case 'Building Management':
+                return <BuildingManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
             case 'Employee Management':
                 return <EmployeeManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
             case 'Smart Parking Management':

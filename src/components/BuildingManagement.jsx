@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Activity, Zap, AlertTriangle, ArrowLeft, Loader2, ChevronRight, CheckCircle2, Info } from 'lucide-react';
+import { Activity, Zap, AlertTriangle, ArrowLeft, Loader2, ChevronRight, Info } from 'lucide-react';
 
-export default function FloorManagement({ user, onBack, isDark }) {
+export default function BuildingManagement({ user, onBack, isDark }) {
     const [telemetry, setTelemetry] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -9,7 +9,7 @@ export default function FloorManagement({ user, onBack, isDark }) {
         const fetchTelemetry = async () => {
             try {
                 const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-                const response = await fetch(`${apiUrl}/api/floors/telemetry`, {
+                const response = await fetch(`${apiUrl}/api/buildings/telemetry`, {
                     headers: {
                         'x-user-role': user.roleCode,
                         'x-org-id': user.orgId
@@ -21,7 +21,7 @@ export default function FloorManagement({ user, onBack, isDark }) {
                     setTelemetry(data);
                 }
             } catch (error) {
-                console.error("Failed to fetch floor telemetry:", error);
+                console.error("Failed to fetch building telemetry:", error);
             } finally {
                 setIsLoading(false);
             }
@@ -60,7 +60,7 @@ export default function FloorManagement({ user, onBack, isDark }) {
     const strokeDashoffset = circumference - (healthScore / 100) * circumference;
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-7xl mx-auto">
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-[1400px] mx-auto">
             
             <div className="flex items-center justify-between mb-2">
                 <div>
@@ -68,17 +68,17 @@ export default function FloorManagement({ user, onBack, isDark }) {
                         <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Modules
                     </button>
                     <h2 className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        Facility Intelligence
+                        Building Management
                     </h2>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-auto lg:h-[700px]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-auto lg:h-[750px]">
                 
                 {/* LEFT PANEL: KPIs & AI Insights */}
                 <div className="lg:col-span-3 flex flex-col space-y-6">
                     {/* Building Health Widget */}
-                    <div className={`p-6 rounded-2xl border shadow-sm flex flex-col items-center justify-center relative overflow-hidden transition-colors ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'}`}>
+                    <div className={`p-6 rounded-2xl border shadow-sm flex flex-col items-center justify-center relative overflow-hidden transition-colors ${isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-white border-slate-100'}`}>
                         <div className={`absolute top-0 left-0 w-full h-1 ${isDark ? 'bg-emerald-500/50' : 'bg-emerald-400'}`}></div>
                         <p className={`text-xs font-bold tracking-[0.2em] uppercase mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Building Health</p>
                         
@@ -101,7 +101,7 @@ export default function FloorManagement({ user, onBack, isDark }) {
                     </div>
 
                     {/* Total Energy Widget */}
-                    <div className={`p-6 rounded-2xl border shadow-sm transition-colors ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'}`}>
+                    <div className={`p-6 rounded-2xl border shadow-sm transition-colors ${isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-white border-slate-100'}`}>
                         <div className="flex justify-between items-start mb-2">
                             <p className={`text-xs font-bold tracking-[0.2em] uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Energy</p>
                             <Zap className={`h-4 w-4 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
@@ -118,7 +118,7 @@ export default function FloorManagement({ user, onBack, isDark }) {
                     </div>
 
                     {/* AI Insights Widget */}
-                    <div className={`p-6 rounded-2xl border shadow-sm flex-1 transition-colors overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'}`}>
+                    <div className={`p-6 rounded-2xl border shadow-sm flex-1 transition-colors overflow-hidden ${isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-white border-slate-100'}`}>
                         <div className="flex items-center space-x-2 mb-5">
                             <Activity className={`h-5 w-5 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
                             <h3 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>AI Insights</h3>
@@ -134,10 +134,10 @@ export default function FloorManagement({ user, onBack, isDark }) {
                             </div>
                             
                             {healthScore < 100 && (
-                                <div className={`p-4 border-l-2 rounded-r-xl transition-colors ${isDark ? 'border-red-500 bg-red-900/10' : 'border-red-500 bg-red-50/50'}`}>
+                                <div className={`p-4 border-l-2 rounded-r-xl transition-colors ${isDark ? 'border-rose-500 bg-rose-900/10' : 'border-red-500 bg-red-50/50'}`}>
                                     <div className="flex items-center space-x-2 mb-1">
-                                        <AlertTriangle className="h-3.5 w-3.5 text-red-500" />
-                                        <p className={`text-sm font-bold ${isDark ? 'text-red-400' : 'text-red-700'}`}>Facility Alert Detected</p>
+                                        <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
+                                        <p className={`text-sm font-bold ${isDark ? 'text-rose-400' : 'text-red-700'}`}>Facility Alert Detected</p>
                                     </div>
                                     <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Anomalies detected in active floor operations. Maintenance review suggested within 48h.</p>
                                 </div>
@@ -147,53 +147,65 @@ export default function FloorManagement({ user, onBack, isDark }) {
                 </div>
 
                 {/* CENTER PANEL: Nexus Tower Map (Interactive Stack View) */}
-                <div className={`lg:col-span-5 p-6 rounded-2xl border shadow-sm flex flex-col transition-colors relative overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'}`}>
+                <div className={`lg:col-span-5 p-6 rounded-2xl border shadow-sm flex flex-col transition-colors relative overflow-hidden ${isDark ? 'bg-[#0b1120] border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <div className="flex justify-between items-start z-10 relative">
                         <div>
-                            <h3 className={`font-bold text-lg ${isDark ? 'text-white' : 'text-slate-900'}`}>{telemetry.buildingName} Map</h3>
-                            <p className={`text-xs font-medium uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Interactive Stack View</p>
+                            <h3 className={`font-bold text-lg ${isDark ? 'text-white' : 'text-slate-900'}`}>{telemetry.buildingName}</h3>
+                            <p className={`text-xs font-medium uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>Interactive Stack View</p>
                         </div>
                     </div>
 
-                    {/* CSS 3D Isometric Rendering Area */}
-                    <div className="flex-1 w-full flex items-center justify-center relative mt-8" style={{ perspective: '1200px' }}>
-                        <div className="relative w-[280px] h-[280px]" style={{ transformStyle: 'preserve-3d', transform: 'rotateX(60deg) rotateZ(-45deg)' }}>
+                    {/* Pure Isometric Rendering Area */}
+                    <div className="flex-1 w-full flex items-center justify-center relative mt-16" style={{ perspective: '1500px' }}>
+                        {/* Parent Rotated Container */}
+                        <div className="relative w-[340px] h-[340px]" style={{ transformStyle: 'preserve-3d', transform: 'rotateX(60deg) rotateZ(-45deg)' }}>
                             {telemetry.floors.map((floor) => {
-                                // Calculate Z position so Ground is at the bottom. 
-                                // Floor numbers typically go 0, 1, 2, 3...
-                                const zOffset = floor.floor_number * 85; 
+                                const zOffset = floor.floor_number * 105; 
                                 const isAlert = floor.status === 'Alert';
                                 const isIdle = floor.status === 'Idle';
 
-                                let bgColor = isDark ? 'rgba(16, 185, 129, 0.15)' : 'rgba(209, 250, 229, 0.6)'; // Green Optimal
-                                let borderColor = isDark ? 'rgba(52, 211, 153, 0.4)' : 'rgba(110, 231, 183, 1)';
-                                
-                                if (isAlert) {
-                                    bgColor = isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(254, 226, 226, 0.7)'; // Red Alert
-                                    borderColor = isDark ? 'rgba(248, 113, 113, 0.6)' : 'rgba(252, 165, 165, 1)';
-                                } else if (isIdle) {
-                                    bgColor = isDark ? 'rgba(59, 130, 246, 0.1)' : 'rgba(219, 234, 254, 0.5)'; // Blue Idle
-                                    borderColor = isDark ? 'rgba(96, 165, 250, 0.3)' : 'rgba(147, 197, 253, 1)';
-                                }
+                                // Color theming directly matching the screenshot
+                                const planeBg = isAlert 
+                                    ? (isDark ? 'rgba(244, 63, 94, 0.15)' : 'rgba(244, 63, 94, 0.15)') // Rose tint
+                                    : (isDark ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.15)'); // Emerald tint
+                                    
+                                const planeBorder = isAlert 
+                                    ? (isDark ? 'rgba(251, 113, 133, 0.8)' : 'rgba(244, 63, 94, 0.6)') 
+                                    : (isDark ? 'rgba(52, 211, 153, 0.8)' : 'rgba(16, 185, 129, 0.6)');
 
                                 return (
                                     <div 
                                         key={floor.id}
-                                        className="absolute inset-0 border-2 flex flex-col items-center justify-center transition-transform duration-700 ease-out shadow-[0_10px_30px_rgba(0,0,0,0.1)] hover:scale-[1.02] cursor-crosshair group"
+                                        className="absolute inset-0 transition-transform duration-700 ease-out group"
                                         style={{ 
-                                            transform: `translateZ(${zOffset}px)`,
-                                            backgroundColor: bgColor,
-                                            borderColor: borderColor
+                                            transformStyle: 'preserve-3d',
+                                            transform: `translateZ(${zOffset}px)`
                                         }}
                                     >
-                                        {/* Label Counter-Rotation */}
+                                        {/* The 3D Geometric Plane */}
                                         <div 
-                                            className="absolute"
-                                            style={{ transform: 'rotateZ(45deg) rotateX(-60deg) translateZ(35px)' }}
+                                            className="w-full h-full border-[1.5px] shadow-[0_10px_30px_rgba(0,0,0,0.15)] group-hover:bg-opacity-30 transition-all duration-300"
+                                            style={{ backgroundColor: planeBg, borderColor: planeBorder }}
+                                        ></div>
+
+                                        {/* Counter-Rotated Label (Perfectly legible, facing the camera) */}
+                                        <div 
+                                            className="absolute top-1/2 left-1/2 flex items-center justify-center pointer-events-none"
+                                            style={{ 
+                                                // 1. Move to center (-50%, -50%)
+                                                // 2. Reverse parent's rotation to face camera directly (rotateZ(45deg) rotateX(-60deg))
+                                                // 3. Nudge slightly up in Z to hover above the plane (translateZ(15px))
+                                                // 4. Translate Y down so it sits on the bottom diamond edge
+                                                transform: 'translate(-50%, -50%) rotateZ(45deg) rotateX(-60deg) translateZ(15px) translateY(80px)'
+                                            }}
                                         >
-                                            <div className={`px-4 py-1.5 rounded flex items-center gap-2 shadow-lg backdrop-blur-md transition-colors ${isDark ? 'bg-slate-800/90 border border-slate-700' : 'bg-white/95 border border-slate-200'}`}>
-                                                <span className={`text-xs font-bold whitespace-nowrap ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>{floor.name}</span>
-                                                {isAlert ? <AlertTriangle className="w-3.5 h-3.5 text-red-500 fill-red-500/20" /> : <div className={`w-2.5 h-2.5 rounded-full ${isIdle ? 'bg-blue-400' : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'}`} />}
+                                            <div className="pointer-events-auto flex items-center gap-2.5 px-4 py-2 bg-[#0f172a] border border-slate-700 rounded shadow-xl backdrop-blur-md hover:scale-105 transition-transform cursor-pointer">
+                                                <span className="text-xs font-bold text-slate-100 whitespace-nowrap">{floor.name}</span>
+                                                {isAlert ? (
+                                                    <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                                                ) : (
+                                                    <div className={`w-2.5 h-2.5 rounded-full ${isIdle ? 'bg-blue-400' : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'}`} />
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -204,7 +216,7 @@ export default function FloorManagement({ user, onBack, isDark }) {
                 </div>
 
                 {/* RIGHT PANEL: Floor Telemetry Table */}
-                <div className={`lg:col-span-4 p-6 rounded-2xl border shadow-sm flex flex-col transition-colors ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'}`}>
+                <div className={`lg:col-span-4 p-6 rounded-2xl border shadow-sm flex flex-col transition-colors ${isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-white border-slate-100'}`}>
                     <div className="flex justify-between items-center mb-6">
                         <h3 className={`font-bold text-lg ${isDark ? 'text-white' : 'text-slate-900'}`}>Floor Telemetry</h3>
                         <button className={`text-xs font-bold transition-colors ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}>View All</button>
@@ -227,13 +239,13 @@ export default function FloorManagement({ user, onBack, isDark }) {
                                     
                                     return (
                                         <tr key={floor.id} className="group">
-                                            <td className={`py-4 font-bold whitespace-nowrap ${isAlert ? (isDark ? 'text-red-400' : 'text-red-600') : (isDark ? 'text-slate-300' : 'text-slate-700')}`}>
+                                            <td className={`py-4 font-bold whitespace-nowrap ${isAlert ? (isDark ? 'text-rose-400' : 'text-rose-600') : (isDark ? 'text-slate-300' : 'text-slate-700')}`}>
                                                 {floor.short_name}
                                             </td>
                                             <td className="py-4 text-center">
                                                 <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                                                     isAlert 
-                                                        ? (isDark ? 'bg-red-900/30 text-red-400 border border-red-800/50' : 'bg-red-50 text-red-600 border border-red-100')
+                                                        ? (isDark ? 'bg-rose-900/30 text-rose-400 border border-rose-800/50' : 'bg-rose-50 text-rose-600 border border-rose-100')
                                                         : isIdle 
                                                             ? (isDark ? 'bg-blue-900/30 text-blue-400 border border-blue-800/50' : 'bg-blue-50 text-blue-600 border border-blue-100')
                                                             : (isDark ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800/50' : 'bg-emerald-50 text-emerald-600 border border-emerald-100')
@@ -246,7 +258,7 @@ export default function FloorManagement({ user, onBack, isDark }) {
                                                 {floor.occupancy}%
                                             </td>
                                             <td className={`py-4 text-right font-medium ${
-                                                isAlert ? (isDark ? 'text-red-400' : 'text-red-600') : (isDark ? 'text-slate-400' : 'text-slate-600')
+                                                isAlert ? (isDark ? 'text-rose-400' : 'text-rose-600') : (isDark ? 'text-slate-400' : 'text-slate-600')
                                             }`}>
                                                 {floor.hvac}
                                             </td>
