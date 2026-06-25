@@ -363,26 +363,38 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
 
     const [activeModule, setActiveModule] = useState(allowedModules[0] || null);
     const [activeFeature, setActiveFeature] = useState(null);
+    const [targetOrgIdForBuilding, setTargetOrgIdForBuilding] = useState(null);
 
     const handleModuleChange = (module) => {
         setActiveModule(module);
         setActiveFeature(null);
+        setTargetOrgIdForBuilding(null); // reset cross-navigation context
+    };
+
+    const handleNavigateToBuilding = (orgId) => {
+        setTargetOrgIdForBuilding(orgId);
+        setActiveFeature('Building Management');
+    };
+
+    const handleBackFromFeature = () => {
+        setActiveFeature(null);
+        setTargetOrgIdForBuilding(null);
     };
 
     const renderFeature = () => {
         switch (activeFeature) {
             case 'Organization Management':
-                return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+                return <OrganizationManagement user={user} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
             case 'Branch Management':
-                return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+                return <BranchManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Building Management':
-                return <BuildingManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+                return <BuildingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
             case 'Employee Management':
-                return <EmployeeManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+                return <EmployeeManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Smart Parking Management':
-                return <SmartParkingManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+                return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Messaging System':
-                return <MessagingSystem user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+                return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             default:
                 return fallbackFeatureView();
         }
@@ -393,7 +405,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
             <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeFeature}</h3>
             <p className={`mt-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>This feature is currently under development in this sprint.</p>
-            <button onClick={() => setActiveFeature(null)} className="mt-4 text-blue-500 hover:underline">Go Back</button>
+            <button onClick={handleBackFromFeature} className="mt-4 text-blue-500 hover:underline">Go Back</button>
         </div>
     );
 
