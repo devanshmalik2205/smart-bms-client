@@ -8,7 +8,6 @@ import {
 
 import OrganizationManagement from './components/OrganizationManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
-import BranchManagement from './components/BranchManagement';
 import MessagingSystem from './components/MessagingSystem';
 import BuildingManagement from './components/BuildingManagement'; // Replaced FloorManagement
 import EmployeeManagement from './components/EmployeeManagement';
@@ -21,7 +20,6 @@ const FEATURE_MODULES = [
         color: 'bg-blue-500',
         features: [
             { name: 'Organization Management', roles: ['PA', 'SA'] },
-            { name: 'Branch Management', roles: ['PA', 'SA', 'CEO', 'BM'] },
             { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
             { name: 'Room Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'SM'] },
             { name: 'Facility Issue Management', roles: ['PA', 'SA', 'BM', 'MM', 'MS', 'EMP'] },
@@ -385,8 +383,6 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
         switch (activeFeature) {
             case 'Organization Management':
                 return <OrganizationManagement user={user} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
-            case 'Branch Management':
-                return <BranchManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Building Management':
                 return <BuildingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
             case 'Employee Management':
