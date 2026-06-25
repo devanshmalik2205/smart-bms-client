@@ -14,7 +14,6 @@ export default function MessagingSystem({ user, onBack, isDark }) {
     const chatEndRef = useRef(null);
     const quickEmojis = ['😊', '👍', '🔥', '❤️', '😂', '🙌', '🚀', '🎉', '💯', '👏', '⚠️', '👀'];
 
-    // Strict reliance on authenticated user ID
     const currentUserId = user?.id;
     const apiUrl = 'http://localhost:5000';
 
@@ -34,15 +33,12 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                 if (response.ok) {
                     const data = await response.json();
                     setOrgMembers(data);
-                    // Automatically select first user if available
                     if (data.length > 0) setActiveChatUser(data[0]);
                 } else {
-                    console.error("Failed to fetch member directory from backend");
-                    setOrgMembers([]);
+                    console.error("Failed to fetch member directory");
                 }
             } catch (error) {
                 console.error("Error connecting to member directory:", error);
-                setOrgMembers([]);
             }
         };
         fetchMembers();
@@ -60,26 +56,29 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                 if (response.ok) {
                     const data = await response.json();
                     setChatHistory(data);
-                    scrollToBottom();
                 } else {
-                    console.error("Failed to fetch chat history from backend");
-                    setChatHistory([]);
+                    console.error("Failed to fetch chat history");
                 }
             } catch (error) {
                 console.error("Error fetching chat history:", error);
-                setChatHistory([]);
             }
         };
         fetchHistory();
     }, [activeChatUser, currentUserId, apiUrl]);
 
-    const scrollToBottom = () => {
-        setTimeout(() => {
-            chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-        }, 100);
-    };
+    // Guarantee smooth scroll when chat history updates
+    useEffect(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [chatHistory]);
 
-    // 3. LIVE @MENTION FILTER
+    // Group members by role for the directory UI
+    const groupedMembers = orgMembers.reduce((acc, member) => {
+        const role = member.role || 'Team Member';
+        if (!acc[role]) acc[role] = [];
+        acc[role].push(member);
+        return acc;
+    }, {});
+
     const handleInput = async () => {
         const selection = window.getSelection();
         if (!selection.rangeCount) return;
@@ -89,7 +88,6 @@ export default function MessagingSystem({ user, onBack, isDark }) {
         const cursorPosition = range.startOffset;
 
         const lastAtIndex = textBeforeCursor.lastIndexOf('@', cursorPosition - 1);
-
         if (lastAtIndex !== -1 && !textBeforeCursor.substring(lastAtIndex, cursorPosition).includes(' ')) {
             setShowMentionDropdown(true);
         } else {
@@ -97,7 +95,6 @@ export default function MessagingSystem({ user, onBack, isDark }) {
         }
     };
 
-    // 4. SEND MESSAGE TO SERVER
     const handleSend = async () => {
         if (!editorRef.current || !activeChatUser) return;
         const messageHtml = editorRef.current.innerHTML;
@@ -119,7 +116,6 @@ export default function MessagingSystem({ user, onBack, isDark }) {
             };
             setChatHistory(prev => [...prev, optimisticMsg]);
             editorRef.current.innerHTML = '';
-            scrollToBottom();
 
             try {
                 await fetch(`${apiUrl}/api/messages/send`, {
@@ -128,7 +124,7 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                     body: JSON.stringify(messagePayload)
                 });
             } catch (err) {
-                console.error("Failed writing message transaction to backend database:", err);
+                console.error("Failed sending message:", err);
             }
         }
     };
@@ -205,33 +201,44 @@ export default function MessagingSystem({ user, onBack, isDark }) {
             <div className={`rounded-xl border h-[650px] flex overflow-hidden shadow-sm ${
                 isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
             }`}>
-                {/* Side Directory Panel */}
+                {/* Side Directory Panel (Grouped by Roles) */}
                 <div className={`w-1/3 border-r flex flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                     <div className={`p-4 border-b font-bold ${isDark ? 'border-slate-800 text-slate-200' : 'border-slate-200 text-slate-800'}`}>
                         Team Directory
                     </div>
-                    <div className="overflow-y-auto flex-1 p-2 space-y-1">
-                        {orgMembers.map((member) => {
-                            const isActive = activeChatUser?.id === member.id;
-                            return (
-                                <div
-                                    key={member.id}
-                                    onClick={() => setActiveChatUser(member)}
-                                    className={`p-3 rounded-lg cursor-pointer font-medium flex items-center transition-colors ${
-                                        isActive
-                                            ? 'bg-blue-600 text-white shadow-md shadow-blue-900/20'
-                                            : isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
-                                    }`}
-                                >
-                                    <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 shrink-0 ${
-                                        isActive ? 'bg-white/20' : isDark ? 'bg-slate-800' : 'bg-slate-200'
-                                    }`}>
-                                        <User className="h-4 w-4" />
-                                    </div>
-                                    <div className="truncate">{member.name}</div>
+                    <div className="overflow-y-auto flex-1 p-3 space-y-5">
+                        {Object.keys(groupedMembers).length === 0 && (
+                            <div className="text-center text-sm text-slate-500 mt-4">Loading directory...</div>
+                        )}
+                        
+                        {Object.entries(groupedMembers).map(([role, members]) => (
+                            <div key={role} className="space-y-1">
+                                <div className={`text-xs font-bold uppercase tracking-wider px-2 mb-2 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                    {role} ({members.length})
                                 </div>
-                            );
-                        })}
+                                {members.map((member) => {
+                                    const isActive = activeChatUser?.id === member.id;
+                                    return (
+                                        <div
+                                            key={member.id}
+                                            onClick={() => setActiveChatUser(member)}
+                                            className={`p-2.5 rounded-lg cursor-pointer font-medium flex items-center transition-colors ${
+                                                isActive
+                                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-900/20'
+                                                    : isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
+                                            }`}
+                                        >
+                                            <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 shrink-0 ${
+                                                isActive ? 'bg-white/20' : isDark ? 'bg-slate-700' : 'bg-slate-200'
+                                            }`}>
+                                                <User className="h-4 w-4" />
+                                            </div>
+                                            <div className="truncate text-sm">{member.name}</div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ))}
                     </div>
                 </div>
 
@@ -260,7 +267,8 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                         )}
 
                         {chatHistory.map((msg, idx) => {
-                            const isMe = msg.sender_id == currentUserId;
+                            // Safe String conversion to prevent number/string mismatch
+                            const isMe = String(msg.sender_id) === String(currentUserId);
                             return (
                                 <div key={msg.message_id || idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                                     <div
