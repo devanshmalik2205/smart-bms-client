@@ -10,6 +10,8 @@ import OrganizationManagement from './components/OrganizationManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
 import BranchManagement from './components/BranchManagement';
 import MessagingSystem from './components/MessagingSystem';
+import FloorManagement from './components/FloorManagement'; // Imported newly created component
+import EmployeeManagement from './components/EmployeeManagement';
 
 const FEATURE_MODULES = [
     {
@@ -160,7 +162,6 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
             const data = await response.json();
 
             if (response.ok) {
-                // ✅ FIXED: employeeId first so messaging system knows who is logged in
                 onLogin({
                     id: data.employeeId || data.id,
                     name: data.name,
@@ -375,8 +376,10 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                 return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
             case 'Branch Management':
                 return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
-            case 'Building Management':
-                return fallbackFeatureView();
+            case 'Floor Management':
+                return <FloorManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+            case 'Employee Management':
+                return <EmployeeManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
             case 'Smart Parking Management':
                 return <SmartParkingManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
             case 'Messaging System':
@@ -495,7 +498,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                 </header>
 
                 <div className="flex-1 overflow-auto p-8">
-                    <div className="max-w-5xl mx-auto">
+                    <div className="max-w-[1400px] mx-auto">
                         {activeFeature ? null : (
                             <div className="mb-8">
                                 <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Welcome, {user.name}</h2>
