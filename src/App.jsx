@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
-    ChevronRight, Bell, Search, Loader2, Sun, Moon
+    ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
@@ -355,7 +355,7 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
     );
 };
 
-const Dashboard = ({ user, onLogout, isDark }) => {
+const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
     const allowedModules = FEATURE_MODULES.map(module => ({
         ...module,
         features: module.features.filter(f => f.roles.includes(user.roleCode))
@@ -467,6 +467,17 @@ const Dashboard = ({ user, onLogout, isDark }) => {
                         </h1>
                     </div>
                     <div className="flex items-center space-x-4">
+                        <button
+                            onClick={toggleTheme}
+                            className={`p-2 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                                isDark
+                                    ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
+                                    : 'bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200'
+                            }`}
+                            aria-label="Toggle Dark Mode"
+                        >
+                            {isDark ? <Sun size={18} /> : <Moon size={18} />}
+                        </button>
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                             <input
@@ -536,23 +547,91 @@ const Dashboard = ({ user, onLogout, isDark }) => {
 };
 
 export default function App() {
-    const [user, setUser] = useState(null);
+    // Read from sessionStorage to survive page refreshes, will be empty on new tabs
+    const [user, setUser] = useState(() => {
+        const savedUser = sessionStorage.getItem('authUser');
+        return savedUser ? JSON.parse(savedUser) : null;
+    });
 
     const [isDark, setIsDark] = useState(() => {
+        const savedTheme = sessionStorage.getItem('isDarkTheme');
+        if (savedTheme !== null) return JSON.parse(savedTheme);
         if (typeof window !== 'undefined') {
             return window.matchMedia('(prefers-color-scheme: dark)').matches;
         }
         return false;
     });
 
-    const toggleTheme = () => setIsDark(!isDark);
+    const [showTimeoutWarning, setShowTimeoutWarning] = useState(false);
+
+    const toggleTheme = () => {
+        const newTheme = !isDark;
+        setIsDark(newTheme);
+        sessionStorage.setItem('isDarkTheme', JSON.stringify(newTheme));
+    };
+
+    const handleLogin = (userData) => {
+        sessionStorage.setItem('loginTime', Date.now().toString());
+        sessionStorage.setItem('authUser', JSON.stringify(userData));
+        setUser(userData);
+        setShowTimeoutWarning(false);
+    };
+
+    const handleLogout = () => {
+        sessionStorage.removeItem('authUser');
+        sessionStorage.removeItem('loginTime');
+        setUser(null);
+        setShowTimeoutWarning(false);
+    };
+
+    // Auto-logout and Warning functionality check
+    useEffect(() => {
+        if (!user) return;
+
+        const checkSession = () => {
+            const loginTimeStr = sessionStorage.getItem('loginTime');
+            if (!loginTimeStr) return;
+
+            const loginTime = parseInt(loginTimeStr, 10);
+            const now = Date.now();
+            const elapsed = now - loginTime;
+
+            const SESSION_LIMIT = 3 * 60 * 60 * 1000; // 3 hours
+            const WARNING_TIME = 5 * 60 * 1000; // 5 minutes 
+            const WARNING_THRESHOLD = SESSION_LIMIT - WARNING_TIME;
+
+            if (elapsed >= SESSION_LIMIT) {
+                // Time is up
+                handleLogout();
+            } else if (elapsed >= WARNING_THRESHOLD) {
+                // Show warning 5 mins prior
+                setShowTimeoutWarning(true);
+            } else {
+                setShowTimeoutWarning(false);
+            }
+        };
+
+        // Check immediately on mount/refresh
+        checkSession();
+        
+        // Loop check every 10 seconds to save performance
+        const intervalId = setInterval(checkSession, 10000);
+
+        return () => clearInterval(intervalId);
+    }, [user]);
 
     return (
         <div className={isDark ? 'dark' : ''}>
+            {showTimeoutWarning && (
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-3 border-2 border-red-400">
+                    <AlertTriangle className="h-5 w-5 animate-pulse" />
+                    <span className="font-medium text-sm">Session expiring in less than 5 minutes. Please save your work!</span>
+                </div>
+            )}
             {!user ? (
-                <LoginScreen onLogin={setUser} isDark={isDark} toggleTheme={toggleTheme} />
+                <LoginScreen onLogin={handleLogin} isDark={isDark} toggleTheme={toggleTheme} />
             ) : (
-                <Dashboard user={user} onLogout={() => setUser(null)} isDark={isDark} />
+                <Dashboard user={user} onLogout={handleLogout} isDark={isDark} toggleTheme={toggleTheme} />
             )}
         </div>
     );
