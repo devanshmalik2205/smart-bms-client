@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ChevronRight, Loader2, Search, Plus, Edit2, Trash2, X, 
-  MapPin, Phone, Mail, FileText, Building, Calendar, 
-  Network, ArrowLeft, BarChart2
+  MapPin, Phone, Mail, Building, Network, ArrowLeft, BarChart2
 } from 'lucide-react';
 
-export default function OrganizationManagement({ user, onBack, isDark }) {
+export default function OrganizationManagement({ user, onBack, isDark, onNavigateToBuilding }) {
   // --- STATE ---
   const [orgs, setOrgs] = useState([]);
   const [branches, setBranches] = useState([]);
@@ -28,22 +27,27 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
   // Security Headers for Multi-tenancy
   const authHeaders = {
     'Content-Type': 'application/json',
-    'x-user-role': user.roleCode,
-    'x-org-id': user.orgId
+    'x-user-role': user?.roleCode || '',
+    'x-org-id': user?.orgId || ''
   };
 
   // --- DATA FETCHING ---
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      // Fetch both organizations and branches concurrently for cross-referencing
       const [orgRes, branchRes] = await Promise.all([
         fetch(`${apiUrl}/api/organizations`, { headers: authHeaders }),
         fetch(`${apiUrl}/api/branches`, { headers: authHeaders })
       ]);
 
-      if (orgRes.ok) setOrgs(await orgRes.json());
-      if (branchRes.ok) setBranches(await branchRes.json());
+      if (orgRes.ok) {
+        const orgData = await orgRes.json();
+        setOrgs(Array.isArray(orgData) ? orgData : []);
+      }
+      if (branchRes.ok) {
+        const branchData = await branchRes.json();
+        setBranches(Array.isArray(branchData) ? branchData : []);
+      }
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
@@ -115,7 +119,7 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
       setBranchModal({ isOpen: true, data: null, isSaving: false });
       setBranchFormData({ 
         branch_name: '', location: '', contact_number: '', 
-        organisation_id: activeOrg ? activeOrg.organisation_id : '' // Auto-link to active org
+        organisation_id: activeOrg ? activeOrg.organisation_id : ''
       });
     }
   };
@@ -133,7 +137,7 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
         fetchData(); 
       } else {
         const err = await response.json();
-        alert(`Failed to save branch: ${err.error}`);
+        alert(`Failed to save branch: ${err.error || 'Unknown error'}`);
       }
     } catch (error) {
       console.error("Error saving branch:", error);
@@ -160,7 +164,7 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
   });
 
   const activeOrgBranches = activeOrg 
-    ? branches.filter(b => b.organisation_id === activeOrg.organisation_id && b.branch_name.toLowerCase().includes(searchQuery.toLowerCase()))
+    ? branches.filter(b => b.organisation_id === activeOrg.organisation_id && (b.branch_name || '').toLowerCase().includes(searchQuery.toLowerCase()))
     : [];
 
   // --- RENDER VIEWS ---
@@ -219,7 +223,7 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
               className={`pl-9 pr-4 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none w-full sm:w-64 transition-colors ${isDark ? 'bg-slate-900/50 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900'}`}
             />
           </div>
-          {user.roleCode === 'PA' && (
+          {user?.roleCode === 'PA' && (
             <button onClick={() => openOrgModal()} className="flex items-center justify-center px-5 py-2.5 rounded-xl text-sm font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-900/20 transition-transform active:scale-95 whitespace-nowrap">
               <Plus className="h-4 w-4 mr-2" /> Add Org
             </button>
@@ -245,7 +249,7 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
                   
                   <div className="flex space-x-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                     <button onClick={() => openOrgModal(org)} className={`p-2 rounded-lg transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-blue-400' : 'bg-slate-100 hover:bg-blue-100 text-blue-600'}`} title="Edit Org"><Edit2 className="h-4 w-4" /></button>
-                    {user.roleCode === 'PA' && (
+                    {user?.roleCode === 'PA' && (
                       <button onClick={() => handleOrgDelete(org.organisation_id)} className={`p-2 rounded-lg transition-colors ${isDark ? 'bg-slate-800 hover:bg-red-900/40 text-red-400' : 'bg-slate-100 hover:bg-red-100 text-red-600'}`} title="Delete Org"><Trash2 className="h-4 w-4" /></button>
                     )}
                   </div>
@@ -262,8 +266,8 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
                   </div>
                 </div>
 
-                {/* Branch Interaction Badge */}
-                <div className="mt-auto">
+                {/* Interaction Badges */}
+                <div className="mt-auto space-y-2">
                   <button 
                     onClick={() => { setActiveOrg(org); setSearchQuery(''); }}
                     className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border border-dashed transition-all duration-200 group-hover:border-solid ${
@@ -278,10 +282,31 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
                       </div>
                       <div className="text-left">
                         <p className={`text-sm font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>{orgBranchesCount} Associated Branches</p>
-                        <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>Click to view & manage network</p>
+                        <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>Manage branch network</p>
                       </div>
                     </div>
                     <ChevronRight className={`h-5 w-5 transition-transform ${isDark ? 'text-slate-500 group-hover:text-blue-400' : 'text-slate-400 group-hover:text-blue-600'}`} />
+                  </button>
+
+                  {/* Building Drilldown Badge */}
+                  <button 
+                    onClick={() => onNavigateToBuilding && onNavigateToBuilding(org.organisation_id)}
+                    className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border border-dashed transition-all duration-200 group-hover:border-solid ${
+                      isDark 
+                        ? 'border-slate-700 hover:bg-emerald-900/20 hover:border-emerald-500/50' 
+                        : 'border-slate-300 hover:bg-emerald-50 hover:border-emerald-300'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className={`p-2 rounded-lg ${isDark ? 'bg-slate-800 group-hover:bg-emerald-900/50 text-emerald-400' : 'bg-slate-100 group-hover:bg-emerald-200 text-emerald-600'}`}>
+                        <Building className="h-4 w-4" />
+                      </div>
+                      <div className="text-left">
+                        <p className={`text-sm font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>Building Management</p>
+                        <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>View telemetry & structural data</p>
+                      </div>
+                    </div>
+                    <ChevronRight className={`h-5 w-5 transition-transform ${isDark ? 'text-slate-500 group-hover:text-emerald-400' : 'text-slate-400 group-hover:text-emerald-600'}`} />
                   </button>
                 </div>
               </div>
@@ -390,9 +415,7 @@ export default function OrganizationManagement({ user, onBack, isDark }) {
     </div>
   );
 
-
   // --- MODALS ---
-
   const renderOrgModal = () => {
     if (!orgModal.isOpen) return null;
     return (
