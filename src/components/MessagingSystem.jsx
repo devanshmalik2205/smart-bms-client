@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { ChevronRight, ChevronLeft, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw, CheckCheck } from 'lucide-react';
+import { ChevronRight, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function MessagingSystem({ user, onBack, isDark }) {
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -16,7 +16,7 @@ export default function MessagingSystem({ user, onBack, isDark }) {
     const chatEndRef = useRef(null);
     const quickEmojis = ['😊', '👍', '🔥', '❤️', '😂', '🙌', '🚀', '🎉', '💯', '👏', '⚠️', '👀'];
 
-    const currentUserId = user?.id || user?.employee_id || user?.userId;
+    const currentUserId = user?.employeeId || user?.employee_id || user?.id || user?.userId;
     const currentOrgId = user?.orgId || user?.organisation_id || 1;
 
     // ✅ FIXED: Use deployed Render backend URL instead of localhost
@@ -48,7 +48,9 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                 const data = await response.json();
                 console.log("Directory loaded:", data);
                 setOrgMembers(Array.isArray(data) ? data : []);
-                // Only default to first user on desktop (handled implicitly by CSS now)
+                if (Array.isArray(data) && data.length > 0) {
+                    setActiveChatUser(data[0]);
+                }
             } else {
                 console.error("Members API returned status:", response.status);
                 setDirectoryError(`Server error (${response.status}). Please try again.`);
@@ -195,17 +197,10 @@ export default function MessagingSystem({ user, onBack, isDark }) {
         setShowMentionDropdown(true);
     };
 
-    // Formatter for WhatsApp style timestamps
-    const formatTime = (isoString) => {
-        if (!isoString) return '';
-        const date = new Date(isoString);
-        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    };
-
     return (
-        <div className="space-y-4 md:space-y-6 flex flex-col h-full">
-            {/* Header - Hidden on mobile if chat is active so we have more screen space */}
-            <div className={`${activeChatUser ? 'hidden md:block' : 'block'}`}>
+        <div className="space-y-6">
+            {/* Header */}
+            <div>
                 <button
                     onClick={onBack}
                     className={`text-sm flex items-center mb-2 transition-colors ${
@@ -241,13 +236,12 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                 </div>
             )}
 
-            {/* Responsive Layout Box Frame */}
-            <div className={`rounded-xl border flex overflow-hidden shadow-sm flex-1 min-h-[500px] h-[calc(100vh-180px)] max-h-[850px] ${
+            {/* Layout Box Frame */}
+            <div className={`rounded-xl border h-[650px] flex overflow-hidden shadow-sm ${
                 isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
             }`}>
-                
-                {/* Side Directory Panel (Hidden on mobile if a chat is active) */}
-                <div className={`${activeChatUser ? 'hidden md:flex' : 'flex'} w-full md:w-80 border-r flex-col shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                {/* Side Directory Panel */}
+                <div className={`w-1/3 border-r flex flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                     <div className={`p-4 border-b font-bold ${isDark ? 'border-slate-800 text-slate-200' : 'border-slate-200 text-slate-800'}`}>
                         Team Directory
                     </div>
@@ -288,12 +282,12 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                                                     : isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
                                             }`}
                                         >
-                                            <div className={`h-10 w-10 md:h-8 md:w-8 rounded-full flex items-center justify-center mr-3 shrink-0 ${
+                                            <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 shrink-0 ${
                                                 isActive ? 'bg-white/20' : isDark ? 'bg-slate-700' : 'bg-slate-200'
                                             }`}>
-                                                <User className="h-5 w-5 md:h-4 md:w-4" />
+                                                <User className="h-4 w-4" />
                                             </div>
-                                            <div className="truncate text-[15px] md:text-sm">{member.name}</div>
+                                            <div className="truncate text-sm">{member.name}</div>
                                         </div>
                                     );
                                 })}
@@ -302,80 +296,52 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                     </div>
                 </div>
 
-                {/* Main Chat Section (Hidden on mobile if NO chat is active) */}
-                <div className={`${!activeChatUser ? 'hidden md:flex' : 'flex'} flex-1 flex-col relative bg-slate-50/50 dark:bg-[#0b141a]`}>
-                    
+                {/* Main Chat Section */}
+                <div className="flex-1 flex flex-col relative bg-slate-50/30 dark:bg-slate-950/30">
                     {/* Chat Header */}
-                    <div className={`p-4 border-b font-bold flex items-center ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
-                        {/* Mobile Back Button */}
-                        <button 
-                            onClick={() => setActiveChatUser(null)}
-                            className="md:hidden mr-3 p-1.5 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                        >
-                            <ChevronLeft className="h-6 w-6" />
-                        </button>
-
-                        <div className={`h-9 w-9 rounded-full flex items-center justify-center mr-3 ${isDark ? 'bg-blue-900/40 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
+                    <div className={`p-4 border-b font-bold flex items-center ${isDark ? 'border-slate-800 text-white' : 'border-slate-200 text-slate-800 bg-white'}`}>
+                        <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 ${isDark ? 'bg-blue-900/40 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
                             <User className="h-4 w-4" />
                         </div>
-                        <div className="flex flex-col">
-                            <span className="text-[15px]">{activeChatUser ? activeChatUser.name : 'Select a user to chat'}</span>
-                            {activeChatUser && <span className={`text-[11px] font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{activeChatUser.role}</span>}
-                        </div>
+                        {activeChatUser ? activeChatUser.name : 'Select a user to chat'}
                     </div>
 
-                    {/* Messages Area */}
-                    <div className="flex-1 p-4 md:p-6 space-y-2 overflow-y-auto" style={{ backgroundImage: isDark ? 'none' : 'url("https://www.transparenttextures.com/patterns/cubes.png")', backgroundBlendMode: 'soft-light' }}>
+                    {/* Messages */}
+                    <div className="flex-1 p-5 space-y-4 overflow-y-auto">
                         {!activeChatUser && !isLoading && (
-                            <div className="h-full flex items-center justify-center text-slate-400 bg-slate-50/80 dark:bg-transparent">
+                            <div className="h-full flex items-center justify-center text-slate-400">
                                 Select a team member from the directory to start messaging.
                             </div>
                         )}
 
                         {activeChatUser && chatHistory.length === 0 && (
-                            <div className="flex items-center justify-center mt-10">
-                                <div className={`text-center text-sm py-2 px-4 rounded-lg shadow-sm ${isDark ? 'bg-slate-800 text-slate-300' : 'bg-[#fff5c4] text-slate-700'}`}>
-                                    No messages yet. Say hi to {activeChatUser.name.split(' ')[0]}!
-                                </div>
+                            <div className="text-center text-sm text-slate-400 mt-10">
+                                No messages yet. Say hi!
                             </div>
                         )}
 
                         {chatHistory.map((msg, idx) => {
                             const finalUserId = currentUserId || 6;
-                            // Ensure strict comparison
                             const isMe = String(msg.sender_id) === String(finalUserId);
-                            
                             return (
-                                <div key={msg.message_id || idx} className={`flex w-full ${isMe ? 'justify-end pl-10' : 'justify-start pr-10'}`}>
+                                <div key={msg.message_id || idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                                     <div
-                                        className={`relative max-w-[85%] md:max-w-[70%] px-3 pt-2 pb-1.5 shadow-sm text-[14.5px] leading-relaxed flex flex-col ${
+                                        className={`px-4 py-2.5 rounded-2xl max-w-[75%] shadow-sm text-sm ${
                                             isMe
-                                                ? isDark ? 'bg-blue-600 text-white rounded-2xl rounded-tr-sm' : 'bg-[#d9fdd3] text-[#111b21] rounded-2xl rounded-tr-sm'
-                                                : isDark ? 'bg-slate-800 text-slate-100 rounded-2xl rounded-tl-sm' : 'bg-white border border-slate-200/60 text-[#111b21] rounded-2xl rounded-tl-sm'
+                                                ? 'bg-blue-600 text-white rounded-tr-sm'
+                                                : isDark ? 'bg-slate-800 text-slate-200 rounded-tl-sm' : 'bg-white border text-slate-800 rounded-tl-sm'
                                         }`}
-                                    >
-                                        <div 
-                                            dangerouslySetInnerHTML={{ __html: msg.content || msg.message_text }} 
-                                            className="break-words [&>p]:m-0" 
-                                        />
-                                        <div className={`text-[10px] self-end mt-0.5 flex items-center gap-1 ${
-                                            isMe 
-                                                ? isDark ? 'text-blue-200' : 'text-[#667781]' 
-                                                : isDark ? 'text-slate-400' : 'text-[#667781]'
-                                        }`}>
-                                            {formatTime(msg.timestamp)}
-                                            {isMe && <CheckCheck className={`h-3.5 w-3.5 ${!isDark && 'text-[#53bdeb]'}`} />}
-                                        </div>
-                                    </div>
+                                        dangerouslySetInnerHTML={{ __html: msg.content || msg.message_text }}
+                                    />
                                 </div>
                             );
                         })}
-                        <div ref={chatEndRef} className="h-1" />
+                        <div ref={chatEndRef} />
                     </div>
 
                     {/* Mentions Dropdown */}
                     {showMentionDropdown && orgMembers.length > 0 && (
-                        <div className={`absolute bottom-[90px] md:bottom-[110px] left-4 md:left-6 w-56 max-h-48 overflow-y-auto rounded-xl border shadow-xl z-50 overflow-hidden ${
+                        <div className={`absolute bottom-[110px] left-6 w-56 max-h-48 overflow-y-auto rounded-xl border shadow-xl z-50 overflow-hidden ${
                             isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'
                         }`}>
                             {orgMembers.map((member) => (
@@ -395,7 +361,7 @@ export default function MessagingSystem({ user, onBack, isDark }) {
 
                     {/* Emoji Picker */}
                     {showEmojiPicker && (
-                        <div className={`absolute bottom-[90px] md:bottom-[110px] left-4 md:left-6 p-3 rounded-xl border shadow-xl flex gap-2 flex-wrap max-w-[220px] z-50 ${
+                        <div className={`absolute bottom-[110px] left-6 p-3 rounded-xl border shadow-xl flex gap-2 flex-wrap max-w-[220px] z-50 ${
                             isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
                         }`}>
                             {quickEmojis.map((emoji) => (
@@ -413,16 +379,16 @@ export default function MessagingSystem({ user, onBack, isDark }) {
 
                     {/* Input Box */}
                     {activeChatUser && (
-                        <div className={`p-3 md:p-4 ${isDark ? 'bg-slate-900 border-t border-slate-800' : 'bg-[#f0f2f5] border-t border-slate-200'}`}>
-                            <div className={`border rounded-2xl md:rounded-3xl p-2.5 md:p-3 flex flex-col justify-between transition-colors shadow-sm ${
-                                isDark ? 'bg-slate-950 border-slate-700 focus-within:border-blue-500 text-white' : 'bg-white border-transparent focus-within:border-blue-300 text-slate-900'
+                        <div className={`p-4 ${isDark ? 'bg-slate-900 border-t border-slate-800' : 'bg-white border-t border-slate-200'}`}>
+                            <div className={`border rounded-2xl p-3 flex flex-col justify-between min-h-[100px] transition-colors shadow-sm ${
+                                isDark ? 'bg-slate-950 border-slate-700 focus-within:border-blue-500 text-white' : 'bg-slate-50 border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 text-slate-900'
                             }`}>
                                 <div
                                     ref={editorRef}
                                     contentEditable
                                     onInput={handleInput}
                                     placeholder={`Message ${activeChatUser?.name.split(' ')[0]}...`}
-                                    className={`w-full bg-transparent focus:outline-none text-[15px] min-h-[24px] overflow-y-auto max-h-[100px] empty:before:content-[attr(placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none break-words px-1 ${
+                                    className={`w-full bg-transparent focus:outline-none text-sm min-h-[40px] pb-2 overflow-y-auto max-h-[80px] empty:before:content-[attr(placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none break-words ${
                                         isDark ? 'text-white' : 'text-slate-900'
                                     }`}
                                     style={{ whiteSpace: 'pre-wrap' }}
@@ -433,39 +399,39 @@ export default function MessagingSystem({ user, onBack, isDark }) {
                                         }
                                     }}
                                 />
-                                <div className="flex items-center justify-between pt-3 mt-1 md:border-t-0 border-t md:border-transparent dark:border-slate-800 border-slate-100">
-                                    <div className="flex items-center gap-1 md:gap-2">
+                                <div className="flex items-center justify-between pt-2">
+                                    <div className="flex items-center gap-2">
                                         <button
                                             onMouseDown={handleBoldClick}
                                             type="button"
-                                            className={`p-1.5 md:p-2 rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'}`}
+                                            className={`p-1.5 rounded transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}
                                             title="Bold text"
                                         >
-                                            <Bold className="h-4 w-4 md:h-5 md:w-5" />
+                                            <Bold className="h-4 w-4" />
                                         </button>
                                         <button
                                             onClick={() => setShowEmojiPicker(!showEmojiPicker)}
                                             type="button"
-                                            className={`p-1.5 md:p-2 rounded-full transition-colors ${showEmojiPicker ? 'text-blue-500 bg-blue-50 dark:bg-blue-900/30' : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'}`}
+                                            className={`p-1.5 rounded transition-colors ${showEmojiPicker ? 'text-blue-500 bg-blue-50 dark:bg-blue-900/30' : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}
                                             title="Insert emoji"
                                         >
-                                            <Smile className="h-4 w-4 md:h-5 md:w-5" />
+                                            <Smile className="h-4 w-4" />
                                         </button>
                                         <button
                                             onMouseDown={handleMentionClick}
                                             type="button"
-                                            className={`p-1.5 md:p-2 rounded-full transition-colors ${showMentionDropdown ? 'text-blue-500 bg-blue-50 dark:bg-blue-900/30' : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'}`}
+                                            className={`p-1.5 rounded transition-colors ${showMentionDropdown ? 'text-blue-500 bg-blue-50 dark:bg-blue-900/30' : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}
                                             title="Mention someone"
                                         >
-                                            <AtSign className="h-4 w-4 md:h-5 md:w-5" />
+                                            <AtSign className="h-4 w-4" />
                                         </button>
                                     </div>
                                     <button
                                         onClick={handleSend}
                                         type="button"
-                                        className="bg-[#00a884] dark:bg-blue-600 hover:bg-[#008f6f] dark:hover:bg-blue-700 text-white p-2.5 md:p-3 rounded-full shadow-md transition-transform active:scale-95"
+                                        className="bg-blue-600 hover:bg-blue-700 text-white p-2.5 rounded-full shadow-md transition-transform active:scale-95"
                                     >
-                                        <Send className="h-4 w-4 md:h-5 md:w-5 fill-current translate-x-px md:translate-x-[2px] md:-translate-y-[1px]" />
+                                        <Send className="h-4 w-4 fill-current translate-x-px" />
                                     </button>
                                 </div>
                             </div>
