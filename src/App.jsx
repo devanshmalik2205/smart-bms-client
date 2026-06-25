@@ -6,11 +6,10 @@ import {
   ChevronRight, Bell, Search, Loader2, Sun, Moon
 } from 'lucide-react';
 
-// Import our modular components
 import OrganizationManagement from './components/OrganizationManagement';
-import BranchManagement from './components/BranchManagement';
 import EmployeeManagement, { initialEmployees } from './components/EmployeeManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
+import MessagingSystem from './components/MessagingSystem'; // Re-imported Messaging System
 
 const EMPLOYEE_MANAGEMENT_PATH = '/workforce/employee-management';
 
@@ -24,7 +23,7 @@ const FEATURE_MODULES = [
     color: 'bg-blue-500',
     features: [
       { name: 'Organization Management', roles: ['PA', 'SA'] },
-      { name: 'Branch Management', roles: ['PA', 'SA', 'CEO', 'BM'] },
+      // Branch Management has been removed as per request (merged into Organization Management)
       { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
       { name: 'Floor Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
       { name: 'Room Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'SM'] },
@@ -169,6 +168,7 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
 
       if (response.ok) {
         onLogin({ 
+          id: data.id,
           name: data.name, 
           roleCode: data.roleCode, 
           roleName: data.roleName,
@@ -382,8 +382,9 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
     features: module.features.filter(f => f.roles.includes(user.roleCode))
   })).filter(module => module.features.length > 0);
 
+  // Dynamically map the initialFeature to its parent module so the correct sidebar category is highlighted
   const initialModule = initialFeature
-    ? allowedModules.find((module) => module.id === 'workforce') || allowedModules[0] || null
+    ? allowedModules.find((module) => module.features.some(f => f.name === initialFeature)) || allowedModules[0] || null
     : allowedModules[0] || null;
 
   const [activeModule, setActiveModule] = useState(initialModule);
@@ -399,10 +400,9 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
     switch (activeFeature) {
       case 'Organization Management':
         return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
-      
-      // Hook up the new Branch Management Module!
-      case 'Branch Management':
-        return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
+        
+      case 'Messaging System':
+        return <MessagingSystem user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
 
       case 'Employee Management':
         return (
@@ -416,6 +416,7 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
         
       case 'Building Management':
         return fallbackFeatureView();
+        
       case 'Smart Parking Management':
         return (
           <SmartParkingManagement
@@ -615,6 +616,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Set the default load module. Redirects to "Messaging System" unless on employee management path!
   const initialFeature = pathname === EMPLOYEE_MANAGEMENT_PATH ? 'Employee Management' : null;
 
   return (
