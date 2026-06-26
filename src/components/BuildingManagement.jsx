@@ -1,28 +1,19 @@
 /* eslint-disable react/no-unknown-property */
 import React, { useState, useEffect, useRef, useMemo, Suspense } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber';
 import { 
     OrbitControls, TransformControls, Grid, Edges, Html, 
-    Bounds, useBounds, ContactShadows, Environment, Center
+    Bounds, ContactShadows, Environment, Center
 } from '@react-three/drei';
 import { motion, AnimatePresence } from 'framer-motion';
-import * as THREE from 'three';
 import { 
     Building2, Activity, Zap, Layers, Thermometer, Users, 
-    AlertTriangle, Server, Network, ShieldAlert, Cpu, Fan,
-    ArrowLeft, Loader2, Info, Search, Play, Pause, FastForward,
-    Settings, Edit3, Save, X, Maximize, Move, Scaling, RotateCw, Plus
+    AlertTriangle, Server, Network, ShieldAlert, Fan,
+    ArrowLeft, Loader2, Info, Search, Play, Pause,
+    Settings, Edit3, Save, X, Maximize, Move, Scaling, RotateCw, Plus, Trash2, ChevronDown
 } from 'lucide-react';
 
-// --- FALLBACK MOCK DATA ---
-const MOCK_SPACES = [
-    { space_id: 1, name: 'Main Lobby', space_type: 'reception', color: '#3b82f6', x: 0, y: -10, z: 0, width: 25, length: 15, height: 4, rotation: 0, occupancy: 24, health: 98, metadata: { temp: 22, hvac: 'optimal' } },
-    { space_id: 2, name: 'Engineering Pod A', space_type: 'workspace', color: '#8b5cf6', x: -18, y: 10, z: 0, width: 20, length: 25, height: 3, rotation: 0, occupancy: 42, health: 100, metadata: { temp: 23, hvac: 'optimal' } },
-    { space_id: 3, name: 'Engineering Pod B', space_type: 'workspace', color: '#8b5cf6', x: 18, y: 10, z: 0, width: 20, length: 25, height: 3, rotation: 0, occupancy: 38, health: 100, metadata: { temp: 22, hvac: 'optimal' } },
-    { space_id: 4, name: 'Server Core Alpha', space_type: 'server_room', color: '#ef4444', x: 0, y: 25, z: 0, width: 12, length: 10, height: 3.5, rotation: 0, occupancy: 2, health: 82, metadata: { temp: 18, hvac: 'critical' } },
-    { space_id: 5, name: 'Executive Boardroom', space_type: 'conference_room', color: '#10b981', x: -20, y: -10, z: 0, width: 12, length: 15, height: 3.5, rotation: 0, occupancy: 8, health: 100, metadata: { temp: 21, hvac: 'optimal' } },
-    { space_id: 6, name: 'Central Corridor', space_type: 'corridor', color: '#64748b', x: 0, y: 5, z: 0, width: 10, length: 30, height: 3, rotation: 0, occupancy: 5, health: 100, metadata: { temp: 22, hvac: 'optimal' } },
-];
+const MOCK_SPACES = [];
 
 const TYPE_ICONS = {
     reception: Users, workspace: Network, server_room: Server, 
@@ -31,7 +22,6 @@ const TYPE_ICONS = {
 
 // --- R3F 3D COMPONENTS ---
 
-// Individual Space Block
 const SpaceBlock = ({ 
     space, isSelected, isEditMode, transformMode, 
     onSelect, onUpdateSpace, orbitControlsRef, isDark
@@ -77,8 +67,9 @@ const SpaceBlock = ({
         const newLength = l * parseFloat(obj.scale.z);
         const newRotation = parseFloat(obj.rotation.y) || 0;
 
-        // Reset scale back to 1, and update actual dimensions to keep geometry clean
+        // CRITICAL FIX: Reset the TransformControls scale override so React can safely update the true dimension variables.
         obj.scale.set(1, 1, 1);
+        obj.position.set(newX, newZ + newHeight / 2, newY); 
 
         onUpdateSpace(space.space_id, {
             x: newX, y: newY, z: newZ,
@@ -111,7 +102,6 @@ const SpaceBlock = ({
             />
             <Edges scale={1} threshold={15} color={isSelected ? "#ffffff" : (isDark ? "#ffffff" : "#000000")} opacity={isSelected ? 0.8 : 0.2} />
             
-            {/* HTML Label (only when not in intensive edit mode) */}
             {(!isEditMode || isSelected) && (
                 <Html position={[0, h / 2 + 0.5, 0]} center className="pointer-events-none transition-opacity duration-300" style={{ opacity: isSelected ? 1 : 0.4 }}>
                     <div className="bg-slate-900/80 backdrop-blur border border-white/10 text-white px-3 py-1.5 rounded-lg shadow-xl flex items-center space-x-2 w-max">
@@ -139,7 +129,6 @@ const SpaceBlock = ({
     return blockContent;
 };
 
-// Scene Wrapper
 const DigitalTwinScene = ({ 
     spaces, selectedSpaceId, isEditMode, transformMode, 
     onSelectSpace, onUpdateSpace, setOrbitRef, isDark 
@@ -147,9 +136,7 @@ const DigitalTwinScene = ({
     const orbitControlsRef = useRef();
 
     useEffect(() => {
-        if (orbitControlsRef.current) {
-            setOrbitRef(orbitControlsRef.current);
-        }
+        if (orbitControlsRef.current) setOrbitRef(orbitControlsRef.current);
     }, [setOrbitRef]);
 
     return (
@@ -157,52 +144,26 @@ const DigitalTwinScene = ({
             <OrbitControls 
                 ref={orbitControlsRef}
                 makeDefault 
-                maxPolarAngle={Math.PI / 2 - 0.05} // Prevent going under the floor
+                maxPolarAngle={Math.PI / 2 - 0.05}
                 minDistance={10} 
                 maxDistance={150} 
                 dampingFactor={0.05}
             />
-            
             <ambientLight intensity={0.4} />
-            <directionalLight 
-                position={[50, 100, 50]} 
-                intensity={1.2} 
-                castShadow 
-                shadow-mapSize={[2048, 2048]} 
-                shadow-camera-left={-50}
-                shadow-camera-right={50}
-                shadow-camera-top={50}
-                shadow-camera-bottom={-50}
-            />
-            
+            <directionalLight position={[50, 100, 50]} intensity={1.2} castShadow shadow-mapSize={[2048, 2048]} />
             <Environment preset="city" />
-
-            <Grid 
-                infiniteGrid 
-                fadeDistance={100} 
-                sectionColor="#3b82f6" 
-                cellColor="#64748b" 
-                sectionSize={10} 
-                cellSize={2} 
-                position={[0, -0.01, 0]} 
-            />
-            
+            <Grid infiniteGrid fadeDistance={100} sectionColor="#3b82f6" cellColor="#64748b" sectionSize={10} cellSize={2} position={[0, -0.01, 0]} />
             <ContactShadows position={[0, 0, 0]} opacity={0.4} scale={100} blur={2} far={10} />
-
             <Bounds fit clip observe margin={1.2}>
                 <Center position={[0, 0, 0]} disableY>
                     <group>
                         {spaces.map(space => (
                             <SpaceBlock 
-                                key={space.space_id} 
-                                space={space} 
+                                key={space.space_id} space={space} 
                                 isSelected={selectedSpaceId === space.space_id}
-                                isEditMode={isEditMode}
-                                transformMode={transformMode}
-                                onSelect={onSelectSpace}
-                                onUpdateSpace={onUpdateSpace}
-                                orbitControlsRef={orbitControlsRef}
-                                isDark={isDark}
+                                isEditMode={isEditMode} transformMode={transformMode}
+                                onSelect={onSelectSpace} onUpdateSpace={onUpdateSpace}
+                                orbitControlsRef={orbitControlsRef} isDark={isDark}
                             />
                         ))}
                     </group>
@@ -212,54 +173,45 @@ const DigitalTwinScene = ({
     );
 };
 
-
 // --- MAIN DASHBOARD COMPONENT ---
 
 export default function BuildingManagement({ user, onBack, isDark, targetOrgId }) {
-    // Structural Data State
     const [buildings, setBuildings] = useState([]);
     const [activeBuilding, setActiveBuilding] = useState(null);
     const [floors, setFloors] = useState([]);
     const [activeFloor, setActiveFloor] = useState(null);
     const [spaces, setSpaces] = useState([]);
     
-    // UI State
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedSpaceId, setSelectedSpaceId] = useState(null);
     const [orbitRef, setOrbitRef] = useState(null);
     
-    // Admin Edit Mode
     const [isEditMode, setIsEditMode] = useState(false);
-    const [transformMode, setTransformMode] = useState('translate'); // translate, scale, rotate
+    const [transformMode, setTransformMode] = useState('translate'); 
     
-    // Timeline State
     const [isPlaying, setIsPlaying] = useState(false);
-    const [timeVal, setTimeVal] = useState(12); // 12:00 PM
+    const [timeVal, setTimeVal] = useState(12); 
     
     const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-    const authHeaders = { 'x-user-role': user.roleCode, 'x-org-id': user.orgId };
+    // Use useMemo for headers to avoid excessive triggering
+    const authHeaders = useMemo(() => ({
+        'x-user-role': user.roleCode, 
+        'x-org-id': user.orgId,
+        'Content-Type': 'application/json'
+    }), [user.roleCode, user.orgId]);
 
-    // 1. Initial Load: Buildings & Floors
+    // 1. Fetch Buildings
     useEffect(() => {
-        const fetchInitialData = async () => {
+        const fetchBuildings = async () => {
             setIsLoading(true);
             try {
-                const bldgRes = await fetch(`${apiUrl}/api/buildings${targetOrgId ? `?orgId=${targetOrgId}` : ''}`, { headers: authHeaders });
-                if (bldgRes.ok) {
-                    const bldgData = await bldgRes.json();
-                    setBuildings(bldgData);
-                    
-                    if (bldgData.length > 0) {
-                        setActiveBuilding(bldgData[0]);
-                        // Auto-fetch floors for first building
-                        const flrRes = await fetch(`${apiUrl}/api/floors/building/${bldgData[0].building_id}`, { headers: authHeaders });
-                        if (flrRes.ok) {
-                            const flrData = await flrRes.json();
-                            setFloors(flrData);
-                            if (flrData.length > 0) setActiveFloor(flrData[0]);
-                        }
-                    }
+                const queryParam = targetOrgId ? `?orgId=${targetOrgId}` : '';
+                const res = await fetch(`${apiUrl}/api/buildings${queryParam}`, { headers: authHeaders });
+                if (res.ok) {
+                    const data = await res.json();
+                    setBuildings(data);
+                    if (data.length > 0) setActiveBuilding(data[0]);
                 }
             } catch (err) {
                 console.error("Initialization error:", err);
@@ -267,10 +219,31 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
                 setIsLoading(false);
             }
         };
-        fetchInitialData();
-    }, [targetOrgId, user]);
+        fetchBuildings();
+    }, [targetOrgId, authHeaders, apiUrl]);
 
-    // 2. Fetch Spaces when Active Floor Changes
+    // 2. Fetch Floors when activeBuilding changes
+    useEffect(() => {
+        const fetchFloors = async () => {
+            if (!activeBuilding) return;
+            try {
+                const res = await fetch(`${apiUrl}/api/floors/building/${activeBuilding.building_id}`, { headers: authHeaders });
+                if (res.ok) {
+                    const data = await res.json();
+                    setFloors(data);
+                    setActiveFloor(data.length > 0 ? data[0] : null);
+                } else {
+                    setFloors([]);
+                    setActiveFloor(null);
+                }
+            } catch (err) {
+                console.error("Floor fetch error:", err);
+            }
+        };
+        fetchFloors();
+    }, [activeBuilding, authHeaders, apiUrl]);
+
+    // 3. Fetch Spaces when Active Floor Changes
     useEffect(() => {
         const fetchSpaces = async () => {
             if (!activeFloor) return;
@@ -278,31 +251,56 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
                 const res = await fetch(`${apiUrl}/api/spaces?floorId=${activeFloor.id}`, { headers: authHeaders });
                 if (res.ok) {
                     const data = await res.json();
-                    // Extra safe array check
-                    setSpaces(Array.isArray(data) && data.length > 0 ? data : MOCK_SPACES);
-                } else {
-                    setSpaces(MOCK_SPACES); // Fallback on route failure
+                    setSpaces(Array.isArray(data) ? data : []);
                 }
             } catch (err) {
-                console.error("Space fetch error, using mocks:", err);
-                setSpaces(MOCK_SPACES);
+                console.error("Space fetch error", err);
             }
             setSelectedSpaceId(null);
             setIsEditMode(false);
         };
         fetchSpaces();
-    }, [activeFloor]);
+    }, [activeFloor, authHeaders, apiUrl]);
 
-    // Handlers
+    // --- CRUD Handlers ---
+
+    const handleAddSpace = async () => {
+        if (!activeFloor) return;
+        const newSpace = {
+            floor_id: activeFloor.id,
+            name: 'New Zone',
+            space_type: 'workspace',
+            color: '#8b5cf6',
+            x: 0, y: 0, z: 0,
+            width: 8, length: 8, height: 3,
+            rotation: 0
+        };
+        
+        try {
+            const res = await fetch(`${apiUrl}/api/spaces`, {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify(newSpace)
+            });
+            if (res.ok) {
+                const saved = await res.json();
+                setSpaces([...spaces, saved]);
+                setSelectedSpaceId(saved.space_id);
+                setIsEditMode(true);
+            }
+        } catch (err) {
+            console.error("Failed to add space:", err);
+        }
+    };
+
     const handleUpdateSpace = async (id, newProps) => {
         // Optimistic UI update
         setSpaces(prev => prev.map(s => s.space_id === id ? { ...s, ...newProps } : s));
         
-        // Push to DB
         try {
             await fetch(`${apiUrl}/api/spaces/${id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
+                headers: authHeaders,
                 body: JSON.stringify(newProps)
             });
         } catch (err) {
@@ -310,15 +308,24 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
         }
     };
 
-    const handleFocusSpace = (id) => {
-        setSelectedSpaceId(id);
+    const handleDeleteSpace = async (id) => {
+        if (!window.confirm("Are you sure you want to permanently delete this space block?")) return;
+        setSpaces(prev => prev.filter(s => s.space_id !== id));
+        setSelectedSpaceId(null);
+        try {
+            await fetch(`${apiUrl}/api/spaces/${id}`, {
+                method: 'DELETE',
+                headers: authHeaders
+            });
+        } catch (err) {
+            console.error("Failed to delete space:", err);
+        }
     };
 
     const selectedSpace = spaces.find(s => s.space_id === selectedSpaceId);
 
     // Derived KPIs
     const totalOccupancy = spaces.reduce((acc, s) => acc + (parseInt(s.occupancy) || 0), 0);
-    const criticalSpaces = spaces.filter(s => (s.health ?? 100) < 90).length;
     const avgHealth = spaces.length ? Math.round(spaces.reduce((acc, s) => acc + (parseFloat(s.health) || 100), 0) / spaces.length) : 100;
 
     if (isLoading) {
@@ -341,10 +348,12 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
         );
     }
 
+    const canEdit = ['PA', 'SA', 'BM', 'CEO'].includes(user.roleCode);
+
     return (
         <div className="relative -m-8 h-[calc(100vh-4rem)] overflow-hidden bg-slate-950 text-slate-100 font-sans select-none">
             
-            {/* 3D CANVAS (BACKGROUND) */}
+            {/* 3D CANVAS */}
             <div className="absolute inset-0">
                 <Canvas shadows camera={{ position: [40, 50, 40], fov: 45 }}>
                     <Suspense fallback={null}>
@@ -353,7 +362,7 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
                             selectedSpaceId={selectedSpaceId}
                             isEditMode={isEditMode}
                             transformMode={transformMode}
-                            onSelectSpace={handleFocusSpace}
+                            onSelectSpace={setSelectedSpaceId}
                             onUpdateSpace={handleUpdateSpace}
                             setOrbitRef={setOrbitRef}
                             isDark={isDark}
@@ -378,7 +387,7 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
                 </div>
             </div>
 
-            {/* LEFT PANEL: HIERARCHY & KPI */}
+            {/* LEFT PANEL: HIERARCHY */}
             <motion.div 
                 initial={{ x: -400 }} animate={{ x: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
                 className="absolute left-4 top-20 bottom-28 w-80 bg-slate-900/70 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl flex flex-col z-20 overflow-hidden"
@@ -388,7 +397,6 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
                     <h2 className="text-lg font-black tracking-tight mb-4 flex items-center">
                         <Layers className="w-5 h-5 mr-2 text-blue-500" /> Facility Overview
                     </h2>
-                    
                     <div className="grid grid-cols-2 gap-3">
                         <div className="bg-slate-800/50 rounded-xl p-3 border border-white/5">
                             <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center"><Users className="w-3 h-3 mr-1"/> Occupants</p>
@@ -401,9 +409,26 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
                     </div>
                 </div>
 
+                {/* Cross-Branch Building Selector */}
+                <div className="px-5 py-3 border-b border-white/5 bg-slate-950/40">
+                    <p className="text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-wider">Facility / Building</p>
+                    <div className="relative">
+                        <select 
+                            value={activeBuilding?.building_id || ''} 
+                            onChange={(e) => setActiveBuilding(buildings.find(b => b.building_id == e.target.value))}
+                            className="w-full bg-slate-800/80 border border-white/10 rounded-lg pl-3 pr-8 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none cursor-pointer"
+                        >
+                            {buildings.map(b => (
+                                <option key={b.building_id} value={b.building_id}>{b.building_name}</option>
+                            ))}
+                        </select>
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                    </div>
+                </div>
+
                 {/* Floor Selector */}
                 <div className="px-5 py-3 border-b border-white/5 bg-slate-950/30">
-                    <p className="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">Active Floor Level</p>
+                    <p className="text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-wider">Floor Level</p>
                     <div className="flex space-x-2 overflow-x-auto hide-scrollbar pb-1">
                         {floors.map(f => (
                             <button 
@@ -418,12 +443,19 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
 
                 {/* Space List */}
                 <div className="flex-1 overflow-y-auto p-3 space-y-1 custom-scrollbar">
-                    <div className="relative mb-3 px-2">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
-                        <input 
-                            type="text" placeholder="Search spaces..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full bg-slate-800/50 border border-white/5 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors placeholder-slate-500"
-                        />
+                    <div className="relative mb-3 px-2 flex space-x-2">
+                        <div className="relative flex-1">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+                            <input 
+                                type="text" placeholder="Search spaces..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full bg-slate-800/50 border border-white/5 rounded-lg pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors placeholder-slate-500"
+                            />
+                        </div>
+                        {canEdit && (
+                            <button onClick={handleAddSpace} className="bg-blue-600 hover:bg-blue-500 text-white p-2 rounded-lg transition-colors flex-shrink-0" title="Add Space">
+                                <Plus className="w-4 h-4" />
+                            </button>
+                        )}
                     </div>
                     
                     {spaces.filter(s => s.name.toLowerCase().includes(searchQuery.toLowerCase())).map(space => {
@@ -433,7 +465,7 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
 
                         return (
                             <button 
-                                key={space.space_id} onClick={() => handleFocusSpace(space.space_id)}
+                                key={space.space_id} onClick={() => setSelectedSpaceId(space.space_id)}
                                 className={`w-full text-left flex items-center p-2.5 rounded-xl transition-all ${isSelected ? 'bg-blue-900/30 border border-blue-500/30' : 'hover:bg-slate-800/50 border border-transparent'}`}
                             >
                                 <div className={`p-1.5 rounded-lg mr-3 ${isAlert ? 'bg-rose-900/50 text-rose-400' : 'bg-slate-800 text-blue-400'}`}>
@@ -457,23 +489,56 @@ export default function BuildingManagement({ user, onBack, isDark, targetOrgId }
                         initial={{ x: 400, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 400, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
                         className="absolute right-4 top-20 bottom-28 w-80 bg-slate-900/70 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl flex flex-col z-20 overflow-hidden"
                     >
-                        {/* Header */}
+                        {/* Header Editor */}
                         <div className="p-5 border-b border-white/5 bg-slate-950/30 relative">
-                            <button onClick={() => setSelectedSpaceId(null)} className="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors">
-                                <X className="w-5 h-5" />
-                            </button>
-                            <div className="flex items-center space-x-2 mb-2">
-                                <div className="w-3 h-3 rounded-full shadow-lg" style={{ backgroundColor: selectedSpace.color || '#3b82f6' }}></div>
+                            <div className="absolute top-4 right-4 flex space-x-2">
+                                {canEdit && (
+                                    <button onClick={() => handleDeleteSpace(selectedSpace.space_id)} className="text-rose-500 hover:text-rose-400 transition-colors p-1.5 bg-rose-500/10 hover:bg-rose-500/20 rounded" title="Delete Space">
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                )}
+                                <button onClick={() => setSelectedSpaceId(null)} className="text-slate-500 hover:text-white transition-colors p-1.5 bg-slate-800 hover:bg-slate-700 rounded">
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            <div className="flex items-center space-x-2 mb-2 mt-1">
+                                <input 
+                                    type="color" 
+                                    value={selectedSpace.color || '#3b82f6'} 
+                                    onChange={(e) => handleUpdateSpace(selectedSpace.space_id, { color: e.target.value })}
+                                    className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+                                    disabled={!canEdit}
+                                />
                                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">ID: {selectedSpace.space_id}</span>
                             </div>
-                            <h2 className="text-xl font-black text-white">{selectedSpace.name}</h2>
-                            <p className="text-xs text-slate-400 capitalize mt-0.5">{selectedSpace.space_type.replace('_', ' ')}</p>
+                            
+                            <input 
+                                type="text"
+                                value={selectedSpace.name}
+                                onChange={(e) => handleUpdateSpace(selectedSpace.space_id, { name: e.target.value })}
+                                className="text-xl font-black text-white bg-transparent border-b border-transparent hover:border-white/20 focus:border-blue-500 focus:outline-none w-[80%] mb-1 truncate"
+                                disabled={!canEdit}
+                            />
+                            
+                            <select
+                                value={selectedSpace.space_type}
+                                onChange={(e) => handleUpdateSpace(selectedSpace.space_id, { space_type: e.target.value })}
+                                className="text-xs text-slate-400 capitalize bg-transparent border-b border-transparent hover:border-white/20 focus:border-blue-500 focus:outline-none cursor-pointer w-full"
+                                disabled={!canEdit}
+                            >
+                                {Object.keys(TYPE_ICONS).map(type => (
+                                    <option key={type} value={type}>{type.replace('_', ' ')}</option>
+                                ))}
+                                <option value="cabin">Cabin</option>
+                                <option value="storage">Storage</option>
+                            </select>
                         </div>
 
                         <div className="flex-1 overflow-y-auto p-5 custom-scrollbar space-y-6">
                             
-                            {/* Admin Controls */}
-                            {['PA', 'SA', 'BM', 'CEO'].includes(user.roleCode) && (
+                            {/* Transform Admin Controls */}
+                            {canEdit && (
                                 <div className="p-4 bg-slate-800/40 rounded-xl border border-blue-500/20">
                                     <div className="flex items-center justify-between mb-3">
                                         <p className="text-xs font-bold text-blue-400 uppercase tracking-wider">Spatial Editor</p>
