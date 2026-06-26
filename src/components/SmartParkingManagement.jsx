@@ -20,6 +20,7 @@ export default function SmartParkingManagement({ onBack, isDark }) {
  const [dateFilter, setDateFilter] = useState("");
 
 
+
  const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -512,11 +513,13 @@ useEffect(() => {
         <tr>
           <th className="px-4 py-3">ID</th>
           <th className="px-4 py-3">Employee</th>
+          <th className="px-4 py-3">Reserved For</th>
           <th className="px-4 py-3">Slot</th>
           <th className="px-4 py-3">Date</th>
           <th className="px-4 py-3">Start</th>
           <th className="px-4 py-3">End</th>
          <th className="px-4 py-3">Status</th>
+         <th className="px-4 py-3">Authorization</th>
          <th className="px-4 py-3">Vehicle No.</th>
          <th className="px-4 py-3">Actions</th>
         </tr>
@@ -537,7 +540,22 @@ useEffect(() => {
 
         <td className="px-4 py-3">{r.reservation_id}</td>
 
-        <td className="px-4 py-3">{r.employee_id}</td>
+        <td className="px-4 py-3">
+          {employees.find(e => e.employee_id === r.employee_id)
+            ? `${employees.find(e => e.employee_id === r.employee_id).first_name} ${employees.find(e => e.employee_id === r.employee_id).last_name}`
+            : r.employee_id}
+        </td>
+        <td className="px-4 py-3">
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-semibold ${
+              r.reservation_type === "visitor"
+                ? "bg-purple-100 text-purple-700"
+                : "bg-blue-100 text-blue-700"
+            }`}
+          >
+            {r.reservation_type === "visitor" ? "Visitor" : "Employee"}
+          </span>
+        </td>
 
         <td className="px-4 py-3">{r.slot_id}</td>
 
@@ -552,6 +570,17 @@ useEffect(() => {
            className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(r.status)}`}
          >
            {r.status}
+         </span>
+       </td>
+       <td className="px-4 py-3">
+         <span
+           className={`px-3 py-1 rounded-full text-xs font-semibold ${
+             r.is_authorized
+               ? "bg-green-100 text-green-700"
+               : "bg-red-100 text-red-700"
+           }`}
+         >
+           {r.is_authorized ? "Authorized" : "Unauthorized"}
          </span>
        </td>
 
