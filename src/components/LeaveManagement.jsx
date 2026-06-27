@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CalendarDays, Edit2, Plus, Trash2, X, AlertTriangle, Users } from 'lucide-react';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export default function LeaveManagement({ onBack, isDark }) {
   const [requests, setRequests] = useState([]);
@@ -8,8 +10,38 @@ export default function LeaveManagement({ onBack, isDark }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
-  const handleDelete = (id) => {
-    setRequests((prev) => prev.filter((item) => item.leave_id !== id));
+  useEffect(() => {
+    fetchLeaves();
+  }, []);
+
+  const fetchLeaves = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/leaves`);
+      if (!response.ok) throw new Error('Failed to fetch leave requests');
+      const data = await response.json();
+      setRequests(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this leave request?')) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/leaves/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Failed to delete leave request');
+      setRequests((prev) => prev.filter((item) => (item.id || item.leave_id) !== id));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleEdit = (item) => {
@@ -27,10 +59,37 @@ export default function LeaveManagement({ onBack, isDark }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setIsLoading(true);
     try {
-      throw new Error("Backend API not connected yet.");
+      const formData = new FormData(e.target);
+      const payload = {
+        employee_id: parseInt(formData.get('employee_id') || '1', 10),
+        employee_name: formData.get('employee_name') || 'Employee',
+        leave_type: formData.get('leave_type'),
+        start_date: formData.get('start_date'),
+        end_date: formData.get('end_date'),
+        reason: formData.get('reason'),
+        status: editingItem ? (editingItem.status || 'pending') : 'pending'
+      };
+
+      const url = editingItem
+        ? `${API_BASE_URL}/api/leaves/${editingItem.id || editingItem.leave_id}`
+        : `${API_BASE_URL}/api/leaves`;
+      const method = editingItem ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('Failed to save leave request');
+      await fetchLeaves();
+      setIsModalOpen(false);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -92,7 +151,13 @@ export default function LeaveManagement({ onBack, isDark }) {
               </thead>
 
               <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
-                {requests.length === 0 ? (
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={8} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                      Loading leave requests...
+                    </td>
+                  </tr>
+                ) : requests.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-6 py-12 text-center border-b border-slate-200 dark:border-slate-700">
                       <div className="mx-auto max-w-lg flex flex-col items-center justify-center py-10 px-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl bg-slate-50 dark:bg-slate-800/20">
@@ -104,43 +169,46 @@ export default function LeaveManagement({ onBack, isDark }) {
                     </td>
                   </tr>
                 ) : (
-                  requests.map((request) => (
-                    <tr key={request.leave_id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">#{request.leave_id}</td>
-                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">
-                        {request.employee_name}
-                        <div className="text-xs font-normal text-slate-500 dark:text-slate-400">Employee ID #{request.employee_id}</div>
-                      </td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{request.leave_type}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{request.start_date}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{request.end_date}</td>
-                      <td className="px-6 py-4 text-slate-500 dark:text-slate-400">{request.reason}</td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${leaveStatusClasses[request.status] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
-                          <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
-                          {leaveStatusLabels[request.status] || request.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => handleEdit(request)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => handleDelete(request.leave_id)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-red-500 dark:text-red-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                  requests.map((request) => {
+                    const reqId = request.id || request.leave_id;
+                    return (
+                      <tr key={reqId} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">#{reqId}</td>
+                        <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">
+                          {request.employee_name || `Employee #${request.employee_id || 1}`}
+                          <div className="text-xs font-normal text-slate-500 dark:text-slate-400">Employee ID #{request.employee_id || 1}</div>
+                        </td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{request.leave_type}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{request.start_date}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{request.end_date}</td>
+                        <td className="px-6 py-4 text-slate-500 dark:text-slate-400">{request.reason || 'N/A'}</td>
+                        <td className="px-6 py-4">
+                          <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${leaveStatusClasses[request.status] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
+                            <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
+                            {leaveStatusLabels[request.status] || request.status || 'pending'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={() => handleEdit(request)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => handleDelete(reqId)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-red-500 dark:text-red-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -176,6 +244,33 @@ export default function LeaveManagement({ onBack, isDark }) {
             )}
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
+              <div>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
+                  Employee ID
+                </label>
+                <input
+                  type="number"
+                  required
+                  name="employee_id"
+                  defaultValue={editingItem ? (editingItem.employee_id || '') : ''}
+                  placeholder="e.g. 5001"
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
+                  Employee Name
+                </label>
+                <input
+                  required
+                  name="employee_name"
+                  defaultValue={editingItem ? (editingItem.employee_name || '') : ''}
+                  placeholder="e.g. John Doe"
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
+                />
+              </div>
+
               <div className="sm:col-span-2">
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
                   Leave Type
@@ -242,9 +337,10 @@ export default function LeaveManagement({ onBack, isDark }) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
+                  disabled={isLoading}
+                  className="rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
                 >
-                  {editingItem ? 'Save Changes' : 'Submit Request'}
+                  {isLoading ? 'Saving...' : (editingItem ? 'Save Changes' : 'Submit Request')}
                 </button>
               </div>
             </form>

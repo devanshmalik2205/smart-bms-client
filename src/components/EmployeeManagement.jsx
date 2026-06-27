@@ -23,6 +23,8 @@ const statusBadgeClasses = {
 
 const formatStatusLabel = (status) => status.replace('_', ' ');
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 export default function EmployeeManagement({ onBack, isDark }) {
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -30,6 +32,25 @@ export default function EmployeeManagement({ onBack, isDark }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
+
+  useEffect(() => {
+    fetchEmployees();
+  }, []);
+
+  const fetchEmployees = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/employees`);
+      if (!response.ok) throw new Error('Failed to fetch employees');
+      const resData = await response.json();
+      setData(resData);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const openModal = (employee = null) => {
     setError(null);
@@ -58,19 +79,45 @@ export default function EmployeeManagement({ onBack, isDark }) {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError(null);
+    setIsLoading(true);
 
     try {
-      throw new Error("Backend API not connected yet. Please ensure the Neon DB and server are running.");
+      const url = editingEmployee
+        ? `${API_BASE_URL}/api/employees/${editingEmployee.id || editingEmployee.employee_id}`
+        : `${API_BASE_URL}/api/employees`;
+      const method = editingEmployee ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+
+      if (!response.ok) throw new Error('Failed to save employee record');
+      await fetchEmployees();
+      closeModal();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleDelete = (employeeId) => {
+  const handleDelete = async (employeeId) => {
     const shouldDelete = window.confirm('Delete this employee record?');
     if (!shouldDelete) return;
 
-    setData((current) => current.filter((employee) => employee.employee_id !== employeeId));
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/employees/${employeeId}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Failed to delete employee record');
+      setData((current) => current.filter((employee) => (employee.id || employee.employee_id) !== employeeId));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -167,44 +214,47 @@ export default function EmployeeManagement({ onBack, isDark }) {
                     </td>
                   </tr>
                 ) : (
-                  data.map((employee) => (
-                    <tr
-                      key={employee.employee_id}
-                      className="group border-b border-slate-700 hover:bg-slate-700/50 transition-colors"
-                    >
-                      <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">#{employee.employee_id}</td>
-                      <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-200">
-                        {employee.first_name} {employee.last_name}
-                      </td>
-                      <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.email}</td>
-                      <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.designation}</td>
-                      <td className="px-6 py-4">
-                        <span
-                          className={`inline-flex items-center ${statusBadgeClasses[employee.status] || statusBadgeClasses.inactive}`}
-                        >
-                          {formatStatusLabel(employee.status)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => openModal(employee)}
-                            title="Edit Employee"
-                            className="text-slate-400 hover:text-white hover:bg-slate-700 p-1.5 rounded-md transition-colors"
+                  data.map((employee) => {
+                    const empId = employee.id || employee.employee_id;
+                    return (
+                      <tr
+                        key={empId}
+                        className="group border-b border-slate-700 hover:bg-slate-700/50 transition-colors"
+                      >
+                        <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">#{empId}</td>
+                        <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-200">
+                          {employee.first_name} {employee.last_name}
+                        </td>
+                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.email}</td>
+                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.designation}</td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center ${statusBadgeClasses[employee.status] || statusBadgeClasses.inactive}`}
                           >
-                            <Edit2 className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(employee.employee_id)}
-                            title="Delete Employee"
-                            className="text-slate-400 hover:text-white hover:bg-slate-700 p-1.5 rounded-md transition-colors"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                            {formatStatusLabel(employee.status)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => openModal(employee)}
+                              className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
+                              title="Edit"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(empId)}
+                              className="p-1 rounded text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors"
+                              title="Delete"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -348,9 +398,10 @@ export default function EmployeeManagement({ onBack, isDark }) {
                 </button>
                 <button
                   type="submit"
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm"
+                  disabled={isLoading}
+                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm"
                 >
-                  {editingEmployee ? 'Save Changes' : 'Create Employee'}
+                  {isLoading ? 'Saving...' : (editingEmployee ? 'Save Changes' : 'Create Employee')}
                 </button>
               </div>
             </form>

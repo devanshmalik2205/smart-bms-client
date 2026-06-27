@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Edit2, Plus, ShieldCheck, Trash2, X, Lock, Users, User, Briefcase, Banknote, AlertTriangle } from 'lucide-react';
 
 const roleBadgeClasses = {
@@ -27,6 +27,8 @@ const getRoleIcon = (roleName = '') => {
   return Briefcase;
 };
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 export default function RoleBasedAccessControl({ onBack, isDark }) {
   const [rules, setRules] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -34,8 +36,38 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
-  const handleDelete = (id) => {
-    setRules((prev) => prev.filter((item) => item.role_id !== id));
+  useEffect(() => {
+    fetchRules();
+  }, []);
+
+  const fetchRules = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/roles`);
+      if (!response.ok) throw new Error('Failed to fetch roles');
+      const data = await response.json();
+      setRules(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this role?')) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/roles/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Failed to delete role');
+      setRules((prev) => prev.filter((item) => (item.id || item.role_id) !== id));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleEdit = (item) => {
@@ -53,10 +85,38 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setIsLoading(true);
     try {
-      throw new Error("Backend API not connected yet.");
+      const formData = new FormData(e.target);
+      const roleName = formData.get('role_name');
+      const roleCode = formData.get('role_code');
+      const description = formData.get('description');
+
+      const payload = {
+        name: roleName,
+        role_name: roleName,
+        role_code: roleCode,
+        description: description
+      };
+
+      const url = editingItem
+        ? `${API_BASE_URL}/api/roles/${editingItem.id || editingItem.role_id}`
+        : `${API_BASE_URL}/api/roles`;
+      const method = editingItem ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('Failed to save access rule');
+      await fetchRules();
+      setIsModalOpen(false);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -115,7 +175,13 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
               </thead>
 
               <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
-                {rules.length === 0 ? (
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                      Loading access rules...
+                    </td>
+                  </tr>
+                ) : rules.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-6 py-12 text-center border-b border-slate-200 dark:border-slate-700">
                       <div className="mx-auto max-w-lg flex flex-col items-center justify-center py-10 px-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl bg-slate-50 dark:bg-slate-800/20">
@@ -128,17 +194,20 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
                   </tr>
                 ) : (
                   rules.map((rule) => {
-                    const RoleIcon = getRoleIcon(rule.role_name);
+                    const rName = rule.role_name || rule.name || '';
+                    const rCode = rule.role_code || rule.code || 'SYS';
+                    const rId = rule.id || rule.role_id;
+                    const RoleIcon = getRoleIcon(rName);
                     return (
-                      <tr key={rule.role_id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="px-6 py-4 font-medium text-slate-500 dark:text-slate-400">{rule.role_id}</td>
+                      <tr key={rId} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="px-6 py-4 font-medium text-slate-500 dark:text-slate-400">{rId}</td>
                         <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">
-                          <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${roleBadgeClasses[rule.role_code] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
+                          <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${roleBadgeClasses[rCode] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
                             <RoleIcon className="h-3.5 w-3.5" />
-                            {rule.role_name}
+                            {rName}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-slate-900 dark:text-white">{rule.role_code}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{rCode}</td>
                         <td className="px-6 py-4 text-slate-900 dark:text-white">{rule.description}</td>
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
@@ -150,7 +219,7 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
                               Edit
                             </button>
                             <button
-                              onClick={() => handleDelete(rule.role_id)}
+                              onClick={() => handleDelete(rId)}
                               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-red-500 dark:text-red-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -203,7 +272,7 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
                 <input
                   required
                   name="role_name"
-                  defaultValue={editingItem ? editingItem.role_name : ''}
+                  defaultValue={editingItem ? (editingItem.role_name || editingItem.name || '') : ''}
                   placeholder="e.g. Auditor"
                   className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
                 />
@@ -216,7 +285,7 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
                 <input
                   required
                   name="role_code"
-                  defaultValue={editingItem ? editingItem.role_code : ''}
+                  defaultValue={editingItem ? (editingItem.role_code || editingItem.code || '') : ''}
                   placeholder="e.g. AUD"
                   className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
                 />
@@ -245,9 +314,10 @@ export default function RoleBasedAccessControl({ onBack, isDark }) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
+                  disabled={isLoading}
+                  className="rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
                 >
-                  {editingItem ? 'Save Changes' : 'Submit Rule'}
+                  {isLoading ? 'Saving...' : (editingItem ? 'Save Changes' : 'Submit Rule')}
                 </button>
               </div>
             </form>
