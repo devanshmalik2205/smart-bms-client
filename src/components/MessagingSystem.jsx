@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { ChevronRight, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw } from 'lucide-react';
 
-export default function MessagingSystem({ user, onBack, isDark }) {
+export default function MessagingSystem({ user, onBack, isDark, onUnreadCountChange }) {
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const [showMentionDropdown, setShowMentionDropdown] = useState(false);
     const [orgMembers, setOrgMembers] = useState([]);
@@ -23,7 +23,7 @@ export default function MessagingSystem({ user, onBack, isDark }) {
 
     const currentUserId = user?.id || user?.employeeId || user?.employee_id || user?.userId;
     const currentOrgId = user?.orgId || user?.organisation_id || 1;
-    const apiUrl = 'https://smart-bms-api.onrender.com';
+    const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
     useEffect(() => {
         activeChatUserRef.current = activeChatUser;
@@ -158,6 +158,8 @@ export default function MessagingSystem({ user, onBack, isDark }) {
             data.forEach(item => { counts[item.sender_id] = parseInt(item.count); });
             if (activeChatUserRef.current) counts[activeChatUserRef.current.id] = 0;
             setUnreadCounts(counts);
+            const total = Object.values(counts).reduce((sum, c) => sum + c, 0);
+            onUnreadCountChange?.(total);
         } catch { /* silent */ }
     }, [currentUserId, apiUrl]);
 
