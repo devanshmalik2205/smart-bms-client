@@ -15,6 +15,7 @@ import RoleBasedAccessControl from './components/RoleBasedAccessControl';
 import AttendanceManagement from './components/AttendanceManagement';
 import LeaveManagement from './components/LeaveManagement';
 import PayrollManagement from './components/PayrollManagement';
+import NotificationCenter from './components/NotificationCenter';
 
 const FEATURE_MODULES = [
     {
@@ -442,6 +443,9 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
     const [activeModule, setActiveModule] = useState(allowedModules[0] || null);
     const [activeFeature, setActiveFeature] = useState(null);
     const [targetOrgIdForBuilding, setTargetOrgIdForBuilding] = useState(null);
+    const [showNotifications, setShowNotifications] = useState(false);
+    const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+    const [unreadMsgCount, setUnreadMsgCount] = useState(0);
 
     const handleModuleChange = (module) => {
         setActiveModule(module);
@@ -478,7 +482,17 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             case 'Smart Parking Management':
                 return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Messaging System':
-                return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+                return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
+            case 'Notification Center':
+                return (
+                    <NotificationCenter
+                        user={user}
+                        isDark={isDark}
+                        onClose={handleBackFromFeature}
+                        onUnreadCountChange={setUnreadNotifCount}
+                        fullPage={true}
+                    />
+                );
             default:
                 return fallbackFeatureView();
         }
@@ -586,9 +600,35 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                                 }`}
                             />
                         </div>
-                        <button className={`relative ${isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-400 hover:text-slate-600'}`}>
-                            <Bell className="h-5 w-5" />
-                        </button>
+                        <div className="relative">
+                            <button
+                                onClick={() => setShowNotifications(prev => !prev)}
+                                className={`relative p-1.5 rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}`}
+                            >
+                                <Bell className="h-5 w-5" />
+                                {(unreadNotifCount + unreadMsgCount) > 0 && (
+                                    <span className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+        {(unreadNotifCount + unreadMsgCount) > 9 ? '9+' : (unreadNotifCount + unreadMsgCount)}
+    </span>
+                                )}
+                            </button>
+
+                            {showNotifications && (
+                                <div className="absolute right-0 top-10 z-50">
+                                    <NotificationCenter
+                                        user={user}
+                                        isDark={isDark}
+                                        onClose={() => setShowNotifications(false)}
+                                        onUnreadCountChange={setUnreadNotifCount}
+                                        unreadMsgCount={unreadMsgCount}
+                                        onOpenMessaging={() => {
+                                            setShowNotifications(false);
+                                            setActiveFeature('Messaging System');
+                                        }}
+                                    />
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </header>
 
