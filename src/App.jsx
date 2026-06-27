@@ -11,6 +11,10 @@ import SmartParkingManagement from './components/SmartParkingManagement';
 import MessagingSystem from './components/MessagingSystem';
 import BuildingManagement from './components/BuildingManagement'; // Replaced FloorManagement
 import EmployeeManagement from './components/EmployeeManagement';
+import RoleBasedAccessControl from './components/RoleBasedAccessControl';
+import AttendanceManagement from './components/AttendanceManagement';
+import LeaveManagement from './components/LeaveManagement';
+import PayrollManagement from './components/PayrollManagement';
 
 const FEATURE_MODULES = [
     {
@@ -24,7 +28,6 @@ const FEATURE_MODULES = [
             { name: 'Room Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'SM'] },
             { name: 'Facility Issue Management', roles: ['PA', 'SA', 'BM', 'MM', 'MS', 'EMP'] },
             { name: 'Maintenance Work Orders', roles: ['PA', 'SA', 'MM', 'MS'] },
-            { name: 'Maintenance History Tracking', roles: ['PA', 'SA', 'MM', 'MS'] },
             { name: 'Asset Management', roles: ['PA', 'SA', 'CEO', 'BM', 'IT', 'MM'] },
             { name: 'Asset Lifecycle Management', roles: ['PA', 'SA', 'IT', 'MM'] },
             { name: 'Utility Consumption Monitoring', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
@@ -64,8 +67,7 @@ const FEATURE_MODULES = [
             { name: 'Role-Based Access Control (RBAC)', roles: ['PA', 'SA'] },
             { name: 'Attendance Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'EMP'] },
             { name: 'Leave Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'EMP'] },
-            { name: 'Payroll Management', roles: ['PA', 'SA', 'HR', 'CEO'] },
-            { name: 'Employee Self-Service Portal', roles: ['PA', 'EMP'] }
+            { name: 'Payroll Management', roles: ['PA', 'SA', 'HR', 'CEO'] }
         ]
     },
     {
@@ -353,6 +355,84 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
     );
 };
 
+const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
+    const workforceTabs = [
+        'Employee Management',
+        'Role-Based Access Control (RBAC)',
+        'Attendance Management',
+        'Leave Management',
+        'Payroll Management'
+    ];
+
+    const [selectedFeature, setSelectedFeature] = useState(initialFeature || workforceTabs[0]);
+
+    useEffect(() => {
+        setSelectedFeature(initialFeature || workforceTabs[0]);
+    }, [initialFeature]);
+
+    const renderSelectedFeature = () => {
+        switch (selectedFeature) {
+            case 'Employee Management':
+                return <EmployeeManagement user={user} onBack={onBack} isDark={isDark} />;
+            case 'Role-Based Access Control (RBAC)':
+                return <RoleBasedAccessControl onBack={onBack} isDark={isDark} />;
+            case 'Attendance Management':
+                return <AttendanceManagement onBack={onBack} isDark={isDark} />;
+            case 'Leave Management':
+                return <LeaveManagement onBack={onBack} isDark={isDark} />;
+            case 'Payroll Management':
+                return <PayrollManagement onBack={onBack} isDark={isDark} />;
+            default:
+                return null;
+        }
+    };
+
+    return (
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className={`rounded-3xl border p-2 ${isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
+                <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <button
+                            onClick={onBack}
+                            className={`text-sm font-medium transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}
+                        >
+                            Back to Modules
+                        </button>
+                        <h2 className={`mt-2 text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            Workforce Management
+                        </h2>
+                        <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            Switch between workforce screens using the internal tabs below.
+                        </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                        {workforceTabs.map((featureName) => {
+                            const isActive = selectedFeature === featureName;
+
+                            return (
+                                <button
+                                    key={featureName}
+                                    onClick={() => setSelectedFeature(featureName)}
+                                    className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                                        isActive
+                                            ? 'bg-blue-600 text-white'
+                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'
+                                    }`}
+                                >
+                                    {featureName.replace('Role-Based Access Control (RBAC)', 'RBAC')}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            {renderSelectedFeature()}
+        </div>
+    );
+};
+
 const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
     const allowedModules = FEATURE_MODULES.map(module => ({
         ...module,
@@ -386,7 +466,15 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             case 'Building Management':
                 return <BuildingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
             case 'Employee Management':
-                return <EmployeeManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Role-Based Access Control (RBAC)':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Attendance Management':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Leave Management':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Payroll Management':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Smart Parking Management':
                 return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Messaging System':
