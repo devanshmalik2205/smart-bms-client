@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Banknote, Edit2, Plus, Trash2, X, AlertTriangle, Users } from 'lucide-react';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export default function PayrollManagement({ onBack, isDark }) {
   const [rows, setRows] = useState([]);
@@ -8,8 +10,38 @@ export default function PayrollManagement({ onBack, isDark }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
-  const handleDelete = (id) => {
-    setRows((prev) => prev.filter((item) => item.payroll_id !== id));
+  useEffect(() => {
+    fetchPayrolls();
+  }, []);
+
+  const fetchPayrolls = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll`);
+      if (!response.ok) throw new Error('Failed to fetch payroll records');
+      const data = await response.json();
+      setRows(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this payroll record?')) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Failed to delete payroll record');
+      setRows((prev) => prev.filter((item) => (item.id || item.payroll_id) !== id));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleEdit = (item) => {
@@ -27,10 +59,45 @@ export default function PayrollManagement({ onBack, isDark }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setIsLoading(true);
     try {
-      throw new Error("Backend API not connected yet.");
+      const formData = new FormData(e.target);
+      const empId = parseInt(formData.get('employee_id') || '1', 10);
+      const empName = formData.get('employee_name') || `Employee #${empId}`;
+      const month = formData.get('month');
+      const basic = parseFloat(formData.get('basic_salary') || '0');
+      const bonus = parseFloat(formData.get('bonus') || '0');
+      const deductions = parseFloat(formData.get('deductions') || '0');
+      const net = basic + bonus - deductions;
+
+      const payload = {
+        employee_id: empId,
+        employee_name: empName,
+        month,
+        basic_salary: `₹${basic.toLocaleString('en-IN')}`,
+        bonus: `+₹${bonus.toLocaleString('en-IN')}`,
+        deductions: `-₹${deductions.toLocaleString('en-IN')}`,
+        net_pay: `₹${net.toLocaleString('en-IN')}`
+      };
+
+      const url = editingItem
+        ? `${API_BASE_URL}/api/payroll/${editingItem.id || editingItem.payroll_id}`
+        : `${API_BASE_URL}/api/payroll`;
+      const method = editingItem ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('Failed to save payroll record');
+      await fetchPayrolls();
+      setIsModalOpen(false);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -92,7 +159,13 @@ export default function PayrollManagement({ onBack, isDark }) {
               </thead>
 
               <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
-                {rows.length === 0 ? (
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={8} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                      Loading payroll records...
+                    </td>
+                  </tr>
+                ) : rows.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-6 py-12 text-center border-b border-slate-200 dark:border-slate-700">
                       <div className="mx-auto max-w-lg flex flex-col items-center justify-center py-10 px-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl bg-slate-50 dark:bg-slate-800/20">
@@ -104,38 +177,41 @@ export default function PayrollManagement({ onBack, isDark }) {
                     </td>
                   </tr>
                 ) : (
-                  rows.map((row) => (
-                    <tr key={row.payroll_id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">{row.payroll_id}</td>
-                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">
-                        {row.employee_name}
-                        <div className="text-xs font-normal text-slate-500 dark:text-slate-400">Employee ID #{row.employee_id}</div>
-                      </td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.month}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.basic_salary}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.bonus}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.deductions}</td>
-                      <td className="px-6 py-4 font-medium text-slate-900 dark:text-white">{row.net_pay}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => handleEdit(row)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => handleDelete(row.payroll_id)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-red-500 dark:text-red-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                  rows.map((row) => {
+                    const rId = row.id || row.payroll_id;
+                    return (
+                      <tr key={rId} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">#{rId}</td>
+                        <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">
+                          {row.employee_name || `Employee #${row.employee_id || 1}`}
+                          <div className="text-xs font-normal text-slate-500 dark:text-slate-400">Employee ID #{row.employee_id || 1}</div>
+                        </td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.month}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.basic_salary}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.bonus}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.deductions}</td>
+                        <td className="px-6 py-4 font-medium text-slate-900 dark:text-white">{row.net_pay}</td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={() => handleEdit(row)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => handleDelete(rId)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-red-500 dark:text-red-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -179,13 +255,26 @@ export default function PayrollManagement({ onBack, isDark }) {
                   type="number"
                   required
                   name="employee_id"
-                  defaultValue={editingItem ? editingItem.employee_id : ''}
+                  defaultValue={editingItem ? (editingItem.employee_id || '') : ''}
                   placeholder="e.g. 5001"
                   className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
                 />
               </div>
 
               <div>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
+                  Employee Name
+                </label>
+                <input
+                  required
+                  name="employee_name"
+                  defaultValue={editingItem ? (editingItem.employee_name || '') : ''}
+                  placeholder="e.g. Jane Doe"
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
                   Month
                 </label>
@@ -219,7 +308,7 @@ export default function PayrollManagement({ onBack, isDark }) {
                   type="number"
                   required
                   name="basic_salary"
-                  defaultValue={editingItem ? editingItem.basic_salary.replace(/[^0-9]/g, '') : ''}
+                  defaultValue={editingItem ? String(editingItem.basic_salary || '').replace(/[^0-9]/g, '') : ''}
                   placeholder="95000"
                   className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
                 />
@@ -233,7 +322,7 @@ export default function PayrollManagement({ onBack, isDark }) {
                   type="number"
                   required
                   name="bonus"
-                  defaultValue={editingItem ? editingItem.bonus.replace(/[^0-9]/g, '') : ''}
+                  defaultValue={editingItem ? String(editingItem.bonus || '').replace(/[^0-9]/g, '') : ''}
                   placeholder="7500"
                   className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
                 />
@@ -247,7 +336,7 @@ export default function PayrollManagement({ onBack, isDark }) {
                   type="number"
                   required
                   name="deductions"
-                  defaultValue={editingItem ? editingItem.deductions.replace(/[^0-9]/g, '') : ''}
+                  defaultValue={editingItem ? String(editingItem.deductions || '').replace(/[^0-9]/g, '') : ''}
                   placeholder="12500"
                   className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
                 />
@@ -263,9 +352,10 @@ export default function PayrollManagement({ onBack, isDark }) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
+                  disabled={isLoading}
+                  className="rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
                 >
-                  {editingItem ? 'Save Changes' : 'Process Payout'}
+                  {isLoading ? 'Saving...' : (editingItem ? 'Save Changes' : 'Process Payout')}
                 </button>
               </div>
             </form>

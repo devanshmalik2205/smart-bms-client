@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CheckSquare, Edit2, Plus, Trash2, X, AlertTriangle, Users } from 'lucide-react';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export default function AttendanceManagement({ onBack, isDark }) {
   const [rows, setRows] = useState([]);
@@ -8,8 +10,38 @@ export default function AttendanceManagement({ onBack, isDark }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
-  const handleDelete = (id) => {
-    setRows((prev) => prev.filter((item) => item.attendance_id !== id));
+  useEffect(() => {
+    fetchAttendance();
+  }, []);
+
+  const fetchAttendance = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/attendance`);
+      if (!response.ok) throw new Error('Failed to fetch attendance records');
+      const data = await response.json();
+      setRows(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this attendance record?')) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/attendance/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Failed to delete attendance record');
+      setRows((prev) => prev.filter((item) => (item.id || item.attendance_id) !== id));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleEdit = (item) => {
@@ -27,10 +59,45 @@ export default function AttendanceManagement({ onBack, isDark }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setIsLoading(true);
     try {
-      throw new Error("Backend API not connected yet.");
+      const formData = new FormData(e.target);
+      const empId = parseInt(formData.get('employee_id') || '1', 10);
+      const attDate = formData.get('attendance_date');
+      const attStatus = formData.get('attendance_status');
+      const checkIn = formData.get('check_in_time');
+      const checkOut = formData.get('check_out_time');
+
+      const payload = {
+        employee_id: empId,
+        employee_name: editingItem ? (editingItem.employee_name || `Employee #${empId}`) : `Employee #${empId}`,
+        date: attDate,
+        attendance_date: attDate,
+        status: attStatus,
+        attendance_status: attStatus,
+        check_in_time: checkIn,
+        check_out_time: checkOut,
+        total_hours: '8 hrs'
+      };
+
+      const url = editingItem
+        ? `${API_BASE_URL}/api/attendance/${editingItem.id || editingItem.attendance_id}`
+        : `${API_BASE_URL}/api/attendance`;
+      const method = editingItem ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('Failed to save attendance record');
+      await fetchAttendance();
+      setIsModalOpen(false);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -91,7 +158,13 @@ export default function AttendanceManagement({ onBack, isDark }) {
               </thead>
 
               <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
-                {rows.length === 0 ? (
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                      Loading attendance records...
+                    </td>
+                  </tr>
+                ) : rows.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-6 py-12 text-center border-b border-slate-200 dark:border-slate-700">
                       <div className="mx-auto max-w-lg flex flex-col items-center justify-center py-10 px-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl bg-slate-50 dark:bg-slate-800/20">
@@ -103,42 +176,46 @@ export default function AttendanceManagement({ onBack, isDark }) {
                     </td>
                   </tr>
                 ) : (
-                  rows.map((row) => (
-                    <tr key={row.attendance_id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">
-                        {row.employee_name}
-                        <div className="text-xs font-normal text-slate-500 dark:text-slate-400">ID #{row.employee_id}</div>
-                      </td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.attendance_date}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.check_in_time}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.check_out_time}</td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white">{row.total_hours}</td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${attendanceStatusClasses[row.attendance_status] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
-                          <CheckSquare className="mr-1.5 h-3.5 w-3.5" />
-                          {attendanceStatusLabels[row.attendance_status] || row.attendance_status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => handleEdit(row)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => handleDelete(row.attendance_id)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-red-500 dark:text-red-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                  rows.map((row) => {
+                    const rowId = row.id || row.attendance_id;
+                    const statusVal = row.status || row.attendance_status || 'present';
+                    return (
+                      <tr key={rowId} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">
+                          {row.employee_name || `Employee #${row.employee_id || 1}`}
+                          <div className="text-xs font-normal text-slate-500 dark:text-slate-400">ID #{row.employee_id || 1}</div>
+                        </td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.attendance_date || row.date || 'N/A'}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.check_in_time || '09:00 AM'}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.check_out_time || '05:00 PM'}</td>
+                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.total_hours || '8 hrs'}</td>
+                        <td className="px-6 py-4">
+                          <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${attendanceStatusClasses[statusVal] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
+                            <CheckSquare className="mr-1.5 h-3.5 w-3.5" />
+                            {attendanceStatusLabels[statusVal] || statusVal}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={() => handleEdit(row)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => handleDelete(rowId)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-red-500 dark:text-red-400 shadow-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -256,9 +333,10 @@ export default function AttendanceManagement({ onBack, isDark }) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
+                  disabled={isLoading}
+                  className="rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform hover:-translate-y-0.5"
                 >
-                  {editingItem ? 'Save Changes' : 'Save Attendance'}
+                  {isLoading ? 'Saving...' : (editingItem ? 'Save Changes' : 'Save Attendance')}
                 </button>
               </div>
             </form>
