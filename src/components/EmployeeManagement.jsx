@@ -1,62 +1,101 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Edit2, Plus, Trash2, X, Users } from 'lucide-react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { AlertTriangle, Edit2, Plus, Trash2, X, Users, Search, ShieldOff } from 'lucide-react';
+import apiClient from '../services/apiClient';
 
+// Permission helpers
+const CAN_WRITE = ['SA', 'PA', 'HR'];    // can create, edit, delete any employee
+const CAN_READ  = ['SA', 'PA', 'HR', 'CEO', 'BM', 'DM']; // can view all employees
+
+const hasWrite = (roleCode) => CAN_WRITE.includes(roleCode);
+const hasReadAll = (roleCode) => CAN_READ.includes(roleCode);
 
 const emptyForm = {
-  employee_id: '',
   first_name: '',
   last_name: '',
   email: '',
+  phone: '',
   designation: '',
+  salary: '',
+  joining_date: '',
+  status: 'active',
   department_id: '',
-  status: 'active'
+  role_id: '',
 };
 
 const statusBadgeClasses = {
-  active: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  approved: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  pending: 'bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  on_leave: 'bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  inactive: 'bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  terminated: 'bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium'
+  active:     'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-medium',
+  inactive:   'bg-rose-500/15    text-rose-400    border border-rose-500/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
+  on_leave:   'bg-amber-500/15   text-amber-400   border border-amber-500/30   px-2.5 py-0.5 rounded-full text-xs font-medium',
+  terminated: 'bg-rose-700/15    text-rose-500    border border-rose-700/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
 };
 
-const formatStatusLabel = (status) => status.replace('_', ' ');
+const formatStatusLabel = (s) => String(s || 'active').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
+export default function EmployeeManagement({ onBack, isDark, user }) {
+  const roleCode = user?.roleCode || 'EMP';
+  const canWrite = hasWrite(roleCode);
+  const canReadAll = hasReadAll(roleCode);
+  const isEmployee = roleCode === 'EMP';
 
-export default function EmployeeManagement({ onBack, isDark }) {
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    fetchEmployees();
-  }, []);
+  useEffect(() => { fetchEmployees(); }, []);
 
   const fetchEmployees = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/employees`);
-      if (!response.ok) throw new Error('Failed to fetch employees');
-      const resData = await response.json();
-      setData(resData);
+      const response = await apiClient.get('/api/employees');
+      const resData = response.data;
+      setData(Array.isArray(resData) ? resData : []);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Failed to fetch employees');
     } finally {
       setIsLoading(false);
     }
   };
 
+  // Filter: employees only see themselves
+  const visibleData = useMemo(() => {
+    const base = Array.isArray(data) ? data : [];
+    let filtered = isEmployee
+      ? base.filter((emp) => String(emp.employee_id) === String(user?.id))
+      : base;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      filtered = filtered.filter(
+        (emp) =>
+          `${emp.first_name} ${emp.last_name}`.toLowerCase().includes(q) ||
+          (emp.email || '').toLowerCase().includes(q) ||
+          (emp.designation || '').toLowerCase().includes(q)
+      );
+    }
+    return filtered;
+  }, [data, search, isEmployee, user]);
+
   const openModal = (employee = null) => {
+    if (!canWrite) return;
     setError(null);
     if (employee) {
       setEditingEmployee(employee);
-      setFormData({ ...employee });
+      setFormData({
+        first_name: employee.first_name || '',
+        last_name: employee.last_name || '',
+        email: employee.email || '',
+        phone: employee.phone || '',
+        designation: employee.designation || '',
+        salary: employee.salary || '',
+        joining_date: employee.joining_date ? String(employee.joining_date).slice(0, 10) : '',
+        status: employee.status || 'active',
+        department_id: employee.department_id || '',
+        role_id: employee.role_id || '',
+      });
     } else {
       setEditingEmployee(null);
       setFormData(emptyForm);
@@ -71,50 +110,48 @@ export default function EmployeeManagement({ onBack, isDark }) {
     setFormData(emptyForm);
   };
 
-  const handleInputChange = (event) => {
-    const { name, value } = event.target;
-    setFormData((current) => ({ ...current, [name]: value }));
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((cur) => ({ ...cur, [name]: value }));
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!canWrite) return;
     setError(null);
     setIsLoading(true);
-
     try {
-      const url = editingEmployee
-        ? `${API_BASE_URL}/api/employees/${editingEmployee.id || editingEmployee.employee_id}`
-        : `${API_BASE_URL}/api/employees`;
-      const method = editingEmployee ? 'PUT' : 'POST';
+      const payload = {
+        ...formData,
+        salary: parseFloat(formData.salary) || 0,
+        department_id: parseInt(formData.department_id) || null,
+        role_id: parseInt(formData.role_id) || null,
+      };
 
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-
-      if (!response.ok) throw new Error('Failed to save employee record');
+      if (editingEmployee) {
+        await apiClient.put(`/api/employees/${editingEmployee.employee_id}`, payload);
+      } else {
+        await apiClient.post('/api/employees', payload);
+      }
       await fetchEmployees();
       closeModal();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Failed to save employee');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleDelete = async (employeeId) => {
-    const shouldDelete = window.confirm('Delete this employee record?');
-    if (!shouldDelete) return;
-
+    if (!canWrite) return;
+    if (!window.confirm('Delete this employee record? This cannot be undone.')) return;
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/employees/${employeeId}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error('Failed to delete employee record');
-      setData((current) => current.filter((employee) => (employee.id || employee.employee_id) !== employeeId));
+      await apiClient.delete(`/api/employees/${employeeId}`);
+      setData((cur) => cur.filter((emp) => emp.employee_id !== employeeId));
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Failed to delete employee');
     } finally {
       setIsLoading(false);
     }
@@ -123,138 +160,131 @@ export default function EmployeeManagement({ onBack, isDark }) {
   return (
     <div className="space-y-6">
       <div className="bg-white border border-gray-200 rounded-xl shadow-sm dark:bg-[#1E293B] dark:border-slate-800 overflow-hidden">
+        {/* Header */}
         <div className="bg-white dark:bg-[#1E293B] border-b border-gray-200 dark:border-slate-700 px-6 py-6 sm:px-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               {onBack && (
-                <button
-                  onClick={onBack}
-                  className="mb-3 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                >
-                  Back to Modules
+                <button onClick={onBack} className="mb-3 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+                  ← Back to Modules
                 </button>
               )}
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">
-                Workforce Management
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-                Employee Management
-              </h1>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">Workforce Management</p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Employee Management</h1>
               <p className="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 sm:text-base">
-                Manage employee records, roles, and department assignments from one clean workspace.
+                {isEmployee ? 'View your employee profile.' : 'Manage employee records, designations, and department assignments.'}
               </p>
             </div>
-
-            <button
-              onClick={() => openModal()}
-              className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm"
-            >
-              <Plus className="h-4 w-4" />
-              Add New Employee
-            </button>
+            <div className="flex items-center gap-3">
+              {canWrite && (
+                <button
+                  onClick={() => openModal()}
+                  className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Employee
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Search */}
+          {!isEmployee && (
+            <div className="mt-4 relative max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search by name, email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400"
+              />
+            </div>
+          )}
         </div>
 
+        {/* Table */}
         <div className="bg-white dark:bg-[#1E293B]">
           {error && (
             <div className="m-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm font-medium flex items-center gap-3">
-              <AlertTriangle className="h-5 w-5 shrink-0" />
-              <span>{error}</span>
+              <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-900/40">
+              <thead className="bg-slate-50 dark:bg-[#0B1120] border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">EMP ID</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Name</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Email</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Designation</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Status</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Actions</th>
+                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">ID</th>
+                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Name</th>
+                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Email</th>
+                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Designation</th>
+                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Joining Date</th>
+                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                  {canWrite && <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>}
                 </tr>
               </thead>
-
-              <tbody className="bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
                 {isLoading ? (
-                  Array.from({ length: 5 }).map((_, idx) => (
-                    <tr key={idx} className="border-b border-slate-700">
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-16 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-32 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-48 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-24 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-5 bg-slate-700/50 rounded-full w-16 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <div className="h-7 w-7 bg-slate-700/50 rounded-md animate-pulse"></div>
-                          <div className="h-7 w-7 bg-slate-700/50 rounded-md animate-pulse"></div>
-                        </div>
-                      </td>
+                  Array.from({ length: 4 }).map((_, idx) => (
+                    <tr key={idx}>
+                      {Array.from({ length: canWrite ? 7 : 6 }).map((__, c) => (
+                        <td key={c} className="px-6 py-4"><div className="h-4 bg-slate-200 dark:bg-slate-700/50 rounded w-full animate-pulse" /></td>
+                      ))}
                     </tr>
                   ))
-                ) : data.length === 0 ? (
+                ) : visibleData.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center border-b border-slate-700">
-                      <div className="mx-auto max-w-lg flex flex-col items-center justify-center py-10 px-4 border border-dashed border-slate-700 rounded-2xl bg-slate-800/20">
-                        <div className="rounded-full bg-slate-800 p-3 mb-3 border border-slate-700">
-                          <Users className="h-6 w-6 text-slate-500" />
+                    <td colSpan={canWrite ? 7 : 6} className="px-6 py-16 text-center">
+                      <div className="mx-auto max-w-sm flex flex-col items-center">
+                        <div className="rounded-full bg-slate-100 dark:bg-slate-800 p-3 mb-3">
+                          <Users className="h-6 w-6 text-slate-400" />
                         </div>
-                        <p className="text-sm font-medium text-slate-400">No records found. Click 'Add New' to get started.</p>
+                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                          {search ? 'No employees match your search.' : (canWrite ? "No employees yet. Click 'Add Employee' to get started." : 'No employee records found.')}
+                        </p>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  data.map((employee) => {
-                    const empId = employee.id || employee.employee_id;
-                    return (
-                      <tr
-                        key={empId}
-                        className="group border-b border-slate-700 hover:bg-slate-700/50 transition-colors"
-                      >
-                        <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">#{empId}</td>
-                        <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-200">
-                          {employee.first_name} {employee.last_name}
-                        </td>
-                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.email}</td>
-                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.designation}</td>
+                  visibleData.map((emp) => (
+                    <tr key={emp.employee_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">#{emp.employee_id}</td>
+                      <td className="px-6 py-4 font-semibold">
+                        {emp.first_name} {emp.last_name}
+                        {emp.role_name && <div className="text-xs font-normal text-slate-500 dark:text-slate-400">{emp.role_name}</div>}
+                      </td>
+                      <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{emp.email || '—'}</td>
+                      <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{emp.designation || '—'}</td>
+                      <td className="px-6 py-4 text-slate-600 dark:text-slate-400">
+                        {emp.joining_date ? new Date(emp.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
+                          {formatStatusLabel(emp.status)}
+                        </span>
+                      </td>
+                      {canWrite && (
                         <td className="px-6 py-4">
-                          <span
-                            className={`inline-flex items-center ${statusBadgeClasses[employee.status] || statusBadgeClasses.inactive}`}
-                          >
-                            {formatStatusLabel(employee.status)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-2">
                             <button
-                              onClick={() => openModal(employee)}
-                              className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
+                              onClick={() => openModal(emp)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
                               title="Edit"
                             >
                               <Edit2 className="h-4 w-4" />
                             </button>
                             <button
-                              onClick={() => handleDelete(empId)}
-                              className="p-1 rounded text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors"
+                              onClick={() => handleDelete(emp.employee_id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                               title="Delete"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
                         </td>
-                      </tr>
-                    );
-                  })
+                      )}
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
@@ -262,125 +292,86 @@ export default function EmployeeManagement({ onBack, isDark }) {
         </div>
       </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+      {/* Modal */}
+      {isModalOpen && canWrite && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-2xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5 sticky top-0 bg-white dark:bg-[#1E293B] z-10">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                  {editingEmployee ? 'Edit Employee' : 'Add Employee'}
-                </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Mock form state mirrors the backend employee table schema.
-                </p>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingEmployee ? 'Edit Employee' : 'Add New Employee'}</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Fill in the employee profile details below.</p>
               </div>
-              <button
-                onClick={closeModal}
-                className="rounded-full p-2 text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-              >
+              <button onClick={closeModal} className="rounded-full p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mx-6 mt-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm font-medium flex items-center gap-3">
-                <AlertTriangle className="h-5 w-5 shrink-0" />
-                <span>{error}</span>
+              <div className="mx-6 mt-4 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-3 text-sm font-medium flex items-center gap-3">
+                <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
+              {/* First Name */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Employee ID
-                </label>
-                <input
-                  type="number"
-                  name="employee_id"
-                  value={formData.employee_id}
-                  onChange={handleInputChange}
-                  placeholder="1062"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">First Name *</label>
+                <input required name="first_name" value={formData.first_name} onChange={handleInputChange} placeholder="Rajesh"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
               </div>
-
+              {/* Last Name */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  First Name
-                </label>
-                <input
-                  name="first_name"
-                  value={formData.first_name}
-                  onChange={handleInputChange}
-                  placeholder="Aarav"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Last Name *</label>
+                <input required name="last_name" value={formData.last_name} onChange={handleInputChange} placeholder="Sharma"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
               </div>
-
+              {/* Email */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Last Name
-                </label>
-                <input
-                  name="last_name"
-                  value={formData.last_name}
-                  onChange={handleInputChange}
-                  placeholder="Sharma"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Email *</label>
+                <input required type="email" name="email" value={formData.email} onChange={handleInputChange} placeholder="rajesh.sharma@company.com"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
               </div>
-
+              {/* Phone */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  placeholder="aarav.sharma@smartbms.com"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Phone</label>
+                <input name="phone" value={formData.phone} onChange={handleInputChange} placeholder="+91 98765 43210"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
               </div>
-
+              {/* Designation */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Designation
-                </label>
-                <input
-                  name="designation"
-                  value={formData.designation}
-                  onChange={handleInputChange}
-                  placeholder="Facilities Manager"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Designation *</label>
+                <input required name="designation" value={formData.designation} onChange={handleInputChange} placeholder="Senior Engineer"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
               </div>
-
+              {/* Salary */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Department ID
-                </label>
-                <input
-                  type="number"
-                  name="department_id"
-                  value={formData.department_id}
-                  onChange={handleInputChange}
-                  placeholder="12"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Salary (₹)</label>
+                <input type="number" name="salary" value={formData.salary} onChange={handleInputChange} placeholder="75000"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
               </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Status
-                </label>
-                <select
-                  name="status"
-                  value={formData.status}
-                  onChange={handleInputChange}
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                >
+              {/* Joining Date */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Joining Date</label>
+                <input type="date" name="joining_date" value={formData.joining_date} onChange={handleInputChange}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+              </div>
+              {/* Department ID */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Department ID</label>
+                <input type="number" name="department_id" value={formData.department_id} onChange={handleInputChange} placeholder="e.g. 3"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+              </div>
+              {/* Role ID */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Role ID</label>
+                <input type="number" name="role_id" value={formData.role_id} onChange={handleInputChange} placeholder="e.g. 4 (Employee)"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+              </div>
+              {/* Status */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Status</label>
+                <select name="status" value={formData.status} onChange={handleInputChange}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400">
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                   <option value="on_leave">On Leave</option>
@@ -388,19 +379,13 @@ export default function EmployeeManagement({ onBack, isDark }) {
                 </select>
               </div>
 
-              <div className="sm:col-span-2 flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-                >
+              <div className="sm:col-span-2 flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700 mt-2">
+                <button type="button" onClick={closeModal}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm"
-                >
+                <button type="submit" disabled={isLoading}
+                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm">
                   {isLoading ? 'Saving...' : (editingEmployee ? 'Save Changes' : 'Create Employee')}
                 </button>
               </div>

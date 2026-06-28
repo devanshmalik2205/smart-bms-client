@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import apiClient from './services/apiClient';
 
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
@@ -151,29 +152,20 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
         setIsLoading(true);
 
         try {
-            const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-            const response = await fetch(`${apiUrl}/api/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
+            const response = await apiClient.post('/api/auth/login', { email, password });
+            const data = response.data;
+            const token = data.token || data.accessToken || data.jwt || `session-token-${data.employeeId || data.id}`;
+            localStorage.setItem('token', token);
+            onLogin({
+                id: data.employeeId || data.id,
+                name: data.name,
+                roleCode: data.roleCode,
+                roleName: data.roleName,
+                orgId: data.orgId
             });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                onLogin({
-                    id: data.employeeId || data.id,
-                    name: data.name,
-                    roleCode: data.roleCode,
-                    roleName: data.roleName,
-                    orgId: data.orgId
-                });
-            } else {
-                setError(data.error || 'Invalid credentials.');
-            }
         } catch (err) {
             console.error(err);
-            setError('Failed to connect to the server. Is the backend running?');
+            setError(err.message || 'Failed to connect to the server. Is the backend running?');
         } finally {
             setIsLoading(false);
         }
@@ -355,19 +347,38 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
     );
 };
 
-const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
-    const workforceTabs = [
-        'Employee Management',
-        'Role-Based Access Control (RBAC)',
-        'Attendance Management',
-        'Leave Management',
-        'Payroll Management'
-    ];
+// Tab permission map — which role codes can see each workforce tab
+const WORKFORCE_TAB_ROLES = {
+    'Employee Management':                ['SA', 'PA', 'CEO', 'HR', 'BM', 'DM', 'EMP'],
+    'Role-Based Access Control (RBAC)':   ['SA', 'PA'],
+    'Attendance Management':              ['SA', 'PA', 'HR', 'BM', 'DM', 'EMP'],
+    'Leave Management':                   ['SA', 'PA', 'HR', 'BM', 'DM', 'EMP'],
+    'Payroll Management':                 ['SA', 'PA', 'HR', 'CEO', 'EMP'],
+};
 
-    const [selectedFeature, setSelectedFeature] = useState(initialFeature || workforceTabs[0]);
+const ALL_WORKFORCE_TABS = [
+    'Employee Management',
+    'Role-Based Access Control (RBAC)',
+    'Attendance Management',
+    'Leave Management',
+    'Payroll Management',
+];
+
+const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
+    const roleCode = user?.roleCode || 'EMP';
+
+    // Only show tabs the current user's role is allowed to access
+    const workforceTabs = ALL_WORKFORCE_TABS.filter(
+        (tab) => (WORKFORCE_TAB_ROLES[tab] || []).includes(roleCode)
+    );
+
+    const [selectedFeature, setSelectedFeature] = useState(
+        () => (workforceTabs.includes(initialFeature) ? initialFeature : workforceTabs[0]) || workforceTabs[0]
+    );
 
     useEffect(() => {
-        setSelectedFeature(initialFeature || workforceTabs[0]);
+        const next = workforceTabs.includes(initialFeature) ? initialFeature : workforceTabs[0];
+        setSelectedFeature(next || workforceTabs[0]);
     }, [initialFeature]);
 
     const renderSelectedFeature = () => {
@@ -375,13 +386,13 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
             case 'Employee Management':
                 return <EmployeeManagement user={user} onBack={onBack} isDark={isDark} />;
             case 'Role-Based Access Control (RBAC)':
-                return <RoleBasedAccessControl onBack={onBack} isDark={isDark} />;
+                return <RoleBasedAccessControl user={user} onBack={onBack} isDark={isDark} />;
             case 'Attendance Management':
-                return <AttendanceManagement onBack={onBack} isDark={isDark} />;
+                return <AttendanceManagement user={user} onBack={onBack} isDark={isDark} />;
             case 'Leave Management':
-                return <LeaveManagement onBack={onBack} isDark={isDark} />;
+                return <LeaveManagement user={user} onBack={onBack} isDark={isDark} />;
             case 'Payroll Management':
-                return <PayrollManagement onBack={onBack} isDark={isDark} />;
+                return <PayrollManagement user={user} onBack={onBack} isDark={isDark} />;
             default:
                 return null;
         }
@@ -402,21 +413,20 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
                             Workforce Management
                         </h2>
                         <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Switch between workforce screens using the internal tabs below.
+                            Showing {workforceTabs.length} authorized module{workforceTabs.length !== 1 ? 's' : ''} for your role.
                         </p>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
                         {workforceTabs.map((featureName) => {
                             const isActive = selectedFeature === featureName;
-
                             return (
                                 <button
                                     key={featureName}
                                     onClick={() => setSelectedFeature(featureName)}
                                     className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
                                         isActive
-                                            ? 'bg-blue-600 text-white'
+                                            ? 'bg-blue-600 text-white shadow-sm'
                                             : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'
                                     }`}
                                 >
@@ -676,6 +686,7 @@ export default function App() {
     };
 
     const handleLogout = () => {
+        localStorage.removeItem('token');
         sessionStorage.removeItem('authUser');
         sessionStorage.removeItem('loginTime');
         setUser(null);
@@ -717,6 +728,14 @@ export default function App() {
 
         return () => clearInterval(intervalId);
     }, [user]);
+
+    useEffect(() => {
+        const handleUnauthorized = () => {
+            handleLogout();
+        };
+        window.addEventListener('auth:unauthorized', handleUnauthorized);
+        return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+    }, []);
 
     return (
         <div className={isDark ? 'dark' : ''}>
