@@ -15,7 +15,7 @@
 export const OFFICE_GPS = {
   latitude:     28.198169,    // ← Change to your office latitude
   longitude:    76.637184,    // ← Change to your office longitude
-  radiusMeters: 200,          // ← Max allowed distance from office (meters)
+  radiusMeters: 1000,          // ← Max allowed distance from office (meters)
   label:        'Company Office',
 };
 

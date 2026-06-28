@@ -18,15 +18,22 @@ const viewAll   = (rc) => CAN_VIEW_ALL.includes(rc);
 
 // ─── Status colour map ────────────────────────────────────────────────────────
 const STATUS_STYLES = {
-  Present:  { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', dot: 'bg-emerald-500' },
-  Absent:   { badge: 'bg-red-50     text-red-700     border-red-200     dark:bg-red-950/40     dark:text-red-300     dark:border-red-800/60',     dot: 'bg-red-500' },
-  'Half Day':{ badge:'bg-orange-50  text-orange-700  border-orange-200  dark:bg-orange-950/40  dark:text-orange-300  dark:border-orange-800/60',  dot: 'bg-orange-500' },
-  'On Leave':{ badge:'bg-purple-50  text-purple-700  border-purple-200  dark:bg-purple-950/40  dark:text-purple-300  dark:border-purple-800/60',  dot: 'bg-purple-500' },
-  Late:     { badge: 'bg-amber-50   text-amber-700   border-amber-200   dark:bg-amber-950/40   dark:text-amber-300   dark:border-amber-800/60',   dot: 'bg-amber-500' },
-  Holiday:  { badge: 'bg-slate-50   text-slate-600   border-slate-200   dark:bg-slate-800      dark:text-slate-300   dark:border-slate-600',      dot: 'bg-slate-400' },
+  present:  { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', dot: 'bg-emerald-500', label: 'Present' },
+  absent:   { badge: 'bg-red-50     text-red-700     border-red-200     dark:bg-red-950/40     dark:text-red-300     dark:border-red-800/60',     dot: 'bg-red-500', label: 'Absent' },
+  half_day: { badge:'bg-orange-50  text-orange-700  border-orange-200  dark:bg-orange-950/40  dark:text-orange-300  dark:border-orange-800/60',  dot: 'bg-orange-500', label: 'Half Day' },
+  on_leave: { badge:'bg-purple-50  text-purple-700  border-purple-200  dark:bg-purple-950/40  dark:text-purple-300  dark:border-purple-800/60',  dot: 'bg-purple-500', label: 'On Leave' },
 };
 
-const getStyle = (status) => STATUS_STYLES[status] || STATUS_STYLES.Absent;
+const normalizeSt = (s) => {
+  if (!s) return 'present';
+  const l = String(s).toLowerCase().replace(' ', '_');
+  if (l === 'half_day') return 'half_day';
+  if (l === 'on_leave') return 'on_leave';
+  if (l === 'absent') return 'absent';
+  return 'present';
+};
+
+const getStyle = (status) => STATUS_STYLES[normalizeSt(status)] || STATUS_STYLES.absent;
 
 // ─── Time helpers ─────────────────────────────────────────────────────────────
 const fmt12 = (hhmm) => {
@@ -345,9 +352,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
       statusColor = 'text-emerald-600 dark:text-emerald-400';
       statusDot   = 'bg-emerald-500';
     } else if (checkedOut) {
-      statusLabel = status || 'Checked Out';
-      statusColor = status === 'Half Day' ? 'text-orange-600 dark:text-orange-400' : 'text-blue-600 dark:text-blue-400';
-      statusDot   = status === 'Half Day' ? 'bg-orange-500' : 'bg-blue-500';
+      const norm = normalizeSt(status);
+      statusLabel = STATUS_STYLES[norm]?.label || 'Checked Out';
+      statusColor = norm === 'half_day' ? 'text-orange-600 dark:text-orange-400' : 'text-blue-600 dark:text-blue-400';
+      statusDot   = norm === 'half_day' ? 'bg-orange-500' : 'bg-blue-500';
     }
 
     return (
@@ -567,7 +575,7 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
                         <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{row.total_hours || '—'}</td>
                         <td className="px-5 py-3">
                           <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold ${s.badge}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {st}
+                            <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {s.label || st}
                           </span>
                         </td>
                       </tr>
@@ -654,7 +662,7 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
                         <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{row.total_hours || '—'}</td>
                         <td className="px-5 py-4">
                           <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${s.badge}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {st}
+                            <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {s.label || st}
                           </span>
                         </td>
                         {canWrite && (
@@ -714,8 +722,11 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Status</label>
-                <select name="attendance_status" defaultValue={editingItem?.attendance_status || 'Present'} className={inp}>
-                  {['Present', 'Absent', 'Late', 'Half Day', 'On Leave', 'Holiday'].map((s) => <option key={s} value={s}>{s}</option>)}
+                <select name="attendance_status" defaultValue={normalizeSt(editingItem?.attendance_status || 'present')} className={inp}>
+                  <option value="present">Present</option>
+                  <option value="absent">Absent</option>
+                  <option value="half_day">Half Day</option>
+                  <option value="on_leave">On Leave</option>
                 </select>
               </div>
               <div className="sm:col-span-2 flex justify-end gap-3 pt-2">
