@@ -2,21 +2,20 @@
  * ═══════════════════════════════════════════════════════════
  *  Workforce Management — Central Configuration
  * ═══════════════════════════════════════════════════════════
- *
- *  CHANGING THE OFFICE LOCATION
- *  ─────────────────────────────
- *  1. Open Google Maps → right-click your office building
- *  2. Click "What's here?" to see coordinates
- *  3. Update OFFICE_GPS.latitude and OFFICE_GPS.longitude below
- *  4. Adjust radiusMeters to suit your building size
- *     (100m = tight, 200m = normal, 300m = large campus)
  */
+import apiClient from '../services/apiClient';
 
-export const OFFICE_GPS = {
-  latitude:     28.198169,    // ← Change to your office latitude
-  longitude:    76.637184,    // ← Change to your office longitude
-  radiusMeters: 1000,          // ← Max allowed distance from office (meters)
-  label:        'Company Office',
+/**
+ * Fetch dynamic branch list for geofencing from the backend
+ */
+export const fetchBranchConfig = async (orgId = 'all') => {
+  try {
+    const res = await apiClient.get(`/api/branches/${orgId}`);
+    return Array.isArray(res.data) ? res.data : [];
+  } catch (err) {
+    console.error('Failed to fetch branch config:', err);
+    return [];
+  }
 };
 
 /**

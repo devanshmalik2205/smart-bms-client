@@ -16,6 +16,7 @@ import RoleBasedAccessControl from './components/RoleBasedAccessControl';
 import AttendanceManagement from './components/AttendanceManagement';
 import LeaveManagement from './components/LeaveManagement';
 import PayrollManagement from './components/PayrollManagement';
+import { BranchProvider } from './context/BranchContext';
 
 const FEATURE_MODULES = [
     {
@@ -738,18 +739,20 @@ export default function App() {
     }, []);
 
     return (
-        <div className={isDark ? 'dark' : ''}>
-            {showTimeoutWarning && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-3 border-2 border-red-400">
-                    <AlertTriangle className="h-5 w-5 animate-pulse" />
-                    <span className="font-medium text-sm">Session expiring in less than 5 minutes. Please save your work!</span>
-                </div>
-            )}
-            {!user ? (
-                <LoginScreen onLogin={handleLogin} isDark={isDark} toggleTheme={toggleTheme} />
-            ) : (
-                <Dashboard user={user} onLogout={handleLogout} isDark={isDark} toggleTheme={toggleTheme} />
-            )}
-        </div>
+        <BranchProvider user={user}>
+            <div className={isDark ? 'dark' : ''}>
+                {showTimeoutWarning && (
+                    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-3 border-2 border-red-400">
+                        <AlertTriangle className="h-5 w-5 animate-pulse" />
+                        <span className="font-medium text-sm">Session expiring in less than 5 minutes. Please save your work!</span>
+                    </div>
+                )}
+                {!user ? (
+                    <LoginScreen onLogin={handleLogin} isDark={isDark} toggleTheme={toggleTheme} />
+                ) : (
+                    <Dashboard user={user} onLogout={handleLogout} isDark={isDark} toggleTheme={toggleTheme} />
+                )}
+            </div>
+        </BranchProvider>
     );
 }
