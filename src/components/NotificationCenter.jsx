@@ -21,7 +21,7 @@ const timeAgo = (dateStr) => {
     return `${Math.floor(diff / 86400)}d ago`;
 };
 
-// ── Defined OUTSIDE main component so React never remounts them on re-render ──
+// ── Sub-components defined OUTSIDE to avoid remount on re-render ──────────────
 
 function ComposePanel({ isDark, onSend }) {
     const [title, setTitle]     = useState('');
@@ -31,74 +31,37 @@ function ComposePanel({ isDark, onSend }) {
     const [sending, setSending] = useState(false);
 
     const handleSend = async () => {
-        if (!title.trim() || !content.trim()) {
-            setError('Title and message are required.');
-            return;
-        }
+        if (!title.trim() || !content.trim()) { setError('Title and message are required.'); return; }
         setSending(true);
         setError('');
         const result = await onSend({ title, content, type });
-        if (result?.error) {
-            setError(result.error);
-            setSending(false);
-        } else {
-            setTitle('');
-            setContent('');
-            setType('general');
-            setSending(false);
-        }
+        if (result?.error) { setError(result.error); setSending(false); }
+        else { setTitle(''); setContent(''); setType('general'); setSending(false); }
     };
 
     return (
         <div className={`border-t p-4 space-y-3 ${isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
-            <p className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                New Notification
-            </p>
+            <p className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>New Notification</p>
             {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
             <input
-                type="text"
-                placeholder="Title"
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                className={`w-full text-sm rounded-lg px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    isDark
-                        ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500'
-                        : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
-                }`}
+                type="text" placeholder="Title" value={title} onChange={e => setTitle(e.target.value)}
+                className={`w-full text-sm rounded-lg px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-blue-500 ${isDark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'}`}
             />
             <textarea
-                rows={3}
-                placeholder="Write your message..."
-                value={content}
-                onChange={e => setContent(e.target.value)}
-                className={`w-full text-sm rounded-lg px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none ${
-                    isDark
-                        ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500'
-                        : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
-                }`}
+                rows={3} placeholder="Write your message..." value={content} onChange={e => setContent(e.target.value)}
+                className={`w-full text-sm rounded-lg px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none ${isDark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'}`}
             />
             <div className="flex gap-2">
                 <div className="relative flex-1">
                     <select
-                        value={type}
-                        onChange={e => setType(e.target.value)}
-                        className={`w-full appearance-none text-sm rounded-lg px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-blue-500 pr-8 ${
-                            isDark
-                                ? 'bg-slate-800 border-slate-700 text-white'
-                                : 'bg-white border-slate-300 text-slate-900'
-                        }`}
+                        value={type} onChange={e => setType(e.target.value)}
+                        className={`w-full appearance-none text-sm rounded-lg px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-blue-500 pr-8 ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
                     >
-                        {Object.entries(TYPE_CONFIG).map(([key, val]) => (
-                            <option key={key} value={key}>{val.label}</option>
-                        ))}
+                        {Object.entries(TYPE_CONFIG).map(([key, val]) => (<option key={key} value={key}>{val.label}</option>))}
                     </select>
                     <ChevronDown className={`absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                 </div>
-                <button
-                    onClick={handleSend}
-                    disabled={sending}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-60 transition-colors"
-                >
+                <button onClick={handleSend} disabled={sending} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-60 transition-colors">
                     <Send className="h-4 w-4" />
                     {sending ? 'Sending...' : 'Send'}
                 </button>
@@ -113,38 +76,20 @@ function NotifCard({ n, isDark, onMarkRead }) {
     return (
         <div
             onClick={() => !n.is_read && onMarkRead(n.notification_id)}
-            className={`px-4 py-3.5 flex gap-3 transition-colors cursor-pointer border-b last:border-b-0 ${
-                isDark ? 'border-slate-800' : 'border-slate-100'
-            } ${
-                !n.is_read
-                    ? isDark ? 'bg-blue-950/20 hover:bg-blue-950/30' : 'bg-blue-50/60 hover:bg-blue-50'
-                    : isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50'
-            }`}
+            className={`px-4 py-3.5 flex gap-3 transition-colors cursor-pointer border-b last:border-b-0 ${isDark ? 'border-slate-800' : 'border-slate-100'} ${!n.is_read ? isDark ? 'bg-blue-950/20 hover:bg-blue-950/30' : 'bg-blue-50/60 hover:bg-blue-50' : isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50'}`}
         >
             <div className={`mt-0.5 h-8 w-8 rounded-full ${cfg.color} flex items-center justify-center shrink-0`}>
                 <Icon className="h-4 w-4 text-white" />
             </div>
             <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
-                    <p className={`text-sm font-semibold leading-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        {n.title}
-                    </p>
-                    <span className={`text-[11px] shrink-0 mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                        {timeAgo(n.created_at)}
-                    </span>
+                    <p className={`text-sm font-semibold leading-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{n.title}</p>
+                    <span className={`text-[11px] shrink-0 mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{timeAgo(n.created_at)}</span>
                 </div>
-                <p className={`text-xs mt-1 leading-relaxed line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                    {n.content}
-                </p>
+                <p className={`text-xs mt-1 leading-relaxed line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{n.content}</p>
                 <div className="flex items-center gap-2 mt-1.5">
-                    <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${isDark ? cfg.dark : cfg.light}`}>
-                        {cfg.label}
-                    </span>
-                    {n.sender_name && (
-                        <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                            · {n.sender_name}
-                        </span>
-                    )}
+                    <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${isDark ? cfg.dark : cfg.light}`}>{cfg.label}</span>
+                    {n.sender_name && <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>· {n.sender_name}</span>}
                     {!n.is_read && <span className="ml-auto h-2 w-2 rounded-full bg-blue-500 shrink-0" />}
                 </div>
             </div>
@@ -160,17 +105,8 @@ function FilterBar({ filter, setFilter, unreadCount, isDark }) {
                 { key: 'unread', label: `Unread${unreadCount > 0 ? ` (${unreadCount})` : ''}` },
                 ...Object.entries(TYPE_CONFIG).map(([key, v]) => ({ key, label: v.label }))
             ].map(({ key, label }) => (
-                <button
-                    key={key}
-                    onClick={() => setFilter(key)}
-                    className={`shrink-0 text-xs font-medium px-3 py-1 rounded-full transition-colors ${
-                        filter === key
-                            ? 'bg-blue-600 text-white'
-                            : isDark
-                                ? 'text-slate-400 hover:text-white hover:bg-slate-800'
-                                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
-                    }`}
-                >
+                <button key={key} onClick={() => setFilter(key)}
+                        className={`shrink-0 text-xs font-medium px-3 py-1 rounded-full transition-colors ${filter === key ? 'bg-blue-600 text-white' : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`}>
                     {label}
                 </button>
             ))}
@@ -199,7 +135,9 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
     const [loading, setLoading]             = useState(true);
     const [filter, setFilter]               = useState('all');
     const [showCompose, setShowCompose]     = useState(false);
-    const containerRef = useRef(null);
+    const containerRef  = useRef(null);
+    const pollingRef    = useRef(null);
+    const highWaterRef  = useRef(0); // highest notification_id seen so far
 
     const canSend = SENDER_ROLES.includes(user?.roleCode);
 
@@ -209,26 +147,58 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
         'x-org-id':  String(user?.orgId || 1),
     };
 
-    const fetchNotifications = useCallback(async () => {
+    // ── INITIAL LOAD — fetches all, sets highwater mark ───────────────────────
+    const fetchAllNotifications = useCallback(async () => {
         try {
             const res  = await fetch(`${API}/api/notifications`, { headers });
             if (!res.ok) throw new Error();
             const data = await res.json();
             setNotifications(data);
+            // Set highwater to the highest id we've seen
+            const ids = data.map(n => Number(n.notification_id)).filter(Boolean);
+            highWaterRef.current = ids.length ? Math.max(...ids) : 0;
             onUnreadCountChange?.(data.filter(n => !n.is_read).length);
-        } catch {
-            // silently fail on poll
-        } finally {
-            setLoading(false);
-        }
+        } catch { /* silent */ }
+        finally { setLoading(false); }
     }, []);
 
-    useEffect(() => {
-        fetchNotifications();
-        const poll = setInterval(fetchNotifications, 15000);
-        return () => clearInterval(poll);
-    }, [fetchNotifications]);
+    // ── POLL — only appends NEW notifications above the highwater mark ─────────
+    const pollNewNotifications = useCallback(async () => {
+        try {
+            const res  = await fetch(`${API}/api/notifications`, { headers });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!Array.isArray(data)) return;
 
+            const newItems = data.filter(
+                n => Number(n.notification_id) > highWaterRef.current
+            );
+            if (newItems.length === 0) return;
+
+            // Advance the highwater mark
+            const maxId = Math.max(...newItems.map(n => Number(n.notification_id)));
+            highWaterRef.current = maxId;
+
+            // Prepend new notifications (newest first)
+            setNotifications(prev => {
+                const existingIds = new Set(prev.map(n => n.notification_id));
+                const toAdd = newItems.filter(n => !existingIds.has(n.notification_id));
+                if (!toAdd.length) return prev;
+                const updated = [...toAdd, ...prev];
+                onUnreadCountChange?.(updated.filter(n => !n.is_read).length);
+                return updated;
+            });
+        } catch { /* silent */ }
+    }, []);
+
+    // On mount: fetch all, then poll every 2.5s (same as messaging system)
+    useEffect(() => {
+        fetchAllNotifications();
+        pollingRef.current = setInterval(pollNewNotifications, 2500);
+        return () => clearInterval(pollingRef.current);
+    }, [fetchAllNotifications, pollNewNotifications]);
+
+    // Click-outside to close dropdown
     useEffect(() => {
         if (fullPage) return;
         const handler = (e) => {
@@ -239,16 +209,22 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
     }, [fullPage, onClose]);
 
     const markRead = async (notificationId) => {
-        setNotifications(prev => prev.map(n => n.notification_id === notificationId ? { ...n, is_read: true } : n));
-        onUnreadCountChange?.(notifications.filter(n => !n.is_read && n.notification_id !== notificationId).length);
+        setNotifications(prev => {
+            const updated = prev.map(n => n.notification_id === notificationId ? { ...n, is_read: true } : n);
+            onUnreadCountChange?.(updated.filter(n => !n.is_read).length);
+            return updated;
+        });
         try {
             await fetch(`${API}/api/notifications/read/${notificationId}`, { method: 'PATCH', headers });
         } catch {}
     };
 
     const markAllRead = async () => {
-        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-        onUnreadCountChange?.(0);
+        setNotifications(prev => {
+            const updated = prev.map(n => ({ ...n, is_read: true }));
+            onUnreadCountChange?.(0);
+            return updated;
+        });
         try {
             await fetch(`${API}/api/notifications/read-all`, { method: 'PATCH', headers });
         } catch {}
@@ -257,8 +233,7 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
     const handleSend = async (form) => {
         try {
             const res = await fetch(`${API}/api/notifications/send`, {
-                method: 'POST',
-                headers,
+                method: 'POST', headers,
                 body: JSON.stringify(form),
             });
             if (!res.ok) {
@@ -266,7 +241,8 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                 return { error: err.error || 'Failed to send.' };
             }
             setShowCompose(false);
-            await fetchNotifications();
+            // Force an immediate poll so the sender also sees their own notification
+            await pollNewNotifications();
             return {};
         } catch {
             return { error: 'Network error. Please try again.' };
@@ -280,7 +256,7 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
             ? notifications
             : notifications.filter(n => n.type === filter);
 
-    // ── FULL PAGE ────────────────────────────────────────────────────────────
+    // ── FULL PAGE ─────────────────────────────────────────────────────────────
     if (fullPage) {
         return (
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
@@ -291,42 +267,28 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                                 <Bell className="h-5 w-5 text-white" />
                             </div>
                             <div>
-                                <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                                    Notification Centre
-                                </h2>
+                                <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Notification Centre</h2>
                                 <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                     {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+                                    <span className="ml-2 text-xs text-green-500 font-medium">● Live</span>
                                 </p>
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
                             {unreadCount > 0 && (
-                                <button
-                                    onClick={markAllRead}
-                                    className={`flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg transition-colors ${
-                                        isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'
-                                    }`}
-                                >
-                                    <CheckCheck className="h-4 w-4" />
-                                    Mark all read
+                                <button onClick={markAllRead} className={`flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}>
+                                    <CheckCheck className="h-4 w-4" /> Mark all read
                                 </button>
                             )}
                             {canSend && (
-                                <button
-                                    onClick={() => setShowCompose(p => !p)}
-                                    className="flex items-center gap-1.5 text-sm font-semibold px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors"
-                                >
+                                <button onClick={() => setShowCompose(p => !p)} className="flex items-center gap-1.5 text-sm font-semibold px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors">
                                     <Send className="h-4 w-4" />
                                     {showCompose ? 'Cancel' : 'Send Notification'}
                                 </button>
                             )}
                         </div>
                     </div>
-                    {showCompose && canSend && (
-                        <div className="mt-4">
-                            <ComposePanel isDark={isDark} onSend={handleSend} />
-                        </div>
-                    )}
+                    {showCompose && canSend && <div className="mt-4"><ComposePanel isDark={isDark} onSend={handleSend} /></div>}
                 </div>
 
                 <div className={`rounded-2xl border overflow-hidden ${isDark ? 'border-slate-800 bg-slate-900/80' : 'border-slate-200 bg-white'}`}>
@@ -338,37 +300,29 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                     ) : filtered.length === 0 ? (
                         <EmptyState filter={filter} isDark={isDark} />
                     ) : (
-                        <div>
-                            {filtered.map(n => (
-                                <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} />
-                            ))}
-                        </div>
+                        <div>{filtered.map(n => <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} />)}</div>
                     )}
                 </div>
             </div>
         );
     }
 
-    // ── DROPDOWN ─────────────────────────────────────────────────────────────
+    // ── DROPDOWN ──────────────────────────────────────────────────────────────
     return (
-        <div
-            ref={containerRef}
-            className={`w-96 rounded-2xl shadow-2xl border overflow-hidden flex flex-col ${
-                isDark
-                    ? 'bg-slate-900 border-slate-800 shadow-black/60'
-                    : 'bg-white border-slate-200 shadow-slate-300/50'
-            }`}
-            style={{ maxHeight: '520px' }}
+        <div ref={containerRef}
+             className={`w-96 rounded-2xl shadow-2xl border overflow-hidden flex flex-col ${isDark ? 'bg-slate-900 border-slate-800 shadow-black/60' : 'bg-white border-slate-200 shadow-slate-300/50'}`}
+             style={{ maxHeight: '520px' }}
         >
             <div className={`flex items-center justify-between px-4 py-3 border-b shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                 <div className="flex items-center gap-2">
                     <Bell className={`h-4 w-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                     <span className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>Notifications</span>
                     {unreadCount > 0 && (
-                        <span className="h-5 min-w-5 px-1 bg-blue-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                            {unreadCount}
-                        </span>
+                        <span className="h-5 min-w-5 px-1 bg-blue-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">{unreadCount}</span>
                     )}
+                    <span className="text-[10px] text-green-500 font-medium flex items-center gap-1">
+                        <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse inline-block" /> Live
+                    </span>
                 </div>
                 <div className="flex items-center gap-1">
                     {unreadCount > 0 && (
@@ -379,11 +333,7 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                     )}
                     {canSend && (
                         <button onClick={() => setShowCompose(p => !p)} title="Send notification"
-                                className={`p-1.5 rounded-lg transition-colors ${
-                                    showCompose
-                                        ? 'bg-blue-600 text-white'
-                                        : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-                                }`}>
+                                className={`p-1.5 rounded-lg transition-colors ${showCompose ? 'bg-blue-600 text-white' : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}>
                             <Send className="h-4 w-4" />
                         </button>
                     )}
@@ -404,15 +354,11 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                 ) : filtered.length === 0 ? (
                     <EmptyState filter={filter} isDark={isDark} />
                 ) : (
-                    filtered.map(n => (
-                        <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} />
-                    ))
+                    filtered.map(n => <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} />)
                 )}
             </div>
 
-            {showCompose && canSend && (
-                <ComposePanel isDark={isDark} onSend={handleSend} />
-            )}
+            {showCompose && canSend && <ComposePanel isDark={isDark} onSend={handleSend} />}
         </div>
     );
 }
