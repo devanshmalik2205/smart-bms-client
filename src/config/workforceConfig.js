@@ -1,12 +1,12 @@
 /**
  * ═══════════════════════════════════════════════════════════
- *  Workforce Management — Central Configuration
+ *  Workforce Management — Dynamic Configuration
  * ═══════════════════════════════════════════════════════════
  */
 import apiClient from '../services/apiClient';
 
 /**
- * Fetch dynamic branch list for geofencing from the backend
+ * Fetch dynamic branch list for geofencing & attendance hours from the backend
  */
 export const fetchBranchConfig = async (orgId = 'all') => {
   try {
@@ -19,15 +19,51 @@ export const fetchBranchConfig = async (orgId = 'all') => {
 };
 
 /**
- *  ATTENDANCE TIMING
- *  ──────────────────
- *  Check-In  button unlocks at  9:15 AM
- *  Check-Out button unlocks at  5:15 PM
- *  (or earlier if a Half Day is approved by manager)
+ * Fetch dynamic workforce permissions from backend
  */
-export const ATTENDANCE_TIMES = {
-  checkIn:  { hour: 9,  minute: 15 },   // 9:15 AM
-  checkOut: { hour: 17, minute: 15 },   // 5:15 PM
+let cachedPermissions = null;
+export const fetchWorkforcePermissions = async (forceRefresh = false) => {
+  if (cachedPermissions && !forceRefresh) return cachedPermissions;
+  try {
+    const res = await apiClient.get('/api/roles/permissions');
+    cachedPermissions = Array.isArray(res.data) ? res.data : [];
+    return cachedPermissions;
+  } catch (err) {
+    console.error('Failed to fetch workforce permissions:', err);
+    return cachedPermissions || [];
+  }
+};
+
+/**
+ * Check permission helper
+ */
+export const hasWorkforceAccess = (permissions, roleCode, featureName, requiredAction = 'read') => {
+  if (!permissions || !Array.isArray(permissions)) return false;
+  // Platform Admins and Super Admins always have access
+  if (roleCode === 'PA' || roleCode === 'SA') return true;
+  const p = permissions.find(item => item.role_code === roleCode && item.feature_name === featureName);
+  if (!p) return false;
+  return requiredAction === 'write' ? !!p.can_write : !!p.can_read;
+};
+
+/**
+ * Fetch dynamic leave types from backend
+ */
+let cachedLeaveTypes = null;
+export const fetchLeaveTypes = async (forceRefresh = false) => {
+  if (cachedLeaveTypes && !forceRefresh) return cachedLeaveTypes;
+  try {
+    const res = await apiClient.get('/api/leaves/types');
+    cachedLeaveTypes = Array.isArray(res.data) && res.data.length > 0 ? res.data : [
+      'Annual Leave', 'Sick Leave', 'Casual Leave', 'Half Day', 'Maternity Leave', 'Paternity Leave', 'Work From Home', 'Unpaid Leave'
+    ];
+    return cachedLeaveTypes;
+  } catch (err) {
+    console.error('Failed to fetch leave types:', err);
+    return cachedLeaveTypes || [
+      'Annual Leave', 'Sick Leave', 'Casual Leave', 'Half Day', 'Maternity Leave', 'Paternity Leave', 'Work From Home', 'Unpaid Leave'
+    ];
+  }
 };
 
 /**

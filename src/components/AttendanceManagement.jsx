@@ -2,10 +2,10 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   CheckSquare, Edit2, Plus, Trash2, X, AlertTriangle, Users,
   MapPin, Wifi, Clock, LogIn, LogOut, RefreshCw, ShieldOff,
-  CheckCircle, XCircle, Loader2,
+  CheckCircle, XCircle, Loader2, Search, Filter, TrendingUp, User,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
-import { ATTENDANCE_TIMES, getDistanceMeters } from '../config/workforceConfig';
+import { getDistanceMeters, hasWorkforceAccess } from '../config/workforceConfig';
 import { useBranches } from '../context/BranchContext';
 
 // ─── Permission matrix ────────────────────────────────────────────────────────
@@ -20,14 +20,25 @@ const viewAll = (rc) => CAN_VIEW_ALL.includes(rc);
 // ─── Status colour map ────────────────────────────────────────────────────────
 const STATUS_STYLES = {
   Present: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', dot: 'bg-emerald-500' },
-  Absent: { badge: 'bg-red-50     text-red-700     border-red-200     dark:bg-red-950/40     dark:text-red-300     dark:border-red-800/60', dot: 'bg-red-500' },
+  Absent: { badge: 'bg-rose-50     text-rose-700     border-rose-200     dark:bg-rose-950/40     dark:text-rose-300     dark:border-rose-800/60', dot: 'bg-rose-500' },
   'Half Day': { badge: 'bg-orange-50  text-orange-700  border-orange-200  dark:bg-orange-950/40  dark:text-orange-300  dark:border-orange-800/60', dot: 'bg-orange-500' },
   'On Leave': { badge: 'bg-purple-50  text-purple-700  border-purple-200  dark:bg-purple-950/40  dark:text-purple-300  dark:border-purple-800/60', dot: 'bg-purple-500' },
   Late: { badge: 'bg-amber-50   text-amber-700   border-amber-200   dark:bg-amber-950/40   dark:text-amber-300   dark:border-amber-800/60', dot: 'bg-amber-500' },
-  Holiday: { badge: 'bg-slate-50   text-slate-600   border-slate-200   dark:bg-slate-800      dark:text-slate-300   dark:border-slate-600', dot: 'bg-slate-400' },
+  Holiday: { badge: 'bg-cyan-50   text-cyan-700   border-cyan-200   dark:bg-cyan-950/40      dark:text-cyan-300   dark:border-cyan-800/60', dot: 'bg-cyan-500' },
+  Remote: { badge: 'bg-teal-50   text-teal-700   border-teal-200   dark:bg-teal-950/40      dark:text-teal-300   dark:border-teal-800/60', dot: 'bg-teal-500' }
 };
 
-const getStyle = (status) => STATUS_STYLES[status] || STATUS_STYLES.Absent;
+const getStyle = (status) => {
+  const st = String(status || '').trim().toLowerCase().replace(/[\s_]+/g, '');
+  if (st === 'present') return STATUS_STYLES.Present;
+  if (st === 'absent') return STATUS_STYLES.Absent;
+  if (st === 'halfday' || st === 'half') return STATUS_STYLES['Half Day'];
+  if (st === 'onleave' || st === 'leave') return STATUS_STYLES['On Leave'];
+  if (st === 'late') return STATUS_STYLES.Late;
+  if (st === 'holiday') return STATUS_STYLES.Holiday;
+  if (st === 'remote' || st === 'wfh') return STATUS_STYLES.Remote;
+  return STATUS_STYLES.Present;
+};
 
 // ─── Time helpers ─────────────────────────────────────────────────────────────
 const fmt12 = (hhmm) => {
@@ -42,12 +53,12 @@ const fmtDate = (d) =>
   new Date(d).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AttendanceManagement({ onBack, isDark, user }) {
+export default function AttendanceManagement({ onBack, isDark, user, permissions }) {
   const roleCode = user?.roleCode || 'EMP';
   const userId = Number(user?.id);
   const isEmp = roleCode === 'EMP';
-  const canWrite = hasFull(roleCode) || canMark(roleCode);
-  const showAll = viewAll(roleCode);
+  const canWrite = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Attendance Management', 'write') : (hasFull(roleCode) || canMark(roleCode));
+  const showAll = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Attendance Management', 'write') : viewAll(roleCode);
 
   // ─── Dynamic Branch Geofencing from Context ─────────────────────────────
   const { getAssignedBranch } = useBranches();
@@ -64,6 +75,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
   const targetLon = Number(assignedBranch.longitude) || 76.637184;
   const targetRad = Number(assignedBranch.radius_meters) || 1000;
   const targetName = assignedBranch.branch_name || assignedBranch.label || 'Assigned Branch';
+  const checkInHour = assignedBranch.check_in_hour != null ? Number(assignedBranch.check_in_hour) : 9;
+  const checkInMin = assignedBranch.check_in_minute != null ? Number(assignedBranch.check_in_minute) : 15;
+  const checkOutHour = assignedBranch.check_out_hour != null ? Number(assignedBranch.check_out_hour) : 17;
+  const checkOutMin = assignedBranch.check_out_minute != null ? Number(assignedBranch.check_out_minute) : 0;
 
   // ─── Admin state ────────────────────────────────────────────────────────
   const [rows, setRows] = useState([]);
@@ -71,6 +86,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+
+  // ─── Admin filters ────────────────────────────────────────────────────────
+  const [adminSearch, setAdminSearch] = useState('');
+  const [adminStatusFilter, setAdminStatusFilter] = useState('all');
 
   // ─── EMP state ──────────────────────────────────────────────────────────
   const [todayRecord, setTodayRecord] = useState(undefined); // undefined = loading, null = no record
@@ -188,10 +207,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
     return now.getHours() > h || (now.getHours() === h && now.getMinutes() >= m);
   };
 
-  const checkInAllowed = isAfterTime(ATTENDANCE_TIMES.checkIn.hour, ATTENDANCE_TIMES.checkIn.minute);
+  const checkInAllowed = isAfterTime(checkInHour, checkInMin);
   const checkOutAllowed = (() => {
     if (!halfDay?.approved_checkout_time) {
-      return isAfterTime(ATTENDANCE_TIMES.checkOut.hour, ATTENDANCE_TIMES.checkOut.minute);
+      return isAfterTime(checkOutHour, checkOutMin);
     }
     const [h, m] = halfDay.approved_checkout_time.split(':').map(Number);
     return isAfterTime(h, m);
@@ -317,11 +336,70 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
 
   const visibleRows = useMemo(() => {
     const base = Array.isArray(rows) ? rows : [];
-    if (!showAll) return base.filter((r) => Number(r.employee_id) === userId);
-    return base;
-  }, [rows, showAll, userId]);
+    let filtered = !showAll ? base.filter((r) => Number(r.employee_id) === userId) : base;
+    if (adminSearch.trim()) {
+      const q = adminSearch.trim().toLowerCase();
+      filtered = filtered.filter(
+        (r) =>
+          (r.employee_name || r.name || `${r.first_name || ''} ${r.last_name || ''}`).toLowerCase().includes(q) ||
+          String(r.employee_id || '').includes(q) ||
+          (r.attendance_status || r.status || '').toLowerCase().includes(q)
+      );
+    }
+    if (adminStatusFilter !== 'all') {
+      const target = String(adminStatusFilter).trim().toLowerCase().replace(/[\s_]+/g, '');
+      filtered = filtered.filter((r) => {
+        const st = String(r.attendance_status || r.status || 'Present').trim().toLowerCase().replace(/[\s_]+/g, '');
+        return st === target;
+      });
+    }
+    return filtered;
+  }, [rows, showAll, userId, adminSearch, adminStatusFilter]);
 
-  const inp = `w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500`;
+  // Admin KPI Stats
+  const adminKpiStats = useMemo(() => {
+    const list = Array.isArray(visibleRows) ? visibleRows : [];
+    const total = list.length;
+    const present = list.filter(r => {
+      const st = String(r.attendance_status || r.status || '').trim().toLowerCase();
+      return st === 'present' || st === 'half day' || st === 'half_day';
+    }).length;
+    const late = list.filter(r => String(r.attendance_status || r.status || '').trim().toLowerCase() === 'late').length;
+    const onLeave = list.filter(r => {
+      const st = String(r.attendance_status || r.status || '').trim().toLowerCase().replace(/[\s_]+/g, '');
+      return st === 'onleave';
+    }).length;
+    const rate = total > 0 ? Math.round((present / total) * 100) : 100;
+    return { total, present, late, onLeave, rate };
+  }, [visibleRows]);
+
+  // Employee KPI Stats
+  const empKpiStats = useMemo(() => {
+    const list = Array.isArray(historyRows) ? historyRows : [];
+    const total = list.length;
+    const present = list.filter(r => {
+      const st = String(r.attendance_status || r.status || '').trim().toLowerCase();
+      return st === 'present' || st === 'half day' || st === 'half_day';
+    }).length;
+    const late = list.filter(r => String(r.attendance_status || r.status || '').trim().toLowerCase() === 'late').length;
+    const onLeave = list.filter(r => {
+      const st = String(r.attendance_status || r.status || '').trim().toLowerCase().replace(/[\s_]+/g, '');
+      return st === 'onleave';
+    }).length;
+    const rate = total > 0 ? Math.round((present / total) * 100) : 100;
+    return { total, present, late, onLeave, rate };
+  }, [historyRows]);
+
+  // Glassmorphism shared classes
+  const glassCard = isDark
+    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
+    : 'bg-white/70 border-slate-200/80 shadow-sm';
+
+  const glassInput = isDark
+    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/20'
+    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20';
+
+  const inp = `w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`;
 
   // ─── GPS status indicator ─────────────────────────────────────────────────
   const GPSBadge = () => {
@@ -348,7 +426,7 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
   // ─── EMP: today attendance status display ─────────────────────────────────
   const TodayStatusCard = () => {
     if (todayRecord === undefined) {
-      return <div className="h-20 rounded-2xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />;
+      return <div className={`h-20 rounded-2xl animate-pulse ${isDark ? 'bg-slate-800/30' : 'bg-slate-100/60'}`} />;
     }
 
     const checkedIn = !!todayRecord?.check_in_time;
@@ -371,9 +449,11 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
     }
 
     return (
-      <div className={`rounded-2xl border px-5 py-4 flex items-center justify-between ${!todayRecord ? 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/30' :
-          checkedOut ? 'border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/20' :
-            'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/20'
+      <div className={`rounded-2xl border px-5 py-4 flex items-center justify-between backdrop-blur-sm ${!todayRecord
+          ? `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-slate-50/40'}`
+          : checkedOut
+            ? `${isDark ? 'border-blue-700/40 bg-blue-950/15' : 'border-blue-200/60 bg-blue-50/50'}`
+            : `${isDark ? 'border-emerald-700/40 bg-emerald-950/15' : 'border-emerald-200/60 bg-emerald-50/50'}`
         }`}>
         <div className="flex items-center gap-3">
           <span className={`h-3 w-3 rounded-full ${statusDot} ${!checkedOut && checkedIn ? 'animate-pulse' : ''}`} />
@@ -388,7 +468,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
           </div>
         </div>
         {halfDay && (
-          <span className="text-xs px-2.5 py-1 rounded-full border border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300 font-medium">
+          <span className={`text-xs px-2.5 py-1 rounded-full border font-medium backdrop-blur-sm ${isDark
+            ? 'border-orange-700/40 bg-orange-950/30 text-orange-300'
+            : 'border-orange-200/60 bg-orange-50/80 text-orange-700'
+          }`}>
             Half Day Approved · Out by {halfDay.approved_checkout_time}
           </span>
         )}
@@ -405,29 +488,81 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
     const checkInBtnEnabled = checkInAllowed && gpsOk && !alreadyCheckedIn && !checkingIn;
     const checkOutBtnEnabled = checkOutAllowed && gpsOk && alreadyCheckedIn && !alreadyCheckedOut && !checkingOut;
 
-    const checkInCountdown = !checkInAllowed ? timeUntil(ATTENDANCE_TIMES.checkIn.hour, ATTENDANCE_TIMES.checkIn.minute) : null;
-    const checkOutCountdown = !checkOutAllowed && !halfDay ? timeUntil(ATTENDANCE_TIMES.checkOut.hour, ATTENDANCE_TIMES.checkOut.minute) : null;
+    const checkInCountdown = !checkInAllowed ? timeUntil(checkInHour, checkInMin) : null;
+    const checkOutCountdown = !checkOutAllowed && !halfDay ? timeUntil(checkOutHour, checkOutMin) : null;
 
     return (
       <div className="space-y-6">
-        {/* Header */}
-        <div className="bg-white dark:bg-[#1E293B] border border-gray-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-          <div className="px-6 py-6 sm:px-8 border-b border-slate-200 dark:border-slate-700">
-            {onBack && (
-              <button onClick={onBack} className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
-                ← Back to Modules
-              </button>
-            )}
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">Workforce Management</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">My Attendance</h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {fmtDate(new Date())}
-            </p>
+        {/* ── Bento KPI Dashboard for Employee ──────────────────────────────── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>My Days Present</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><CheckCircle className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.present}</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Logged present</span>
+            </div>
           </div>
 
-          <div className="px-6 sm:px-8 py-6 space-y-5">
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>My Attendance Rate</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><TrendingUp className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.rate}%</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>Overall consistency</span>
+            </div>
+          </div>
+
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Late Arrivals</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><Clock className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.late}</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>Delayed check-ins</span>
+            </div>
+          </div>
+
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Days On Leave</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><User className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.onLeave}</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Approved leaves</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Header — glassmorphism */}
+        <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
+          <div className={`px-6 pt-5 pb-4 sm:px-8 border-b relative z-10 ${isDark ? 'border-slate-700/40' : 'border-slate-200/60'}`}>
+            <div className="flex items-start gap-4">
+              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                ? 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/10'
+                : 'bg-gradient-to-br from-emerald-100/80 to-teal-100/50 border border-emerald-200/50 shadow-lg shadow-emerald-200/30'
+              }`}>
+                <CheckSquare className="h-5 w-5 text-emerald-500" />
+              </div>
+              <div>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>My Attendance</h1>
+                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fmtDate(new Date())}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-6 sm:px-8 py-6 space-y-5 relative z-10">
             {error && (
-              <div className="bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-3 text-sm flex items-center gap-3">
+              <div className={`rounded-xl p-3 text-sm flex items-center gap-3 backdrop-blur-sm ${isDark
+                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+              }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
@@ -443,16 +578,16 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
             {/* Today status */}
             <TodayStatusCard />
 
-            {/* Check-In / Check-Out buttons */}
+            {/* Check-In / Check-Out buttons — glassmorphism */}
             <div className="grid grid-cols-2 gap-4">
               {/* CHECK IN */}
-              <div className={`rounded-2xl border p-5 flex flex-col gap-3 transition-colors ${alreadyCheckedIn
-                  ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/20'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B]'
+              <div className={`rounded-2xl border p-5 flex flex-col gap-3 transition-all duration-200 backdrop-blur-sm ${alreadyCheckedIn
+                  ? `${isDark ? 'border-emerald-700/40 bg-emerald-950/15' : 'border-emerald-200/60 bg-emerald-50/50'}`
+                  : `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-white/40'}`
                 }`}>
                 <div className="flex items-center gap-2">
                   <LogIn className={`h-5 w-5 ${alreadyCheckedIn ? 'text-emerald-500' : 'text-slate-400'}`} />
-                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Check In</span>
+                  <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Check In</span>
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   {alreadyCheckedIn ? (
@@ -469,10 +604,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
                   onClick={handleCheckIn}
                   disabled={!checkInBtnEnabled || alreadyCheckedIn}
                   className={`w-full py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${alreadyCheckedIn
-                      ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 cursor-default'
+                      ? `${isDark ? 'bg-emerald-900/20 text-emerald-400' : 'bg-emerald-100/80 text-emerald-600'} cursor-default`
                       : checkInBtnEnabled
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm hover:-translate-y-0.5'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                        ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5'
+                        : `${isDark ? 'bg-slate-800/40 text-slate-500' : 'bg-slate-100/60 text-slate-400'} cursor-not-allowed`
                     }`}
                 >
                   {checkingIn ? (
@@ -490,13 +625,13 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
               </div>
 
               {/* CHECK OUT */}
-              <div className={`rounded-2xl border p-5 flex flex-col gap-3 transition-colors ${alreadyCheckedOut
-                  ? 'border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/20'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B]'
+              <div className={`rounded-2xl border p-5 flex flex-col gap-3 transition-all duration-200 backdrop-blur-sm ${alreadyCheckedOut
+                  ? `${isDark ? 'border-blue-700/40 bg-blue-950/15' : 'border-blue-200/60 bg-blue-50/50'}`
+                  : `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-white/40'}`
                 }`}>
                 <div className="flex items-center gap-2">
                   <LogOut className={`h-5 w-5 ${alreadyCheckedOut ? 'text-blue-500' : 'text-slate-400'}`} />
-                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Check Out</span>
+                  <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Check Out</span>
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   {alreadyCheckedOut ? (
@@ -517,10 +652,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
                   onClick={handleCheckOut}
                   disabled={!checkOutBtnEnabled || alreadyCheckedOut || !alreadyCheckedIn}
                   className={`w-full py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${alreadyCheckedOut
-                      ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 cursor-default'
+                      ? `${isDark ? 'bg-blue-900/20 text-blue-400' : 'bg-blue-100/80 text-blue-600'} cursor-default`
                       : checkOutBtnEnabled
-                        ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:-translate-y-0.5'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                        ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5'
+                        : `${isDark ? 'bg-slate-800/40 text-slate-500' : 'bg-slate-100/60 text-slate-400'} cursor-not-allowed`
                     }`}
                 >
                   {checkingOut ? (
@@ -542,7 +677,10 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
 
             {/* GPS off-range warning */}
             {(gpsStatus === 'far' || gpsStatus === 'denied') && (
-              <div className="flex items-start gap-3 rounded-xl border border-amber-200 dark:border-amber-700/40 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
+              <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm backdrop-blur-sm ${isDark
+                ? 'border-amber-700/30 bg-amber-900/15 text-amber-300'
+                : 'border-amber-200/60 bg-amber-50/80 text-amber-700'
+              }`}>
                 <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold">Location verification required</p>
@@ -553,33 +691,35 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
           </div>
         </div>
 
-        {/* My attendance history */}
-        <div className="bg-white dark:bg-[#1E293B] border border-gray-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">My Attendance History</h2>
+        {/* My attendance history — glassmorphism */}
+        <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
+          <div className={`px-6 py-4 border-b relative z-10 ${isDark ? 'border-slate-700/40' : 'border-slate-200/60'}`}>
+            <h2 className={`text-base font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>My Attendance History</h2>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto relative z-10">
             <table className="min-w-full text-sm text-left">
-              <thead className="bg-slate-50 dark:bg-[#0B1120] border-b border-slate-200 dark:border-slate-700">
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
+                isDark ? 'bg-slate-800/30 border-slate-700/40 text-slate-400' : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+              }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['Date', 'Check In', 'Check Out', 'Hours', 'Status'].map((h) => (
-                    <th key={h} className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{h}</th>
+                    <th key={h} className="px-5 py-3 text-xs font-semibold uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
+              <tbody className={`divide-y ${isDark ? 'divide-slate-700/30' : 'divide-slate-100/60'}`}>
                 {historyRows.length === 0 ? (
-                  <tr><td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">No history yet.</td></tr>
+                  <tr><td colSpan={5} className={`px-5 py-10 text-center text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>No history yet.</td></tr>
                 ) : (
                   historyRows.map((row) => {
                     const st = row.attendance_status || 'Present';
                     const s = getStyle(st);
                     return (
-                      <tr key={row.attendance_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{row.attendance_date || row.date || '—'}</td>
-                        <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{fmt12(row.check_in_time)}</td>
-                        <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{fmt12(row.check_out_time)}</td>
-                        <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{row.total_hours || '—'}</td>
+                      <tr key={row.attendance_id} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'}`}>
+                        <td className={`px-5 py-3 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.attendance_date || row.date || '—'}</td>
+                        <td className={`px-5 py-3 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fmt12(row.check_in_time)}</td>
+                        <td className={`px-5 py-3 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fmt12(row.check_out_time)}</td>
+                        <td className={`px-5 py-3 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.total_hours || '—'}</td>
                         <td className="px-5 py-3">
                           <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold ${s.badge}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {st}
@@ -597,59 +737,161 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
     );
   }
 
-  // ─── Admin / Manager view ─────────────────────────────────────────────────
+  // ─── Admin / Manager view — glassmorphism ─────────────────────────────────
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm dark:bg-[#1E293B] dark:border-slate-800 overflow-hidden">
-        <div className="border-b border-slate-200 dark:border-slate-700 px-6 py-6 sm:px-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {onBack && (
-                <button onClick={onBack} className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
-                  ← Back to Modules
-                </button>
-              )}
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">Workforce Management</p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Attendance Management</h1>
-              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Track employee check-in, check-out, and daily attendance status.</p>
-            </div>
-            {canWrite && (
-              <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
-                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl text-sm font-semibold shadow-sm transition-colors">
-                <Plus className="h-4 w-4" /> Mark Attendance
-              </button>
-            )}
+      {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Present Today Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Present Records</span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><CheckCircle className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.present}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Check-ins</span>
           </div>
         </div>
 
-        <div>
+        {/* Attendance Rate Radial Ring */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Daily Rate</span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-teal-500/10 text-teal-400' : 'bg-teal-50 text-teal-600'}`}><Clock className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-3 flex items-center justify-between">
+            <div>
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.rate}%</span>
+              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Of shown entries</p>
+            </div>
+            <div className="relative h-12 w-12 flex items-center justify-center shrink-0">
+              <svg className="h-full w-full -rotate-90 transform" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="3" className={isDark ? 'text-slate-800' : 'text-slate-100'} />
+                <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="88" strokeDashoffset={88 - (88 * adminKpiStats.rate) / 100} strokeLinecap="round" className="text-teal-500 transition-all duration-1000 ease-out" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        {/* Late Check-ins Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Late Arrival</span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><AlertTriangle className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.late}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>Needs attention</span>
+          </div>
+        </div>
+
+        {/* On Leave Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>On Leave</span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><Users className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.onLeave}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Excused absence</span>
+          </div>
+        </div>
+      </div>
+
+      <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
+        <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                ? 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/10'
+                : 'bg-gradient-to-br from-emerald-100/80 to-teal-100/50 border border-emerald-200/50 shadow-lg shadow-emerald-200/30'
+              }`}>
+                <CheckSquare className="h-5 w-5 text-emerald-500" />
+              </div>
+              <div>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Attendance Management</h1>
+                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Track employee check-in, check-out, and daily attendance status.</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+              {/* Search filter */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search employee…"
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-44 backdrop-blur-sm ${glassInput}`}
+                />
+              </div>
+              {/* Status filter */}
+              <div className="relative">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                <select
+                  value={adminStatusFilter}
+                  onChange={(e) => setAdminStatusFilter(e.target.value)}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                >
+                  <option value="all">All Status</option>
+                  <option value="Present">Present</option>
+                  <option value="Absent">Absent</option>
+                  <option value="Late">Late</option>
+                  <option value="Half Day">Half Day</option>
+                  <option value="On Leave">On Leave</option>
+                  <option value="Holiday">Holiday</option>
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+              </div>
+              {canWrite && (
+                <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
+                  className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/25 transition-all hover:shadow-emerald-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
+                  <Plus className="h-4 w-4" /> Mark Attendance
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="relative z-10">
           {error && (
-            <div className="m-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm flex items-center gap-3">
+            <div className={`m-5 rounded-xl p-3.5 text-sm flex items-center gap-3 backdrop-blur-sm ${isDark
+              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+              : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+            }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 dark:bg-[#0B1120] border-b border-slate-200 dark:border-slate-700">
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
+                isDark ? 'bg-slate-800/30 border-slate-700/40 text-slate-400' : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+              }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['Employee', 'Date', 'Check In', 'Check Out', 'Hours', 'Status', ...(canWrite ? ['Actions'] : [])].map((h) => (
-                    <th key={h} className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{h}</th>
+                    <th key={h} className="px-5 py-3.5">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-[#1E293B]">
+              <tbody className={`divide-y ${isDark ? 'divide-slate-700/30' : 'divide-slate-100/60'}`}>
+
                 {isLoading ? (
                   Array.from({ length: 4 }).map((_, i) => (
                     <tr key={i}>{Array.from({ length: canWrite ? 7 : 6 }).map((__, j) => (
-                      <td key={j} className="px-5 py-4"><div className="h-4 rounded bg-slate-200 dark:bg-slate-700/50 animate-pulse" /></td>
+                      <td key={j} className="px-5 py-4"><div className={`h-4 rounded animate-pulse ${isDark ? 'bg-slate-700/50' : 'bg-slate-200/70'}`} /></td>
                     ))}</tr>
                   ))
                 ) : visibleRows.length === 0 ? (
                   <tr>
                     <td colSpan={canWrite ? 7 : 6} className="px-5 py-16 text-center">
                       <div className="mx-auto max-w-xs flex flex-col items-center">
-                        <div className="rounded-full bg-slate-100 dark:bg-slate-800 p-3 mb-3"><Users className="h-6 w-6 text-slate-400" /></div>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">{canWrite ? "No records yet. Click 'Mark Attendance' to add." : 'No records found.'}</p>
+                        <div className={`rounded-full p-3 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}><Users className="h-6 w-6 text-slate-400" /></div>
+                        <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {adminSearch || adminStatusFilter !== 'all' ? 'No records match your filters.' : (canWrite ? "No records yet. Click 'Mark Attendance' to add." : 'No records found.')}
+                        </p>
                       </div>
                     </td>
                   </tr>
@@ -657,29 +899,40 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
                   visibleRows.map((row) => {
                     const st = row.attendance_status || row.status || 'Present';
                     const s = getStyle(st);
+                    const empName = row.employee_name || `#${row.employee_id}`;
                     return (
-                      <tr key={row.attendance_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="px-5 py-4 font-semibold text-slate-900 dark:text-white">
-                          {row.employee_name || `#${row.employee_id}`}
-                          <div className="text-xs font-normal text-slate-400">ID #{row.employee_id}</div>
-                        </td>
-                        <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{row.attendance_date || row.date || '—'}</td>
-                        <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{fmt12(row.check_in_time)}</td>
-                        <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{fmt12(row.check_out_time)}</td>
-                        <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{row.total_hours || '—'}</td>
+                      <tr key={row.attendance_id} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'}`}>
                         <td className="px-5 py-4">
-                          <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${s.badge}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {st}
+                          <div className="flex items-center gap-3">
+                            <div className="relative shrink-0">
+                              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white text-xs font-bold uppercase shadow-md shadow-emerald-500/20">
+                                {String(empName)[0]}
+                              </div>
+                              <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${s.dot}`} />
+                            </div>
+                            <div>
+                              <div className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empName}</div>
+                              <div className="text-xs font-normal text-slate-400 mt-0.5">ID #{row.employee_id}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className={`px-5 py-4 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{row.attendance_date || row.date || '—'}</td>
+                        <td className={`px-5 py-4 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{fmt12(row.check_in_time)}</td>
+                        <td className={`px-5 py-4 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{fmt12(row.check_out_time)}</td>
+                        <td className={`px-5 py-4 font-mono font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{row.total_hours || '—'}</td>
+                        <td className="px-5 py-4">
+                          <span className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold shadow-sm ${s.badge}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${s.dot} animate-pulse`} /> {st}
                           </span>
                         </td>
                         {canWrite && (
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-2">
                               <button onClick={() => { setEditingItem(row); setIsModalOpen(true); }}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"><Edit2 className="h-4 w-4" /></button>
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'}`}><Edit2 className="h-4 w-4" /></button>
                               {hasFull(roleCode) && (
                                 <button onClick={() => handleDelete(row.attendance_id)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"><Trash2 className="h-4 w-4" /></button>
+                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`}><Trash2 className="h-4 w-4" /></button>
                               )}
                             </div>
                           </td>
@@ -694,50 +947,59 @@ export default function AttendanceManagement({ onBack, isDark, user }) {
         </div>
       </div>
 
-      {/* Admin Modal */}
+      {/* Admin Modal — Glassmorphism */}
       {isModalOpen && canWrite && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl ${isDark
+            ? 'bg-slate-900/80 border-slate-700/50 shadow-emerald-950/20'
+            : 'bg-white/90 border-white/60 shadow-emerald-200/30'
+          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className={`flex items-center justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingItem ? 'Edit Attendance' : 'Mark Attendance'}</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Hours are auto-calculated from check-in and check-out.</p>
+                <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingItem ? 'Edit Attendance' : 'Mark Attendance'}</h2>
+                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Hours are auto-calculated from check-in and check-out.</p>
               </div>
-              <button onClick={() => { setError(null); setIsModalOpen(false); }} className="rounded-full p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button>
+              <button onClick={() => { setError(null); setIsModalOpen(false); }} className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-400 hover:bg-slate-100/80'}`}><X className="h-5 w-5" /></button>
             </div>
             {error && (
-              <div className="mx-6 mt-4 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-3 text-sm flex items-center gap-3">
+              <div className={`mx-6 mt-4 rounded-xl p-3 text-sm flex items-center gap-3 ${isDark
+                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+              }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Employee ID *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee ID *</label>
                 <input type="number" required name="employee_id" defaultValue={editingItem?.employee_id || ''} placeholder="e.g. 5" className={inp} />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Date *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Date *</label>
                 <input type="date" required name="attendance_date" defaultValue={editingItem?.attendance_date || new Date().toISOString().slice(0, 10)} className={inp} />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Check In *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check In *</label>
                 <input type="time" required name="check_in_time" defaultValue={(editingItem?.check_in_time || '09:15').slice(0, 5)} className={inp} />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Check Out *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check Out *</label>
                 <input type="time" required name="check_out_time" defaultValue={(editingItem?.check_out_time || '17:15').slice(0, 5)} className={inp} />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Status</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Status</label>
                 <select name="attendance_status" defaultValue={editingItem?.attendance_status || 'Present'} className={inp}>
                   {['Present', 'Absent', 'Late', 'Half Day', 'On Leave', 'Holiday'].map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
-              <div className="sm:col-span-2 flex justify-end gap-3 pt-2">
+              <div className={`sm:col-span-2 flex justify-end gap-3 pt-2 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
                 <button type="button" onClick={() => { setError(null); setIsModalOpen(false); }}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
+                  className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
+                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
+                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
+                  }`}>Cancel</button>
                 <button type="submit" disabled={isLoading}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-colors">
+                  className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.02]">
                   {isLoading ? 'Saving…' : editingItem ? 'Save Changes' : 'Save Record'}
                 </button>
               </div>

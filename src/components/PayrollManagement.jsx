@@ -1,19 +1,19 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Banknote, Edit2, Plus, Trash2, X, AlertTriangle, Users, ShieldOff } from 'lucide-react';
+import { Banknote, Edit2, Plus, Trash2, X, AlertTriangle, Users, ShieldOff, TrendingUp, TrendingDown, Search, Filter } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import { hasWorkforceAccess } from '../config/workforceConfig';
 
-// Permission matrix
-// SA, PA, HR → full CRUD
-// CEO        → view only
-// Others     → no access (tab hidden by App.jsx)
+// Permission fallbacks
 const CAN_WRITE = ['SA', 'PA', 'HR'];
 const CAN_VIEW  = ['SA', 'PA', 'HR', 'CEO'];
-const hasWrite = (rc) => CAN_WRITE.includes(rc);
-const canView  = (rc) => CAN_VIEW.includes(rc);
+const hasWriteFallback = (rc) => CAN_WRITE.includes(rc);
+const canViewFallback  = (rc) => CAN_VIEW.includes(rc);
 
-export default function PayrollManagement({ onBack, isDark, user }) {
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+export default function PayrollManagement({ onBack, isDark, user, permissions }) {
   const roleCode = user?.roleCode || '';
-  const canW = hasWrite(roleCode);
+  const canW = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Payroll Management', 'write') : hasWriteFallback(roleCode);
   const isEmp = roleCode === 'EMP';
 
   const [rows, setRows] = useState([]);
@@ -22,12 +22,45 @@ export default function PayrollManagement({ onBack, isDark, user }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
-  // EMP sees only their own record
+  // Filters
+  const [searchFilter, setSearchFilter] = useState('');
+  const [monthFilter, setMonthFilter] = useState('all');
+
+  // EMP sees only their own record, with filters applied
   const visibleRows = useMemo(() => {
     const base = Array.isArray(rows) ? rows : [];
-    if (isEmp) return base.filter((r) => String(r.employee_id) === String(user?.id));
-    return base;
-  }, [rows, isEmp, user]);
+    let filtered = isEmp ? base.filter((r) => String(r.employee_id) === String(user?.id)) : base;
+    if (searchFilter.trim()) {
+      const q = searchFilter.trim().toLowerCase();
+      filtered = filtered.filter(
+        (r) =>
+          (r.employee_name || r.name || `${r.first_name || ''} ${r.last_name || ''}`).toLowerCase().includes(q) ||
+          String(r.employee_id || '').includes(q) ||
+          String(r.month || '').toLowerCase().includes(q)
+      );
+    }
+    if (monthFilter !== 'all') {
+      const target = String(monthFilter).trim().toLowerCase().slice(0, 3);
+      filtered = filtered.filter((r) => String(r.month || '').trim().toLowerCase().startsWith(target));
+    }
+    return filtered;
+  }, [rows, isEmp, user, searchFilter, monthFilter]);
+
+  // Strip formatted strings like "₹72,000" or "+₹2,500" back to numeric string for calculations
+  const stripCurrency = (val) => String(val || '').replace(/[₹+\-,]/g, '').trim();
+
+  // Financial KPI Stats
+  const kpiStats = useMemo(() => {
+    const list = Array.isArray(visibleRows) ? visibleRows : [];
+    const totalCount = list.length;
+    let totalOutflow = 0;
+    list.forEach(r => {
+      const num = Number(stripCurrency(r.net_pay || r.net_salary || 0));
+      if (!isNaN(num)) totalOutflow += num;
+    });
+    const avgPay = totalCount > 0 ? Math.round(totalOutflow / totalCount) : 0;
+    return { totalCount, totalOutflow, avgPay };
+  }, [visibleRows]);
 
   useEffect(() => { fetchPayrolls(); }, []);
 
@@ -118,30 +151,117 @@ export default function PayrollManagement({ onBack, isDark, user }) {
     }
   };
 
-  // Strip formatted strings like "₹72,000" or "+₹2,500" back to numeric string for edit defaults
-  const stripCurrency = (val) => String(val || '').replace(/[₹+\-,]/g, '').trim();
+  // Glassmorphism shared classes
+  const glassCard = isDark
+    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
+    : 'bg-white/70 border-slate-200/80 shadow-sm';
+
+  const glassInput = isDark
+    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-rose-400 focus:ring-1 focus:ring-rose-400/20'
+    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20';
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm dark:bg-[#1E293B] dark:border-slate-800 text-slate-900 dark:text-white overflow-hidden">
-        <div className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-6 py-6 sm:px-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {onBack && (
-                <button onClick={onBack} className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400 transition-colors hover:text-slate-900 dark:hover:text-white">
-                  ← Back to Modules
-                </button>
-              )}
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">Workforce Management</p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Payroll Management</h1>
-              <p className="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 sm:text-base">
-                {canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify payroll.'}
-              </p>
+      {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Total Outflow Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'Total YTD Net' : 'Est. Outflow'}
+            </span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-rose-500/10 text-rose-400' : 'bg-rose-50 text-rose-600'}`}><Banknote className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>₹{kpiStats.totalOutflow.toLocaleString('en-IN')}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
+              {isEmp ? 'Cumulative earnings' : 'Total net'}
+            </span>
+          </div>
+        </div>
+
+        {/* Disbursed Records Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'Slips Received' : 'Processed slips'}
+            </span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><TrendingUp className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.totalCount}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+              {isEmp ? 'Months recorded' : 'Staff members'}
+            </span>
+          </div>
+        </div>
+
+        {/* Average Pay Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'Your Avg Net' : 'Average Net'}
+            </span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><Users className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>₹{kpiStats.avgPay.toLocaleString('en-IN')}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'Monthly average' : 'Per employee'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
+        <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                ? 'bg-gradient-to-br from-rose-500/20 to-pink-500/10 border border-rose-500/20 shadow-lg shadow-rose-500/10'
+                : 'bg-gradient-to-br from-rose-100/80 to-pink-100/50 border border-rose-200/50 shadow-lg shadow-rose-200/30'
+              }`}>
+                <Banknote className="h-5 w-5 text-rose-500" />
+              </div>
+              <div>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Payroll Management</h1>
+                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify.'}
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+              {/* Search filter */}
+              {!isEmp && (
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search employee…"
+                    value={searchFilter}
+                    onChange={(e) => setSearchFilter(e.target.value)}
+                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-44 backdrop-blur-sm ${glassInput}`}
+                  />
+                </div>
+              )}
+              {/* Month filter */}
+              <div className="relative">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                <select
+                  value={monthFilter}
+                  onChange={(e) => setMonthFilter(e.target.value)}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                >
+                  <option value="all">All Months</option>
+                  {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+              </div>
               {canW && (
                 <button onClick={handleAdd}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 text-sm font-semibold shadow-sm transition-colors">
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white px-4 py-2 text-sm font-semibold shadow-lg shadow-rose-500/25 transition-all hover:shadow-rose-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
                   <Plus className="h-4 w-4" />
                   Run Payroll
                 </button>
@@ -150,69 +270,101 @@ export default function PayrollManagement({ onBack, isDark, user }) {
           </div>
 
           {!canW && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl px-4 py-3">
+            <div className={`mt-4 flex items-center gap-2 text-sm rounded-xl px-4 py-2.5 backdrop-blur-sm ${isDark
+              ? 'text-amber-400 bg-amber-900/15 border border-amber-700/30'
+              : 'text-amber-600 bg-amber-50/80 border border-amber-200/60'
+            }`}>
               <ShieldOff className="h-4 w-4 shrink-0" />
-              <span>You have view-only access. Contact HR to process or modify payroll records.</span>
+              <span>View-only access. Contact HR to process or modify payroll records.</span>
             </div>
           )}
         </div>
 
-        <div className="bg-white dark:bg-[#1E293B]">
+        <div className="relative z-10">
           {error && (
-            <div className="m-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm font-medium flex items-center gap-3">
+            <div className={`m-6 rounded-xl p-4 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
+              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+              : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+            }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-left text-sm">
-              <thead className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-500 dark:text-slate-400">
+            <table className="min-w-full divide-y text-left text-sm">
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
+                isDark
+                  ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
+                  : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+              }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">ID</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Employee</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Month</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Basic</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Bonus</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Deductions</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Net Pay</th>
-                  {canW && <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Actions</th>}
+                  <th className="px-6 py-3.5">Employee</th>
+                  <th className="px-6 py-3.5">Month</th>
+                  <th className="px-6 py-3.5">Basic</th>
+                  <th className="px-6 py-3.5">Bonus</th>
+                  <th className="px-6 py-3.5">Deductions</th>
+                  <th className="px-6 py-3.5">Net Pay</th>
+                  {canW && <th className="px-6 py-3.5">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
+              <tbody className={`divide-y ${
+                isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+              }`}>
                 {isLoading ? (
-                  <tr><td colSpan={canW ? 8 : 7} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">Loading payroll records...</td></tr>
+                  <tr><td colSpan={canW ? 8 : 7} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading payroll records...</td></tr>
                 ) : visibleRows.length === 0 ? (
                   <tr>
                     <td colSpan={canW ? 8 : 7} className="px-6 py-16 text-center">
                       <div className="mx-auto max-w-sm flex flex-col items-center">
-                        <div className="rounded-full bg-slate-100 dark:bg-slate-800 p-3 mb-3"><Users className="h-6 w-6 text-slate-400" /></div>
-                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{canW ? "No payroll records. Click 'Run Payroll' to get started." : 'No payroll records found.'}</p>
+                        <div className={`rounded-full p-3 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}><Users className="h-6 w-6 text-slate-400" /></div>
+                        <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {searchFilter || monthFilter !== 'all' ? 'No records match your filters.' : (canW ? "No payroll records. Click 'Run Payroll' to get started." : 'No payroll records found.')}
+                        </p>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  visibleRows.map((row) => {
+                   visibleRows.map((row) => {
                     const rId = row.payroll_id;
+                    const empName = row.employee_name || `Employee #${row.employee_id}`;
                     return (
-                      <tr key={rId} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">#{rId}</td>
-                        <td className="px-6 py-4 font-semibold">
-                          {row.employee_name || `Employee #${row.employee_id}`}
-                          <div className="text-xs font-normal text-slate-500 dark:text-slate-400">ID #{row.employee_id}</div>
+                      <tr key={rId} className={`transition-all duration-200 ${
+                        isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
+                      }`}>
+                        <td className="px-6 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-rose-400 to-pink-600 flex items-center justify-center text-white text-xs font-bold uppercase shrink-0 shadow-md shadow-rose-500/20">
+                              {String(empName)[0]}
+                            </div>
+                            <div>
+                              <div className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empName}</div>
+                              <div className="text-xs font-normal text-slate-400 mt-0.5">ID #{row.employee_id}</div>
+                            </div>
+                          </div>
                         </td>
-                        <td className="px-6 py-4 text-slate-600 dark:text-slate-300">{row.month}</td>
-                        <td className="px-6 py-4 text-slate-900 dark:text-white">{row.basic_salary}</td>
-                        <td className="px-6 py-4 text-emerald-600 dark:text-emerald-400">{row.bonus}</td>
-                        <td className="px-6 py-4 text-rose-600 dark:text-rose-400">{row.deductions}</td>
-                        <td className="px-6 py-4 font-semibold text-slate-900 dark:text-white">{row.net_pay || row.net_salary}</td>
+                        <td className="px-6 py-3.5">
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
+                            {row.month}
+                          </span>
+                        </td>
+                        <td className={`px-6 py-3.5 text-sm font-mono font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.basic_salary}</td>
+                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400">{row.bonus}</td>
+                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400">{row.deductions}</td>
+                        <td className="px-6 py-3.5">
+                          <span className={`inline-flex items-center px-3 py-1 rounded-xl font-mono text-sm font-bold border shadow-sm ${
+                            isDark ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                          }`}>
+                            {row.net_pay || row.net_salary}
+                          </span>
+                        </td>
                         {canW && (
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-2">
                               <button onClick={() => handleEdit(row)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors" title="Edit">
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'}`} title="Edit">
                                 <Edit2 className="h-4 w-4" />
                               </button>
                               <button onClick={() => handleDelete(rId)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors" title="Delete">
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`} title="Delete">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -228,73 +380,82 @@ export default function PayrollManagement({ onBack, isDark, user }) {
         </div>
       </div>
 
-      {/* Modal */}
+      {/* Modal — Glassmorphism */}
       {isModalOpen && canW && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl ${isDark
+            ? 'bg-slate-900/80 border-slate-700/50 shadow-rose-950/20'
+            : 'bg-white/90 border-white/60 shadow-rose-200/30'
+          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className={`flex items-center justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingItem ? 'Edit Payroll Run' : 'Process Payroll'}</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Enter raw amounts in ₹. Net pay is calculated automatically.</p>
+                <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingItem ? 'Edit Payroll Run' : 'Process Payroll'}</h2>
+                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Enter raw amounts in ₹. Net pay is calculated automatically.</p>
               </div>
               <button onClick={() => { setError(null); setIsModalOpen(false); }}
-                className="rounded-full p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-500 hover:bg-slate-100/80'}`}>
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mx-6 mt-4 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-3 text-sm font-medium flex items-center gap-3">
+              <div className={`mx-6 mt-4 rounded-xl p-3 text-sm font-medium flex items-center gap-3 ${isDark
+                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+              }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Employee ID *</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee ID *</label>
                 <input type="number" required name="employee_id"
                   defaultValue={editingItem ? editingItem.employee_id : ''}
                   placeholder="e.g. 5"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Month *</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Month *</label>
                 <select required name="month" defaultValue={editingItem ? editingItem.month : ''}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400">
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
                   <option value="" disabled>Select Month</option>
-                  {['January','February','March','April','May','June','July','August','September','October','November','December'].map(m => (
+                  {MONTHS.map(m => (
                     <option key={m} value={m}>{m}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Basic Salary (₹) *</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Basic Salary (₹) *</label>
                 <input type="number" required name="basic_salary" min="0" step="0.01"
                   defaultValue={editingItem ? stripCurrency(editingItem.basic_salary) : ''}
                   placeholder="95000"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bonus (₹)</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Bonus (₹)</label>
                 <input type="number" name="bonus" min="0" step="0.01"
                   defaultValue={editingItem ? stripCurrency(editingItem.bonus) : '0'}
                   placeholder="5000"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Deductions (₹)</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deductions (₹)</label>
                 <input type="number" name="deductions" min="0" step="0.01"
                   defaultValue={editingItem ? stripCurrency(editingItem.deductions) : '0'}
                   placeholder="8000"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-              <div className="sm:col-span-2 flex items-center justify-end gap-3 pt-2">
+              <div className={`sm:col-span-2 flex items-center justify-end gap-3 pt-2 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
                 <button type="button" onClick={() => { setError(null); setIsModalOpen(false); }}
-                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-5 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                  className={`rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
+                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
+                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
+                  }`}>
                   Cancel
                 </button>
                 <button type="submit" disabled={isLoading}
-                  className="rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-semibold shadow-sm transition-colors">
+                  className="rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-semibold shadow-lg shadow-rose-500/25 transition-all hover:scale-[1.02]">
                   {isLoading ? 'Processing...' : (editingItem ? 'Save Changes' : 'Process Payout')}
                 </button>
               </div>

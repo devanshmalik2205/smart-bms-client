@@ -2,17 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   CalendarDays, Plus, Trash2, X, AlertTriangle, Users,
   CheckCircle, XCircle, ShieldOff, Clock, Edit2, MessageSquare,
+  Search, Filter,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import { fetchLeaveTypes, hasWorkforceAccess } from '../config/workforceConfig';
 
-// ─── Permission matrix ────────────────────────────────────────────────────────
-// Full CRUD (can edit form, can delete OWN request)
+// ─── Permission fallbacks ─────────────────────────────────────────────────────
 const CAN_FULL_EDIT = ['SA', 'PA', 'HR'];
-// Can approve / reject (but NOT edit or delete others' requests)
 const CAN_APPROVE   = ['SA', 'PA', 'HR', 'CEO', 'BM', 'DM'];
-
-const canEdit    = (rc) => CAN_FULL_EDIT.includes(rc);
-const canApprove = (rc) => CAN_APPROVE.includes(rc);
 
 // ─── Status styles ────────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -22,25 +19,35 @@ const STATUS_STYLES = {
   cancelled: 'border-slate-200   bg-slate-50   text-slate-600   dark:border-slate-700      dark:bg-slate-800      dark:text-slate-300',
 };
 
-const LEAVE_TYPES = [
-  'Annual Leave', 'Sick Leave', 'Casual Leave',
-  'Half Day', 'Maternity Leave', 'Paternity Leave',
-  'Work From Home', 'Unpaid Leave',
-];
-
 const emptyRejectModal = { isOpen: false, leaveId: null, info: null, reason: '' };
 const emptyApproveModal = { isOpen: false, leaveId: null, info: null, isHalfDay: false, checkoutTime: '13:00' };
 
-export default function LeaveManagement({ onBack, isDark, user }) {
+export default function LeaveManagement({ onBack, isDark, user, permissions }) {
   const roleCode = user?.roleCode || 'EMP';
   const userId   = Number(user?.id);
   const isEmp    = roleCode === 'EMP';
+
+  const canEdit    = (rc) => permissions?.length ? hasWorkforceAccess(permissions, rc, 'Leave Management', 'write') : CAN_FULL_EDIT.includes(rc);
+  const canApprove = (rc) => permissions?.length ? hasWorkforceAccess(permissions, rc, 'Leave Management', 'write') : CAN_APPROVE.includes(rc);
+
+  const [leaveTypes, setLeaveTypes] = useState([
+    'Annual Leave', 'Sick Leave', 'Casual Leave', 'Half Day', 'Maternity Leave', 'Paternity Leave', 'Work From Home', 'Unpaid Leave'
+  ]);
+
+  useEffect(() => {
+    fetchLeaveTypes().then((res) => setLeaveTypes(res));
+  }, []);
 
   const [requests, setRequests] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError]         = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+
+  // Filters
+  const [searchFilter, setSearchFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
 
   // Reject modal — for mandatory rejection reason
   const [rejectModal, setRejectModal] = useState(emptyRejectModal);
@@ -64,11 +71,43 @@ export default function LeaveManagement({ onBack, isDark, user }) {
     }
   };
 
-  // EMP sees own requests only
+  // EMP sees own requests only, with filters applied
   const visibleRequests = useMemo(() => {
     const base = Array.isArray(requests) ? requests : [];
-    return isEmp ? base.filter((r) => Number(r.employee_id) === userId) : base;
-  }, [requests, isEmp, userId]);
+    let filtered = isEmp ? base.filter((r) => Number(r.employee_id) === userId) : base;
+    if (searchFilter.trim()) {
+      const q = searchFilter.trim().toLowerCase();
+      filtered = filtered.filter(
+        (r) =>
+          (r.employee_name || r.name || `${r.first_name || ''} ${r.last_name || ''}`).toLowerCase().includes(q) ||
+          String(r.employee_id || '').includes(q) ||
+          (r.leave_type || '').toLowerCase().includes(q) ||
+          (r.reason || '').toLowerCase().includes(q)
+      );
+    }
+    if (statusFilter !== 'all') {
+      const target = String(statusFilter).trim().toLowerCase().replace(/[\s_]+/g, '');
+      filtered = filtered.filter((r) => {
+        const st = String(r.status || 'pending').trim().toLowerCase().replace(/[\s_]+/g, '');
+        return st === target;
+      });
+    }
+    if (typeFilter !== 'all') {
+      const target = String(typeFilter).trim().toLowerCase();
+      filtered = filtered.filter((r) => String(r.leave_type || '').trim().toLowerCase() === target);
+    }
+    return filtered;
+  }, [requests, isEmp, userId, searchFilter, statusFilter, typeFilter]);
+
+  // Leave KPI Stats
+  const kpiStats = useMemo(() => {
+    const list = Array.isArray(visibleRequests) ? visibleRequests : [];
+    const pending = list.filter(r => String(r.status || 'pending').trim().toLowerCase() === 'pending').length;
+    const approved = list.filter(r => String(r.status || '').trim().toLowerCase() === 'approved').length;
+    const halfDay = list.filter(r => String(r.leave_type || '').trim().toLowerCase() === 'half day').length;
+    const rejected = list.filter(r => String(r.status || '').trim().toLowerCase() === 'rejected').length;
+    return { pending, approved, halfDay, rejected };
+  }, [visibleRequests]);
 
   // ─── Delete: only the requester can delete ────────────────────────────────
   const handleDelete = async (req) => {
@@ -89,10 +128,8 @@ export default function LeaveManagement({ onBack, isDark, user }) {
     if (!canApprove(roleCode)) return;
     const isHalfDay = req.leave_type === 'Half Day';
     if (isHalfDay) {
-      // Open approval modal so manager can set checkout time
       setApproveModal({ isOpen: true, leaveId: req.leave_id, info: req, isHalfDay: true, checkoutTime: '13:00' });
     } else {
-      // Direct approve (no extra step needed)
       submitApproval(req.leave_id, null);
     }
   };
@@ -177,35 +214,114 @@ export default function LeaveManagement({ onBack, isDark, user }) {
     }
   };
 
-  const base = `w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500`;
+  // Glassmorphism shared classes
+  const glassCard = isDark
+    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
+    : 'bg-white/70 border-slate-200/80 shadow-sm';
+
+  const glassInput = isDark
+    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-amber-400 focus:ring-1 focus:ring-amber-400/20'
+    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20';
+
+  const base = `w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`;
 
   return (
     <div className="space-y-6">
+      {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Pending Approvals Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'My Pending' : 'Pending Requests'}
+            </span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><Clock className="h-4 w-4 animate-pulse" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.pending}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
+              {isEmp ? 'Your pending requests' : 'Awaiting decision'}
+            </span>
+          </div>
+        </div>
 
-      {/* ── Rejection Modal ─────────────────────────────────────────────────── */}
+        {/* Approved Leaves Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'My Approved' : 'Approved Leaves'}
+            </span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><CheckCircle className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.approved}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+              {isEmp ? 'Your approved leaves' : 'Granted absences'}
+            </span>
+          </div>
+        </div>
+
+        {/* Half Day Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'My Half Days' : 'Half Days'}
+            </span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-orange-500/10 text-orange-400' : 'bg-orange-50 text-orange-600'}`}><CalendarDays className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.halfDay}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>
+              {isEmp ? 'Your half days taken' : 'Partial day leaves'}
+            </span>
+          </div>
+        </div>
+
+        {/* Rejected Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {isEmp ? 'My Rejected' : 'Rejected'}
+            </span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-rose-500/10 text-rose-400' : 'bg-rose-50 text-rose-600'}`}><XCircle className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rejected}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
+              {isEmp ? 'Your declined leaves' : 'Not approved'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+
+      {/* ── Rejection Modal — Glassmorphism ──────────────────────────────────── */}
       {rejectModal.isOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-rose-200 dark:border-rose-800/60 bg-white dark:bg-[#1E293B] shadow-2xl">
-            <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-md rounded-3xl border shadow-2xl ${isDark
+            ? 'bg-slate-900/80 border-rose-700/30 shadow-rose-950/20'
+            : 'bg-white/90 border-rose-200/60 shadow-rose-200/30'
+          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className={`flex items-start justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h3 className={`text-lg font-bold flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   <XCircle className="h-5 w-5 text-rose-500" /> Reject Leave Request
                 </h3>
                 {rejectModal.info && (
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     {rejectModal.info.employee_name} · {rejectModal.info.leave_type} ·{' '}
                     {rejectModal.info.start_date} → {rejectModal.info.end_date}
                   </p>
                 )}
               </div>
               <button onClick={() => setRejectModal(emptyRejectModal)}
-                className="rounded-full p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-400 hover:bg-slate-100/80'}`}>
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="px-6 py-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   Rejection Reason <span className="text-rose-500">*</span>
                 </label>
                 <textarea
@@ -221,13 +337,16 @@ export default function LeaveManagement({ onBack, isDark, user }) {
               </div>
               <div className="flex items-center justify-end gap-3 pt-1">
                 <button onClick={() => setRejectModal(emptyRejectModal)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                  className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
+                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
+                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
+                  }`}>
                   Cancel
                 </button>
                 <button
                   onClick={submitRejection}
                   disabled={!rejectModal.reason.trim() || modalLoading}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors shadow-sm">
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all shadow-lg shadow-rose-500/25 hover:scale-[1.02]">
                   {modalLoading ? 'Rejecting...' : (<><XCircle className="h-4 w-4" /> Submit Rejection</>)}
                 </button>
               </div>
@@ -236,32 +355,38 @@ export default function LeaveManagement({ onBack, isDark, user }) {
         </div>
       )}
 
-      {/* ── Approve Modal (Half Day checkout time) ──────────────────────────── */}
+      {/* ── Approve Modal (Half Day checkout time) — Glassmorphism ─────────── */}
       {approveModal.isOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-[#1E293B] shadow-2xl">
-            <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-md rounded-3xl border shadow-2xl ${isDark
+            ? 'bg-slate-900/80 border-emerald-700/30 shadow-emerald-950/20'
+            : 'bg-white/90 border-emerald-200/60 shadow-emerald-200/30'
+          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className={`flex items-start justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h3 className={`text-lg font-bold flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   <CheckCircle className="h-5 w-5 text-emerald-500" /> Approve Half Day
                 </h3>
                 {approveModal.info && (
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     {approveModal.info.employee_name} · {approveModal.info.start_date}
                   </p>
                 )}
               </div>
               <button onClick={() => setApproveModal(emptyApproveModal)}
-                className="rounded-full p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-400 hover:bg-slate-100/80'}`}>
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="px-6 py-5 space-y-4">
-              <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 p-3 text-sm text-amber-700 dark:text-amber-300">
+              <div className={`rounded-xl p-3 text-sm backdrop-blur-sm ${isDark
+                ? 'bg-amber-900/15 border border-amber-700/30 text-amber-300'
+                : 'bg-amber-50/80 border border-amber-200/60 text-amber-700'
+              }`}>
                 This is a Half Day request. Set the checkout time the employee is permitted to leave.
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   Approved Checkout Time <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -273,13 +398,16 @@ export default function LeaveManagement({ onBack, isDark, user }) {
               </div>
               <div className="flex items-center justify-end gap-3 pt-1">
                 <button onClick={() => setApproveModal(emptyApproveModal)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                  className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
+                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
+                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
+                  }`}>
                   Cancel
                 </button>
                 <button
                   onClick={() => submitApproval(approveModal.leaveId, approveModal.checkoutTime)}
                   disabled={!approveModal.checkoutTime || modalLoading}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-sm font-semibold transition-colors shadow-sm">
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-40 text-white text-sm font-semibold transition-all shadow-lg shadow-emerald-500/25 hover:scale-[1.02]">
                   {modalLoading ? 'Approving...' : (<><CheckCircle className="h-4 w-4" /> Approve Half Day</>)}
                 </button>
               </div>
@@ -288,31 +416,85 @@ export default function LeaveManagement({ onBack, isDark, user }) {
         </div>
       )}
 
-      {/* ── Main card ───────────────────────────────────────────────────────── */}
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm dark:bg-[#1E293B] dark:border-slate-800 overflow-hidden">
-        <div className="border-b border-slate-200 dark:border-slate-700 px-6 py-6 sm:px-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {onBack && (
-                <button onClick={onBack} className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
-                  ← Back to Modules
-                </button>
-              )}
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">Workforce Management</p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Leave Management</h1>
-              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 sm:text-base">
-                {isEmp ? 'Submit and track your leave requests.' : 'Review, approve, or reject leave requests.'}
-              </p>
+      {/* ── Main card — Glassmorphism ────────────────────────────────────────── */}
+      <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
+
+        <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20 shadow-lg shadow-amber-500/10'
+                : 'bg-gradient-to-br from-amber-100/80 to-orange-100/50 border border-amber-200/50 shadow-lg shadow-amber-200/30'
+              }`}>
+                <CalendarDays className="h-5 w-5 text-amber-500" />
+              </div>
+              <div>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Leave Management</h1>
+                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {isEmp ? 'Submit and track your leave requests.' : 'Review, approve, or reject leave requests.'}
+                </p>
+              </div>
             </div>
-            <button onClick={() => openForm()}
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl text-sm font-semibold shadow-sm transition-colors">
-              <Plus className="h-4 w-4" />
-              {isEmp ? 'Request Leave' : 'Add Leave Request'}
-            </button>
+            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+              {/* Search filter */}
+              {!isEmp && (
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search employee…"
+                    value={searchFilter}
+                    onChange={(e) => setSearchFilter(e.target.value)}
+                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-40 backdrop-blur-sm ${glassInput}`}
+                  />
+                </div>
+              )}
+              {/* Status filter */}
+              <div className="relative">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                >
+                  <option value="all">All Status</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+              </div>
+              {/* Type filter */}
+              <div className="relative">
+                <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                <select
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                >
+                  <option value="all">All Types</option>
+                  {leaveTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+              </div>
+              <button onClick={() => openForm()}
+                className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-amber-500/25 transition-all hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
+                <Plus className="h-4 w-4" />
+                {isEmp ? 'Request Leave' : 'Add Leave Request'}
+              </button>
+            </div>
           </div>
 
           {isEmp && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl px-4 py-3">
+            <div className={`mt-4 flex items-center gap-2 text-sm rounded-xl px-4 py-2.5 backdrop-blur-sm ${isDark
+              ? 'text-amber-400 bg-amber-900/15 border border-amber-700/30'
+              : 'text-amber-600 bg-amber-50/80 border border-amber-200/60'
+            }`}>
               <ShieldOff className="h-4 w-4 shrink-0" />
               You can view and manage only your own leave requests.
             </div>
@@ -320,30 +502,41 @@ export default function LeaveManagement({ onBack, isDark, user }) {
         </div>
 
         {/* Table */}
-        <div>
+        <div className="relative z-10">
           {error && (
-            <div className="m-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm font-medium flex items-center gap-3">
+            <div className={`m-5 rounded-xl p-3.5 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
+              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+              : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+            }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 dark:bg-[#0B1120] border-b border-slate-200 dark:border-slate-700">
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
+                isDark
+                  ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
+                  : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+              }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['#', 'Employee', 'Type', 'From', 'To', 'Reason', 'Status', 'Actions'].map((h) => (
-                    <th key={h} className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{h}</th>
+                    <th key={h} className="px-5 py-3.5">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-[#1E293B]">
+              <tbody className={`divide-y ${
+                isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+              }`}>
                 {isLoading ? (
-                  <tr><td colSpan={8} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">Loading…</td></tr>
+                  <tr><td colSpan={8} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading…</td></tr>
                 ) : visibleRequests.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-6 py-16 text-center">
                       <div className="mx-auto max-w-xs flex flex-col items-center">
-                        <div className="rounded-full bg-slate-100 dark:bg-slate-800 p-3 mb-3"><Users className="h-6 w-6 text-slate-400" /></div>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">No leave requests found.</p>
+                        <div className={`rounded-full p-3 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}><Users className="h-6 w-6 text-slate-400" /></div>
+                        <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {searchFilter || statusFilter !== 'all' || typeFilter !== 'all' ? 'No requests match your filters.' : 'No leave requests found.'}
+                        </p>
                       </div>
                     </td>
                   </tr>
@@ -353,32 +546,48 @@ export default function LeaveManagement({ onBack, isDark, user }) {
                     const isRequester = Number(req.employee_id) === userId;
                     const isPending = status === 'pending';
                     const isHalfDay = req.leave_type === 'Half Day';
+                    const empName = req.employee_name || `Employee #${req.employee_id}`;
+                    const dotColor = status === 'approved' ? 'bg-emerald-500' : status === 'pending' ? 'bg-amber-400 animate-pulse' : 'bg-rose-500';
 
                     return (
-                      <tr key={req.leave_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                      <tr key={req.leave_id} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'}`}>
                         <td className="px-5 py-4 font-mono text-xs text-slate-400">#{req.leave_id}</td>
 
-                        <td className="px-5 py-4 font-semibold text-slate-900 dark:text-white">
-                          {req.employee_name || `Employee #${req.employee_id}`}
-                          <div className="text-xs font-normal text-slate-400">ID #{req.employee_id}</div>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="relative shrink-0">
+                              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-white text-xs font-bold uppercase shadow-md shadow-amber-500/20">
+                                {String(empName)[0]}
+                              </div>
+                              <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${dotColor}`} />
+                            </div>
+                            <div>
+                              <div className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empName}</div>
+                              <div className="text-xs font-normal text-slate-400 mt-0.5">ID #{req.employee_id}</div>
+                            </div>
+                          </div>
                         </td>
 
                         <td className="px-5 py-4">
-                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border ${isHalfDay ? 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300'}`}>
+                          <span className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold border shadow-sm ${isHalfDay
+                            ? `${isDark ? 'border-orange-700/40 bg-orange-950/30 text-orange-300' : 'border-orange-200/60 bg-orange-50/80 text-orange-700'}`
+                            : `${isDark ? 'border-slate-600/40 bg-slate-800/30 text-slate-300' : 'border-slate-200/60 bg-slate-50/80 text-slate-700'}`
+                          }`}>
                             <CalendarDays className="h-3 w-3" /> {req.leave_type}
                           </span>
                         </td>
 
-                        <td className="px-5 py-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">{req.start_date || '—'}</td>
-                        <td className="px-5 py-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">{req.end_date   || '—'}</td>
+                        <td className={`px-5 py-4 whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{req.start_date || '—'}</td>
+                        <td className={`px-5 py-4 whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{req.end_date   || '—'}</td>
 
-                        <td className="px-5 py-4 text-slate-500 dark:text-slate-400 max-w-[160px]">
+                        <td className={`px-5 py-4 max-w-[160px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                           <p className="truncate">{req.reason || 'N/A'}</p>
                         </td>
 
                         <td className="px-5 py-4">
-                          <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_STYLES[status] || STATUS_STYLES.pending}`}>
-                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          <span className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold shadow-sm ${STATUS_STYLES[status] || STATUS_STYLES.pending}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
+
                             {status.charAt(0).toUpperCase() + status.slice(1)}
                           </span>
                           {/* Rejection reason */}
@@ -403,11 +612,17 @@ export default function LeaveManagement({ onBack, isDark, user }) {
                             {canApprove(roleCode) && isPending && (
                               <>
                                 <button onClick={() => handleApproveClick(req)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors">
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all hover:scale-105 ${isDark
+                                    ? 'text-emerald-300 bg-emerald-950/30 border border-emerald-800/40 hover:bg-emerald-900/40'
+                                    : 'text-emerald-700 bg-emerald-50/80 border border-emerald-200/60 hover:bg-emerald-100'
+                                  }`}>
                                   <CheckCircle className="h-3.5 w-3.5" /> Approve
                                 </button>
                                 <button onClick={() => handleRejectClick(req)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-800/60 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors">
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all hover:scale-105 ${isDark
+                                    ? 'text-rose-300 bg-rose-950/30 border border-rose-800/40 hover:bg-rose-900/40'
+                                    : 'text-rose-700 bg-rose-50/80 border border-rose-200/60 hover:bg-rose-100'
+                                  }`}>
                                   <XCircle className="h-3.5 w-3.5" /> Reject
                                 </button>
                               </>
@@ -416,7 +631,7 @@ export default function LeaveManagement({ onBack, isDark, user }) {
                             {/* Edit (HR/admin only) */}
                             {canEdit(roleCode) && (
                               <button onClick={() => openForm(req)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors" title="Edit">
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'}`} title="Edit">
                                 <Edit2 className="h-4 w-4" />
                               </button>
                             )}
@@ -424,7 +639,7 @@ export default function LeaveManagement({ onBack, isDark, user }) {
                             {/* Delete (ONLY the person who submitted) */}
                             {isRequester && (
                               <button onClick={() => handleDelete(req)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors" title="Cancel & delete my request">
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`} title="Cancel & delete my request">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             )}
@@ -440,25 +655,34 @@ export default function LeaveManagement({ onBack, isDark, user }) {
         </div>
       </div>
 
-      {/* ── Add / Edit Form Modal ────────────────────────────────────────────── */}
+      {/* ── Add / Edit Form Modal — Glassmorphism ────────────────────────────── */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5 sticky top-0 bg-white dark:bg-[#1E293B] z-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl max-h-[90vh] overflow-y-auto ${isDark
+            ? 'bg-slate-900/80 border-slate-700/50 shadow-amber-950/20'
+            : 'bg-white/90 border-white/60 shadow-amber-200/30'
+          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className={`flex items-center justify-between border-b px-6 py-5 sticky top-0 z-10 ${isDark
+              ? 'border-slate-700/50 bg-slate-900/90'
+              : 'border-slate-200/60 bg-white/90'
+            }`} style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}>
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   {editingItem ? 'Edit Leave Request' : 'Submit Leave Request'}
                 </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Specify dates, type, and reason.</p>
+                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Specify dates, type, and reason.</p>
               </div>
               <button onClick={() => { setError(null); setIsModalOpen(false); }}
-                className="rounded-full p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-400 hover:bg-slate-100/80'}`}>
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mx-6 mt-4 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-3 text-sm flex items-center gap-3">
+              <div className={`mx-6 mt-4 rounded-xl p-3 text-sm flex items-center gap-3 ${isDark
+                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+              }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
@@ -467,7 +691,7 @@ export default function LeaveManagement({ onBack, isDark, user }) {
               {/* Employee ID — non-EMP only */}
               {!isEmp && (
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Employee ID *</label>
+                  <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee ID *</label>
                   <input type="number" required name="employee_id"
                     defaultValue={editingItem ? editingItem.employee_id : ''}
                     placeholder="e.g. 5"
@@ -477,25 +701,25 @@ export default function LeaveManagement({ onBack, isDark, user }) {
               {isEmp && <input type="hidden" name="employee_id" value={userId} />}
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Leave Type *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Leave Type *</label>
                 <select name="leave_type" defaultValue={editingItem?.leave_type || 'Annual Leave'} className={base}>
-                  {LEAVE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {leaveTypes.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Start Date *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Start Date *</label>
                 <input type="date" required name="start_date" defaultValue={editingItem?.start_date || ''} className={base} />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">End Date *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>End Date *</label>
                 <input type="date" required name="end_date" defaultValue={editingItem?.end_date || ''} className={base} />
               </div>
 
               {/* Status control — HR/admin editing only */}
               {editingItem && canEdit(roleCode) && (
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Status</label>
+                  <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Status</label>
                   <select name="status" defaultValue={editingItem.status || 'pending'} className={base}>
                     <option value="pending">Pending</option>
                     <option value="approved">Approved</option>
@@ -506,20 +730,23 @@ export default function LeaveManagement({ onBack, isDark, user }) {
               )}
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Reason *</label>
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Reason *</label>
                 <textarea rows={3} required name="reason"
                   defaultValue={editingItem?.reason || ''}
                   placeholder="Briefly explain the reason for this leave…"
                   className={`${base} resize-none`} />
               </div>
 
-              <div className="sm:col-span-2 flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700 mt-1">
+              <div className={`sm:col-span-2 flex justify-end gap-3 pt-2 mt-1 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
                 <button type="button" onClick={() => { setError(null); setIsModalOpen(false); }}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                  className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
+                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
+                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
+                  }`}>
                   Cancel
                 </button>
                 <button type="submit" disabled={isLoading}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-colors">
+                  className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-amber-500/25 transition-all hover:scale-[1.02]">
                   {isLoading ? 'Saving…' : (editingItem ? 'Save Changes' : 'Submit Request')}
                 </button>
               </div>

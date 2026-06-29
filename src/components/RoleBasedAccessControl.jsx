@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { Edit2, Plus, ShieldCheck, Trash2, X, Lock, Users, User, Briefcase, Banknote, AlertTriangle, ShieldOff } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Edit2, Plus, ShieldCheck, Trash2, X, Lock, Users, User, Briefcase, Banknote, AlertTriangle, ShieldOff, Search } from 'lucide-react';
 import apiClient from '../services/apiClient';
 
-// Only SA and PA can manage roles
+import { hasWorkforceAccess } from '../config/workforceConfig';
+
+// Only SA and PA fallback if permissions not loaded
 const CAN_WRITE_RBAC = ['SA', 'PA'];
-const hasWrite = (roleCode) => CAN_WRITE_RBAC.includes(roleCode);
+const hasWriteFallback = (roleCode) => CAN_WRITE_RBAC.includes(roleCode);
 
 // All 12 live role codes mapped to distinct colours
 const roleBadgeClasses = {
@@ -32,15 +34,16 @@ const getRoleIcon = (roleName = '') => {
   return Briefcase;
 };
 
-export default function RoleBasedAccessControl({ onBack, isDark, user }) {
+export default function RoleBasedAccessControl({ onBack, isDark, user, permissions }) {
   const roleCode = user?.roleCode || '';
-  const canWrite = hasWrite(roleCode);
+  const canWrite = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Role-Based Access Control (RBAC)', 'write') : hasWriteFallback(roleCode);
 
   const [rules, setRules] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [search, setSearch] = useState('');
 
   useEffect(() => { fetchRules(); }, []);
 
@@ -57,6 +60,27 @@ export default function RoleBasedAccessControl({ onBack, isDark, user }) {
       setIsLoading(false);
     }
   };
+
+  // Filter roles by search
+  const visibleRules = useMemo(() => {
+    const base = Array.isArray(rules) ? rules : [];
+    if (!search.trim()) return base;
+    const q = search.trim().toLowerCase();
+    return base.filter(
+      (r) =>
+        (r.role_name || '').toLowerCase().includes(q) ||
+        (r.role_code || '').toLowerCase().includes(q) ||
+        (r.description || '').toLowerCase().includes(q)
+    );
+  }, [rules, search]);
+
+  const kpiStats = useMemo(() => {
+    const list = Array.isArray(rules) ? rules : [];
+    const total = list.length;
+    const system = list.filter(r => ['SA', 'PA', 'HR'].includes(String(r.role_code || '').toUpperCase())).length;
+    const custom = total - system;
+    return { total, system, custom };
+  }, [rules]);
 
   const handleDelete = async (id) => {
     if (!canWrite) return;
@@ -115,100 +139,182 @@ export default function RoleBasedAccessControl({ onBack, isDark, user }) {
     }
   };
 
+  // Glassmorphism shared classes
+  const glassCard = isDark
+    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
+    : 'bg-white/70 border-slate-200/80 shadow-sm';
+
+  const glassInput = isDark
+    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-violet-400 focus:ring-1 focus:ring-violet-400/20'
+    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-violet-500 focus:ring-1 focus:ring-violet-500/20';
+
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm dark:bg-[#1E293B] dark:border-slate-800 text-slate-900 dark:text-white overflow-hidden">
+      {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Total Roles Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Roles</span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-violet-500/10 text-violet-400' : 'bg-violet-50 text-violet-600'}`}><ShieldCheck className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.total}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Configured roles</span>
+          </div>
+        </div>
+
+        {/* System Roles Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>System & Core</span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><Lock className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.system}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Protected privileges</span>
+          </div>
+        </div>
+
+        {/* Custom Roles Card */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Operational Roles</span>
+            <div className={`p-2 rounded-xl ${isDark ? 'bg-fuchsia-500/10 text-fuchsia-400' : 'bg-fuchsia-50 text-fuchsia-600'}`}><Users className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.custom}</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Departmental roles</span>
+          </div>
+        </div>
+      </div>
+
+      <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
         {/* Header */}
-        <div className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-6 py-6 sm:px-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {onBack && (
-                <button onClick={onBack} className="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400 transition-colors hover:text-slate-900 dark:hover:text-white">
-                  ← Back to Modules
+        <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                ? 'bg-gradient-to-br from-violet-500/20 to-purple-600/10 border border-violet-500/20 shadow-lg shadow-violet-500/10'
+                : 'bg-gradient-to-br from-violet-100/80 to-purple-100/50 border border-violet-200/50 shadow-lg shadow-violet-200/30'
+              }`}>
+                <ShieldCheck className="h-5 w-5 text-violet-500" />
+              </div>
+              <div>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Role-Based Access Control</h1>
+                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {canWrite ? 'Define and manage system roles and their permissions.' : 'View system roles. Only SA/PA can modify.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+              {/* Search filter — frosted */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search roles…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-48 backdrop-blur-sm ${glassInput}`}
+                />
+              </div>
+              {canWrite && (
+                <button
+                  onClick={handleAdd}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 text-white px-4 py-2 text-sm font-semibold shadow-lg shadow-violet-500/25 transition-all hover:shadow-violet-500/40 hover:scale-[1.02] active:scale-95 shrink-0"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create Role
                 </button>
               )}
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">Workforce Management</p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Role-Based Access Control</h1>
-              <p className="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 sm:text-base">
-                {canWrite ? 'Define and manage system roles and their permissions.' : 'View system roles. Only Super Admin and Platform Admin can modify roles.'}
-              </p>
             </div>
-            {canWrite && (
-              <button
-                onClick={handleAdd}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 text-sm font-semibold shadow-sm transition-colors"
-              >
-                <Plus className="h-4 w-4" />
-                Create Role
-              </button>
-            )}
           </div>
 
-          {/* Read-only notice for non-admins */}
           {!canWrite && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl px-4 py-3">
+            <div className={`mt-4 flex items-center gap-2 text-sm rounded-xl px-4 py-2.5 backdrop-blur-sm ${isDark
+              ? 'text-amber-400 bg-amber-900/15 border border-amber-700/30'
+              : 'text-amber-600 bg-amber-50/80 border border-amber-200/60'
+            }`}>
               <ShieldOff className="h-4 w-4 shrink-0" />
-              <span>You have read-only access to roles. Contact a Super Admin or Platform Admin to make changes.</span>
+              <span>Read-only access. Contact Super Admin or Platform Admin to make changes.</span>
             </div>
           )}
         </div>
 
         {/* Table */}
-        <div className="bg-white dark:bg-[#1E293B]">
+        <div className="relative z-10">
           {error && (
-            <div className="m-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm font-medium flex items-center gap-3">
+            <div className={`m-5 rounded-xl p-3.5 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
+              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+              : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+            }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-left text-sm">
-              <thead className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-500 dark:text-slate-400">
+            <table className="min-w-full divide-y text-left text-sm">
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
+                isDark
+                  ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
+                  : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+              }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">ID</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Role Name</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Code</th>
-                  <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Description</th>
-                  {canWrite && <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wide">Actions</th>}
+                  <th className="px-6 py-3.5">Role</th>
+                  <th className="px-6 py-3.5">Code</th>
+                  <th className="px-6 py-3.5">Description</th>
+                  {canWrite && <th className="px-6 py-3.5">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
+              <tbody className={`divide-y ${
+                isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+              }`}>
                 {isLoading ? (
-                  <tr><td colSpan={canWrite ? 5 : 4} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">Loading roles...</td></tr>
-                ) : rules.length === 0 ? (
+                  <tr><td colSpan={canWrite ? 5 : 4} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading roles...</td></tr>
+                ) : visibleRules.length === 0 ? (
                   <tr>
                     <td colSpan={canWrite ? 5 : 4} className="px-6 py-16 text-center">
                       <div className="mx-auto max-w-sm flex flex-col items-center">
-                        <div className="rounded-full bg-slate-100 dark:bg-slate-800 p-3 mb-3"><Users className="h-6 w-6 text-slate-400" /></div>
-                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{canWrite ? "No roles found. Create the first role." : 'No roles found.'}</p>
+                        <div className={`rounded-full p-3 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}><Users className="h-6 w-6 text-slate-400" /></div>
+                        <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {search ? 'No roles match your search.' : (canWrite ? "No roles found. Create the first role." : 'No roles found.')}
+                        </p>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  rules.map((rule) => {
+                  visibleRules.map((rule) => {
                     const rName = rule.role_name || '';
                     const rCode = rule.role_code || 'SYS';
                     const rId = rule.role_id;
                     const RoleIcon = getRoleIcon(rName);
                     return (
-                      <tr key={rId} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">{rId}</td>
-                        <td className="px-6 py-4 font-semibold">
-                          <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${roleBadgeClasses[rCode] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
-                            <RoleIcon className="h-3.5 w-3.5" />
+                      <tr key={rId} className={`transition-all duration-200 ${
+                        isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
+                      }`}>
+                        <td className="px-6 py-3.5 font-semibold">
+                          <span className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold tracking-wide shadow-sm transition-transform group-hover:scale-105 ${roleBadgeClasses[rCode] || 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300'}`}>
+                            <RoleIcon className="h-3.5 w-3.5 shrink-0" />
                             {rName}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-mono text-slate-600 dark:text-slate-300">{rCode}</td>
-                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{rule.description || '—'}</td>
+                        <td className="px-6 py-3.5">
+                          <span className={`font-mono text-xs font-bold px-2.5 py-1 rounded-lg border ${isDark ? 'bg-slate-800/80 border-slate-700 text-violet-300' : 'bg-slate-100 border-slate-200 text-violet-700'}`}>
+                            {rCode}
+                          </span>
+                        </td>
+                        <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                          <div className="max-w-md truncate">{rule.description || '—'}</div>
+                        </td>
                         {canWrite && (
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-2">
                               <button onClick={() => handleEdit(rule)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors" title="Edit">
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'}`} title="Edit">
                                 <Edit2 className="h-4 w-4" />
                               </button>
                               <button onClick={() => handleDelete(rId)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors" title="Delete">
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`} title="Delete">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -224,50 +330,59 @@ export default function RoleBasedAccessControl({ onBack, isDark, user }) {
         </div>
       </div>
 
-      {/* Modal */}
+      {/* Modal — Glassmorphism */}
       {isModalOpen && canWrite && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl ${isDark
+            ? 'bg-slate-900/80 border-slate-700/50 shadow-purple-950/20'
+            : 'bg-white/90 border-white/60 shadow-violet-200/30'
+          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className={`flex items-center justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingItem ? 'Edit Role' : 'Create Role'}</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Define role name, code, and access description.</p>
+                <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingItem ? 'Edit Role' : 'Create Role'}</h2>
+                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Define role name, code, and access description.</p>
               </div>
               <button onClick={() => { setError(null); setIsModalOpen(false); }}
-                className="rounded-full p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-500 hover:bg-slate-100/80'}`}>
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mx-6 mt-4 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-3 text-sm font-medium flex items-center gap-3">
+              <div className={`mx-6 mt-4 rounded-xl p-3 text-sm font-medium flex items-center gap-3 ${isDark
+                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+              }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Role Name *</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Role Name *</label>
                 <input required name="role_name" defaultValue={editingItem?.role_name || ''} placeholder="e.g. Auditor"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Role Code *</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Role Code *</label>
                 <input required name="role_code" defaultValue={editingItem?.role_code || ''} placeholder="e.g. AUD"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Description *</label>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Description *</label>
                 <input required name="description" defaultValue={editingItem?.description || ''} placeholder="e.g. Read-only access to compliance logs"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500 dark:focus:border-blue-400" />
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-              <div className="sm:col-span-2 flex items-center justify-end gap-3 pt-2">
+              <div className={`sm:col-span-2 flex items-center justify-end gap-3 pt-2 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
                 <button type="button" onClick={() => { setError(null); setIsModalOpen(false); }}
-                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-5 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                  className={`rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
+                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
+                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
+                  }`}>
                   Cancel
                 </button>
                 <button type="submit" disabled={isLoading}
-                  className="rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-semibold shadow-sm transition-colors">
+                  className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-semibold shadow-lg shadow-violet-500/25 hover:shadow-violet-500/40 transition-all hover:scale-[1.02]">
                   {isLoading ? 'Saving...' : (editingItem ? 'Save Changes' : 'Create Role')}
                 </button>
               </div>
