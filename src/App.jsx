@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import apiClient from './services/apiClient';
 
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
-    ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle
+    ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle,
+    CheckSquare, CalendarDays, Banknote
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
@@ -15,6 +17,8 @@ import RoleBasedAccessControl from './components/RoleBasedAccessControl';
 import AttendanceManagement from './components/AttendanceManagement';
 import LeaveManagement from './components/LeaveManagement';
 import PayrollManagement from './components/PayrollManagement';
+import { BranchProvider } from './context/BranchContext';
+import { fetchWorkforcePermissions, hasWorkforceAccess } from './config/workforceConfig';
 import NotificationCenter from './components/NotificationCenter';
 
 const FEATURE_MODULES = [
@@ -152,29 +156,20 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
         setIsLoading(true);
 
         try {
-            const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-            const response = await fetch(`${apiUrl}/api/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
+            const response = await apiClient.post('/api/auth/login', { email, password });
+            const data = response.data;
+            const token = data.token || data.accessToken || data.jwt || `session-token-${data.employeeId || data.id}`;
+            localStorage.setItem('token', token);
+            onLogin({
+                id: data.employeeId || data.id,
+                name: data.name,
+                roleCode: data.roleCode,
+                roleName: data.roleName,
+                orgId: data.orgId
             });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                onLogin({
-                    id: data.employeeId || data.id,
-                    name: data.name,
-                    roleCode: data.roleCode,
-                    roleName: data.roleName,
-                    orgId: data.orgId
-                });
-            } else {
-                setError(data.error || 'Invalid credentials.');
-            }
         } catch (err) {
             console.error(err);
-            setError('Failed to connect to the server. Is the backend running?');
+            setError(err.message || 'Failed to connect to the server. Is the backend running?');
         } finally {
             setIsLoading(false);
         }
@@ -356,72 +351,180 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
     );
 };
 
-const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
-    const workforceTabs = [
-        'Employee Management',
-        'Role-Based Access Control (RBAC)',
-        'Attendance Management',
-        'Leave Management',
-        'Payroll Management'
-    ];
+const WORKFORCE_TAB_META = {
+    'Employee Management':               { icon: Users, color: 'text-blue-500',   bg: 'bg-blue-500/10',   label: 'Employees',  desc: 'Profiles & roles' },
+    'Role-Based Access Control (RBAC)':  { icon: ShieldCheck, color: 'text-violet-500', bg: 'bg-violet-500/10', label: 'RBAC',    desc: 'Access control' },
+    'Attendance Management':             { icon: CheckSquare, color: 'text-emerald-500',bg: 'bg-emerald-500/10',label: 'Attendance', desc: 'Daily tracking' },
+    'Leave Management':                  { icon: CalendarDays, color: 'text-amber-500',  bg: 'bg-amber-500/10',  label: 'Leaves',   desc: 'Approvals & requests' },
+    'Payroll Management':                { icon: Banknote,   color: 'text-rose-500',  bg: 'bg-rose-500/10',  label: 'Payroll',   desc: 'Salary & payouts' },
+};
 
-    const [selectedFeature, setSelectedFeature] = useState(initialFeature || workforceTabs[0]);
+const ALL_WORKFORCE_TABS = [
+    'Employee Management',
+    'Role-Based Access Control (RBAC)',
+    'Attendance Management',
+    'Leave Management',
+    'Payroll Management',
+];
+
+const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
+    const roleCode = user?.roleCode || 'EMP';
+    const [permissions, setPermissions] = useState([]);
 
     useEffect(() => {
-        setSelectedFeature(initialFeature || workforceTabs[0]);
+        fetchWorkforcePermissions().then((res) => setPermissions(res));
+    }, []);
+
+    const workforceTabs = ALL_WORKFORCE_TABS.filter((tab) => {
+        if (!permissions || permissions.length === 0) {
+            const fallbackMap = {
+                'Employee Management': ['SA', 'PA', 'CEO', 'HR', 'BM', 'DM', 'EMP'],
+                'Role-Based Access Control (RBAC)': ['SA', 'PA'],
+                'Attendance Management': ['SA', 'PA', 'HR', 'BM', 'DM', 'EMP'],
+                'Leave Management': ['SA', 'PA', 'HR', 'BM', 'DM', 'EMP'],
+                'Payroll Management': ['SA', 'PA', 'HR', 'CEO', 'EMP'],
+            };
+            return (fallbackMap[tab] || []).includes(roleCode);
+        }
+        return hasWorkforceAccess(permissions, roleCode, tab, 'read');
+    });
+
+    const [selectedFeature, setSelectedFeature] = useState(
+        () => (workforceTabs.includes(initialFeature) ? initialFeature : workforceTabs[0]) || workforceTabs[0]
+    );
+
+    useEffect(() => {
+        if (workforceTabs.length > 0 && !workforceTabs.includes(selectedFeature)) {
+            setSelectedFeature(workforceTabs[0]);
+        }
+    }, [workforceTabs, selectedFeature]);
+
+    useEffect(() => {
+        if (workforceTabs.includes(initialFeature)) {
+            setSelectedFeature(initialFeature);
+        }
     }, [initialFeature]);
 
     const renderSelectedFeature = () => {
         switch (selectedFeature) {
             case 'Employee Management':
-                return <EmployeeManagement user={user} onBack={onBack} isDark={isDark} />;
+                return <EmployeeManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             case 'Role-Based Access Control (RBAC)':
-                return <RoleBasedAccessControl onBack={onBack} isDark={isDark} />;
+                return <RoleBasedAccessControl user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             case 'Attendance Management':
-                return <AttendanceManagement onBack={onBack} isDark={isDark} />;
+                return <AttendanceManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             case 'Leave Management':
-                return <LeaveManagement onBack={onBack} isDark={isDark} />;
+                return <LeaveManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             case 'Payroll Management':
-                return <PayrollManagement onBack={onBack} isDark={isDark} />;
+                return <PayrollManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             default:
                 return null;
         }
     };
 
+    const activeMeta = WORKFORCE_TAB_META[selectedFeature] || {};
+    const ActiveIcon = activeMeta.icon || Users;
+
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className={`rounded-3xl border p-2 ${isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
-                <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
+        <div className="space-y-0 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* ── Workforce glassmorphism animations ──────────────────────── */}
+            <style>{`
+                @keyframes wf-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+                .wf-float { animation: wf-float 3s ease-in-out infinite; }
+                .wf-tab-active { 
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+                }
+                .wf-tab-active-dark { 
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                }
+                .wf-glass-card {
+                    backdrop-filter: blur(20px) saturate(180%);
+                    -webkit-backdrop-filter: blur(20px) saturate(180%);
+                }
+                .wf-header-3d { perspective: 800px; }
+            `}</style>
+
+            {/* ── Header banner — Glassmorphism ──────────────────────────── */}
+            <div className={`rounded-2xl mb-5 overflow-hidden relative ${isDark
+                ? 'bg-slate-900/60 border border-slate-800 shadow-xl'
+                : 'bg-white/70 border border-slate-200/80 shadow-sm'
+            } wf-glass-card`}>
+
+                <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
+                    <div className="flex items-center gap-4">
+                        {/* Back button — frosted */}
                         <button
                             onClick={onBack}
-                            className={`text-sm font-medium transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}
+                            className={`p-2 rounded-xl border transition-all duration-200 shrink-0 hover:scale-105 active:scale-95 ${isDark
+                                ? 'border-slate-600/50 text-slate-400 hover:text-white hover:border-violet-500/40 hover:bg-slate-800/60 hover:shadow-lg hover:shadow-violet-500/10'
+                                : 'border-slate-200/80 text-slate-500 hover:text-slate-900 hover:bg-white/80 hover:border-violet-300/50 hover:shadow-lg hover:shadow-violet-200/30'
+                            } backdrop-blur-sm`}
+                            title="Back to Modules"
                         >
-                            Back to Modules
+                            <ChevronRight className="h-4 w-4 rotate-180" />
                         </button>
-                        <h2 className={`mt-2 text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            Workforce Management
-                        </h2>
-                        <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Switch between workforce screens using the internal tabs below.
-                        </p>
+
+                        {/* Active icon — glassy with 3D lift */}
+                        <div className={`p-2.5 rounded-xl relative transition-transform duration-300 hover:scale-110 ${isDark
+                            ? 'bg-gradient-to-br from-violet-500/20 to-purple-600/10 border border-violet-500/20 shadow-lg shadow-violet-500/10'
+                            : 'bg-gradient-to-br from-violet-100/80 to-purple-100/50 border border-violet-200/50 shadow-lg shadow-violet-200/30'
+                        }`} style={{ transform: 'translateZ(10px)' }}>
+                            <ActiveIcon className={`h-5 w-5 ${activeMeta.color || 'text-blue-500'}`} />
+                        </div>
+
+                        <div>
+                            <p className={`text-[10px] font-bold uppercase tracking-[0.18em] mb-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                Workforce Management
+                            </p>
+                            <h2 className={`text-lg font-bold leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                {activeMeta.label || selectedFeature}
+                            </h2>
+                        </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                        {workforceTabs.map((featureName) => {
-                            const isActive = selectedFeature === featureName;
+                    {/* ── 3D Decorative cubes (hidden on small screens) ──── */}
+                    <div className="hidden lg:block absolute right-48 top-1/2 -translate-y-1/2 wf-header-3d opacity-50 pointer-events-none" aria-hidden="true">
+                        <svg viewBox="-60 -50 120 100" width="90" height="70" xmlns="http://www.w3.org/2000/svg">
+                            <g className="wf-float" style={{ animationDelay: '0s' }}>
+                                <IsometricCube x={0} y={10} scale={0.5} color="white" isDark={isDark} />
+                            </g>
+                            <g className="wf-float" style={{ animationDelay: '0.5s' }}>
+                                <IsometricCube x={-25} y={0} scale={0.4} color="orange" isDark={isDark} />
+                            </g>
+                            <g className="wf-float" style={{ animationDelay: '1s' }}>
+                                <IsometricCube x={25} y={-5} scale={0.45} color="green" isDark={isDark} />
+                            </g>
+                        </svg>
+                    </div>
 
+                    {/* ── Tab pills — Frosted glass ─────────────────────── */}
+                    <div className={`flex flex-wrap gap-1.5 p-1.5 rounded-xl border backdrop-blur-md relative z-10 ${isDark
+                        ? 'bg-slate-800/40 border-slate-600/40'
+                        : 'bg-white/40 border-slate-200/60'
+                    }`}>
+                        {workforceTabs.map((featureName) => {
+                            const meta = WORKFORCE_TAB_META[featureName] || {};
+                            const Icon = meta.icon || Users;
+                            const isActive = selectedFeature === featureName;
                             return (
                                 <button
                                     key={featureName}
                                     onClick={() => setSelectedFeature(featureName)}
-                                    className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                                    title={featureName}
+                                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200 ${
                                         isActive
-                                            ? 'bg-blue-600 text-white'
-                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'
+                                            ? `${isDark
+                                                ? 'bg-slate-900/80 border border-violet-500/30 wf-tab-active-dark'
+                                                : 'bg-white/90 border border-violet-200/60 wf-tab-active'
+                                              } ${meta.color || 'text-blue-600'}`
+                                            : `border border-transparent ${isDark
+                                                ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/40'
+                                                : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
+                                              }`
                                     }`}
                                 >
-                                    {featureName.replace('Role-Based Access Control (RBAC)', 'RBAC')}
+                                    <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? meta.color : ''}`} />
+                                    <span>{meta.label || featureName.replace('Role-Based Access Control (RBAC)', 'RBAC')}</span>
                                 </button>
                             );
                         })}
@@ -433,6 +536,7 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
         </div>
     );
 };
+
 
 const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
     const allowedModules = FEATURE_MODULES.map(module => ({
@@ -716,6 +820,7 @@ export default function App() {
     };
 
     const handleLogout = () => {
+        localStorage.removeItem('token');
         sessionStorage.removeItem('authUser');
         sessionStorage.removeItem('loginTime');
         setUser(null);
@@ -758,19 +863,29 @@ export default function App() {
         return () => clearInterval(intervalId);
     }, [user]);
 
+    useEffect(() => {
+        const handleUnauthorized = () => {
+            handleLogout();
+        };
+        window.addEventListener('auth:unauthorized', handleUnauthorized);
+        return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+    }, []);
+
     return (
-        <div className={isDark ? 'dark' : ''}>
-            {showTimeoutWarning && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-3 border-2 border-red-400">
-                    <AlertTriangle className="h-5 w-5 animate-pulse" />
-                    <span className="font-medium text-sm">Session expiring in less than 5 minutes. Please save your work!</span>
-                </div>
-            )}
-            {!user ? (
-                <LoginScreen onLogin={handleLogin} isDark={isDark} toggleTheme={toggleTheme} />
-            ) : (
-                <Dashboard user={user} onLogout={handleLogout} isDark={isDark} toggleTheme={toggleTheme} />
-            )}
-        </div>
+        <BranchProvider user={user}>
+            <div className={isDark ? 'dark' : ''}>
+                {showTimeoutWarning && (
+                    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-3 border-2 border-red-400">
+                        <AlertTriangle className="h-5 w-5 animate-pulse" />
+                        <span className="font-medium text-sm">Session expiring in less than 5 minutes. Please save your work!</span>
+                    </div>
+                )}
+                {!user ? (
+                    <LoginScreen onLogin={handleLogin} isDark={isDark} toggleTheme={toggleTheme} />
+                ) : (
+                    <Dashboard user={user} onLogout={handleLogout} isDark={isDark} toggleTheme={toggleTheme} />
+                )}
+            </div>
+        </BranchProvider>
     );
 }

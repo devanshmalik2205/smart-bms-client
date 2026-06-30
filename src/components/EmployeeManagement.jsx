@@ -1,62 +1,124 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Edit2, Plus, Trash2, X, Users } from 'lucide-react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { AlertTriangle, Edit2, Plus, Trash2, X, Users, Search, ShieldOff, User, Filter, LayoutGrid, List, Briefcase, Mail, Phone, Building2, QrCode, Award, Calendar, CreditCard, CheckCircle2 } from 'lucide-react';
+import apiClient from '../services/apiClient';
+import { hasWorkforceAccess } from '../config/workforceConfig';
 
+// Permission fallbacks
+const CAN_WRITE = ['SA', 'PA', 'HR'];
+const CAN_READ  = ['SA', 'PA', 'HR', 'CEO', 'BM', 'DM'];
+
+const hasWriteFallback = (roleCode) => CAN_WRITE.includes(roleCode);
+const hasReadAllFallback = (roleCode) => CAN_READ.includes(roleCode);
 
 const emptyForm = {
-  employee_id: '',
   first_name: '',
   last_name: '',
   email: '',
+  phone: '',
   designation: '',
+  salary: '',
+  joining_date: '',
+  status: 'active',
   department_id: '',
-  status: 'active'
+  role_id: '',
 };
 
 const statusBadgeClasses = {
-  active: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  approved: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  pending: 'bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  on_leave: 'bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  inactive: 'bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  terminated: 'bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2.5 py-0.5 rounded-full text-xs font-medium'
+  active:     'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-medium',
+  inactive:   'bg-rose-500/15    text-rose-400    border border-rose-500/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
+  on_leave:   'bg-amber-500/15   text-amber-400   border border-amber-500/30   px-2.5 py-0.5 rounded-full text-xs font-medium',
+  terminated: 'bg-rose-700/15    text-rose-500    border border-rose-700/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
 };
 
-const formatStatusLabel = (status) => status.replace('_', ' ');
+const formatStatusLabel = (s) => String(s || 'active').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
+export default function EmployeeManagement({ onBack, isDark, user, permissions }) {
+  const roleCode = user?.roleCode || 'EMP';
+  const canWrite = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Employee Management', 'write') : hasWriteFallback(roleCode);
+  const canReadAll = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Employee Management', 'read') : hasReadAllFallback(roleCode);
+  const isEmployee = roleCode === 'EMP';
 
-export default function EmployeeManagement({ onBack, isDark }) {
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [viewMode, setViewMode] = useState(isEmployee ? 'grid' : 'table');
 
-  useEffect(() => {
-    fetchEmployees();
-  }, []);
+  // KPI Calculations
+  const kpiStats = useMemo(() => {
+    const list = Array.isArray(data) ? data : [];
+    const total = list.length;
+    const active = list.filter(e => String(e.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '') === 'active').length;
+    const onLeave = list.filter(e => String(e.status || '').trim().toLowerCase().replace(/[\s_]+/g, '') === 'onleave').length;
+    const rate = total > 0 ? Math.round((active / total) * 100) : 100;
+    const depts = new Set(list.map(e => e.designation || e.department_id).filter(Boolean)).size;
+    return { total, active, onLeave, rate, depts };
+  }, [data]);
+
+  useEffect(() => { fetchEmployees(); }, []);
 
   const fetchEmployees = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/employees`);
-      if (!response.ok) throw new Error('Failed to fetch employees');
-      const resData = await response.json();
-      setData(resData);
+      const response = await apiClient.get('/api/employees');
+      const resData = response.data;
+      setData(Array.isArray(resData) ? resData : []);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Failed to fetch employees');
     } finally {
       setIsLoading(false);
     }
   };
 
+  // Filter: employees only see themselves
+  const visibleData = useMemo(() => {
+    const base = Array.isArray(data) ? data : [];
+    let filtered = isEmployee
+      ? base.filter((emp) => String(emp.employee_id) === String(user?.id))
+      : base;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      filtered = filtered.filter(
+        (emp) =>
+          `${emp.first_name || ''} ${emp.last_name || ''}`.toLowerCase().includes(q) ||
+          String(emp.employee_id || '').includes(q) ||
+          (emp.email || '').toLowerCase().includes(q) ||
+          (emp.designation || '').toLowerCase().includes(q) ||
+          (emp.status || '').toLowerCase().includes(q)
+      );
+    }
+    if (statusFilter !== 'all') {
+      const target = String(statusFilter).trim().toLowerCase().replace(/[\s_]+/g, '');
+      filtered = filtered.filter((emp) => {
+        const st = String(emp.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
+        return st === target;
+      });
+    }
+    return filtered;
+  }, [data, search, statusFilter, isEmployee, user]);
+
   const openModal = (employee = null) => {
+    if (!canWrite) return;
     setError(null);
     if (employee) {
       setEditingEmployee(employee);
-      setFormData({ ...employee });
+      setFormData({
+        first_name: employee.first_name || '',
+        last_name: employee.last_name || '',
+        email: employee.email || '',
+        phone: employee.phone || '',
+        designation: employee.designation || '',
+        salary: employee.salary || '',
+        joining_date: employee.joining_date ? String(employee.joining_date).slice(0, 10) : '',
+        status: employee.status || 'active',
+        department_id: employee.department_id || '',
+        role_id: employee.role_id || '',
+      });
     } else {
       setEditingEmployee(null);
       setFormData(emptyForm);
@@ -71,316 +133,586 @@ export default function EmployeeManagement({ onBack, isDark }) {
     setFormData(emptyForm);
   };
 
-  const handleInputChange = (event) => {
-    const { name, value } = event.target;
-    setFormData((current) => ({ ...current, [name]: value }));
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((cur) => ({ ...cur, [name]: value }));
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!canWrite) return;
     setError(null);
     setIsLoading(true);
-
     try {
-      const url = editingEmployee
-        ? `${API_BASE_URL}/api/employees/${editingEmployee.id || editingEmployee.employee_id}`
-        : `${API_BASE_URL}/api/employees`;
-      const method = editingEmployee ? 'PUT' : 'POST';
+      const payload = {
+        ...formData,
+        salary: parseFloat(formData.salary) || 0,
+        department_id: parseInt(formData.department_id) || null,
+        role_id: parseInt(formData.role_id) || null,
+      };
 
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-
-      if (!response.ok) throw new Error('Failed to save employee record');
+      if (editingEmployee) {
+        await apiClient.put(`/api/employees/${editingEmployee.employee_id}`, payload);
+      } else {
+        await apiClient.post('/api/employees', payload);
+      }
       await fetchEmployees();
       closeModal();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Failed to save employee');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleDelete = async (employeeId) => {
-    const shouldDelete = window.confirm('Delete this employee record?');
-    if (!shouldDelete) return;
-
+    if (!canWrite) return;
+    if (!window.confirm('Delete this employee record? This cannot be undone.')) return;
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/employees/${employeeId}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error('Failed to delete employee record');
-      setData((current) => current.filter((employee) => (employee.id || employee.employee_id) !== employeeId));
+      await apiClient.delete(`/api/employees/${employeeId}`);
+      setData((cur) => cur.filter((emp) => emp.employee_id !== employeeId));
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Failed to delete employee');
     } finally {
       setIsLoading(false);
     }
   };
 
+  // Glassmorphism shared classes
+  const glassCard = isDark
+    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
+    : 'bg-white/70 border-slate-200/80 shadow-sm';
+
+  const glassInput = isDark
+    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-blue-400 focus:ring-1 focus:ring-blue-400/20'
+    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20';
+
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm dark:bg-[#1E293B] dark:border-slate-800 overflow-hidden">
-        <div className="bg-white dark:bg-[#1E293B] border-b border-gray-200 dark:border-slate-700 px-6 py-6 sm:px-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {onBack && (
+      {/* ── Bento KPI Dashboard — Glassmorphism (Admin / HR only) ────────── */}
+      {!isEmployee && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Total Workforce Card */}
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Workforce</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><Users className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.total}</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employees</span>
+            </div>
+          </div>
+
+          {/* Active Rate Radial Gauge */}
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Active Rate</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><Briefcase className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-3 flex items-center justify-between">
+              <div>
+                <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rate}%</span>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>{kpiStats.active} Active now</p>
+              </div>
+              {/* SVG Ring */}
+              <div className="relative h-12 w-12 flex items-center justify-center shrink-0">
+                <svg className="h-full w-full -rotate-90 transform" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="3" className={isDark ? 'text-slate-800' : 'text-slate-100'} />
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="88" strokeDashoffset={88 - (88 * kpiStats.rate) / 100} strokeLinecap="round" className="text-emerald-500 transition-all duration-1000 ease-out" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          {/* On Leave Card */}
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>On Leave</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><User className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.onLeave}</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>Currently away</span>
+            </div>
+          </div>
+
+          {/* Departments Card */}
+          <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Roles / Roles</span>
+              <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><Building2 className="h-4 w-4" /></div>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.depts}</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Distinct positions</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Main Toolbar & Table Container ────────────────────────────────── */}
+      <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
+        {/* Header */}
+        <div className={`px-6 pt-5 pb-4 sm:px-8 relative z-10`}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                ? 'bg-gradient-to-br from-blue-500/20 to-cyan-500/10 border border-blue-500/20 shadow-lg shadow-blue-500/10'
+                : 'bg-gradient-to-br from-blue-100/80 to-cyan-100/50 border border-blue-200/50 shadow-lg shadow-blue-200/30'
+              }`}>
+                <Users className="h-5 w-5 text-blue-500" />
+              </div>
+              <div>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Employee Management</h1>
+                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {isEmployee ? 'Your employee profile and details.' : 'Manage profiles, designations, and assignments.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+              {!isEmployee && (
+                <>
+                  {/* Search — frosted */}
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search employees…"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-48 backdrop-blur-sm ${glassInput}`}
+                    />
+                  </div>
+                  {/* Status filter — frosted */}
+                  <div className="relative">
+                    <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                    >
+                      <option value="all">All Status</option>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                      <option value="on_leave">On Leave</option>
+                      <option value="terminated">Terminated</option>
+                    </select>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                      <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* View Switcher Pill */}
+              <div className={`flex items-center p-1 rounded-xl border backdrop-blur-sm ${isDark ? 'bg-slate-800/60 border-slate-700/50' : 'bg-slate-100/80 border-slate-200/80'}`}>
                 <button
-                  onClick={onBack}
-                  className="mb-3 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  onClick={() => setViewMode('table')}
+                  title="Table View"
+                  className={`p-1.5 rounded-lg transition-all ${viewMode === 'table' ? (isDark ? 'bg-blue-600 text-white shadow' : 'bg-white text-blue-600 shadow-sm font-bold') : (isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900')}`}
                 >
-                  Back to Modules
+                  <List className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('grid')}
+                  title="Grid View"
+                  className={`p-1.5 rounded-lg transition-all ${viewMode === 'grid' ? (isDark ? 'bg-blue-600 text-white shadow' : 'bg-white text-blue-600 shadow-sm font-bold') : (isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900')}`}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+              </div>
+
+              {canWrite && (
+                <button
+                  onClick={() => openModal()}
+                  className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:scale-[1.02] active:scale-95"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Employee
                 </button>
               )}
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-400">
-                Workforce Management
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-                Employee Management
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 sm:text-base">
-                Manage employee records, roles, and department assignments from one clean workspace.
-              </p>
             </div>
-
-            <button
-              onClick={() => openModal()}
-              className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm"
-            >
-              <Plus className="h-4 w-4" />
-              Add New Employee
-            </button>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#1E293B]">
+        {/* Table */}
+        <div className="relative z-10">
           {error && (
-            <div className="m-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm font-medium flex items-center gap-3">
-              <AlertTriangle className="h-5 w-5 shrink-0" />
-              <span>{error}</span>
+            <div className={`m-5 rounded-xl p-3.5 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
+              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+              : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+            }`}>
+              <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-900/40">
-                <tr>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">EMP ID</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Name</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Email</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Designation</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Status</th>
-                  <th className="px-6 pt-4 pb-3 text-xs font-medium text-slate-400 uppercase tracking-wider border-b border-slate-600">Actions</th>
-                </tr>
-              </thead>
+          {/* Content View Switcher */}
+          {viewMode === 'grid' ? (
+            /* ── 3D Floating Digital ID Card Grid View ─────────────────────── */
+            <div className="p-6">
+              {isLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className={`h-48 rounded-2xl animate-pulse ${isDark ? 'bg-slate-800/40' : 'bg-slate-100/70'}`} />
+                  ))}
+                </div>
+              ) : visibleData.length === 0 ? (
+                <div className="py-16 text-center">
+                  <div className="mx-auto max-w-sm flex flex-col items-center">
+                    <div className={`rounded-full p-4 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}>
+                      <Users className="h-6 w-6 text-slate-400" />
+                    </div>
+                    <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      No employees match your filters.
+                    </p>
+                  </div>
+                </div>
+              ) : isEmployee || visibleData.length === 1 ? (
+                /* ── Deluxe VIP Digital Employee ID Pass Card ──────────────────── */
+                <div className="py-6 px-4 flex justify-center">
+                  <div className={`w-full max-w-md rounded-3xl border overflow-hidden relative shadow-2xl transition-all duration-500 hover:scale-[1.02] ${
+                    isDark
+                      ? 'bg-gradient-to-b from-slate-800/80 to-slate-900/90 border-slate-700/80 shadow-blue-500/10'
+                      : 'bg-gradient-to-b from-white/95 to-slate-50/90 border-slate-200 shadow-blue-500/20'
+                  }`} style={{ backdropFilter: 'blur(24px)' }}>
+                    {/* Top Security Banner */}
+                    <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 px-6 py-4 flex items-center justify-between text-white relative overflow-hidden">
+                      <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
+                      <div className="flex items-center gap-2.5 z-10">
+                        <Award className="h-5 w-5 text-blue-200" />
+                        <span className="text-xs font-black tracking-widest uppercase">Smart BMS • Official ID</span>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Active Pass
+                      </span>
+                    </div>
 
-              <tbody className="bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white">
-                {isLoading ? (
-                  Array.from({ length: 5 }).map((_, idx) => (
-                    <tr key={idx} className="border-b border-slate-700">
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-16 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-32 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-48 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-4 bg-slate-700/50 rounded w-24 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="h-5 bg-slate-700/50 rounded-full w-16 animate-pulse"></div>
-                      </td>
-                      <td className="px-6 py-4">
+                    {/* Card Body */}
+                    <div className="p-8 flex flex-col items-center text-center relative">
+                      {/* Avatar Circle with Verified Ring */}
+                      <div className="relative mb-5">
+                        <div className="h-28 w-28 rounded-3xl bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-500 p-1 shadow-xl shadow-blue-500/30">
+                          <div className={`h-full w-full rounded-[22px] flex items-center justify-center text-3xl font-black text-white ${isDark ? 'bg-slate-900' : 'bg-slate-800'}`}>
+                            {String(visibleData[0].first_name || '?')[0]}{String(visibleData[0].last_name || '')[0] || ''}
+                          </div>
+                        </div>
+                        <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-white p-1.5 rounded-xl shadow-md border-2 border-white dark:border-slate-900">
+                          <CheckCircle2 className="h-4 w-4 stroke-[3]" />
+                        </div>
+                      </div>
+
+                      {/* Name & Title */}
+                      <h2 className={`text-2xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        {visibleData[0].first_name} {visibleData[0].last_name}
+                      </h2>
+                      <div className="mt-2 flex items-center gap-2 flex-wrap justify-center">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-500 border border-blue-500/20">
+                          {visibleData[0].designation || 'Staff Member'}
+                        </span>
+                        {visibleData[0].role_name && (
+                          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-300 border border-slate-700' : 'bg-slate-100 text-slate-700 border border-slate-200'}`}>
+                            {visibleData[0].role_name}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Details Grid */}
+                      <div className={`w-full mt-8 p-5 rounded-2xl border text-left space-y-3.5 text-xs ${
+                        isDark ? 'bg-slate-800/40 border-slate-700/60 text-slate-300' : 'bg-slate-100/60 border-slate-200/80 text-slate-600'
+                      }`}>
+                        <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
+                          <span className="text-slate-400 font-medium">Employee ID</span>
+                          <span className={`font-mono font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>#{visibleData[0].employee_id}</span>
+                        </div>
+                        <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
+                          <span className="text-slate-400 font-medium flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Email</span>
+                          <span className="font-medium truncate max-w-[180px]">{visibleData[0].email || 'N/A'}</span>
+                        </div>
+                        {visibleData[0].phone && (
+                          <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
+                            <span className="text-slate-400 font-medium flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> Phone</span>
+                            <span className="font-medium">{visibleData[0].phone}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400 font-medium flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Joined</span>
+                          <span className="font-medium">{visibleData[0].joining_date || 'N/A'}</span>
+                        </div>
+                      </div>
+
+                      {/* Barcode Footer Sim */}
+                      <div className="w-full mt-6 pt-5 border-t border-slate-500/10 flex items-center justify-between text-[11px] text-slate-400">
                         <div className="flex items-center gap-2">
-                          <div className="h-7 w-7 bg-slate-700/50 rounded-md animate-pulse"></div>
-                          <div className="h-7 w-7 bg-slate-700/50 rounded-md animate-pulse"></div>
+                          <QrCode className="h-8 w-8 opacity-80 text-blue-500" />
+                          <div className="text-left leading-tight">
+                            <div className="font-mono uppercase tracking-widest font-bold text-slate-500 dark:text-slate-400">AUTH-PASS-ID</div>
+                            <div className="text-[9px] opacity-70">Verified at terminal</div>
+                          </div>
+                        </div>
+                        <div className="font-mono tracking-widest text-lg opacity-30 select-none">|||||||||||||||</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {visibleData.map((emp) => {
+                    const stNorm = String(emp.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
+                    const dotColor = stNorm === 'active' ? 'bg-emerald-500 shadow-emerald-500/50' : stNorm === 'onleave' ? 'bg-amber-400 shadow-amber-400/50' : 'bg-rose-500 shadow-rose-500/50';
+                    return (
+                      <div key={emp.employee_id} className={`group relative rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl ${
+                        isDark ? 'bg-slate-800/40 border-slate-700/60 hover:border-blue-500/40 hover:shadow-blue-500/10' : 'bg-white/80 border-slate-200/80 hover:border-blue-300 hover:shadow-blue-500/15'
+                      }`} style={{ backdropFilter: 'blur(16px)' }}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="relative">
+                            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
+                              {String(emp.first_name || '?')[0]}{String(emp.last_name || '')[0] || ''}
+                            </div>
+                            <span className={`absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${dotColor} shadow-sm animate-pulse`} />
+                          </div>
+                          <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
+                            {formatStatusLabel(emp.status)}
+                          </span>
+                        </div>
+
+                        <div className="mt-4">
+                          <h3 className={`font-bold text-base tracking-tight leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {emp.first_name} {emp.last_name}
+                          </h3>
+                          <p className={`text-xs font-medium mt-0.5 ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
+                            {emp.designation || 'Staff Member'}
+                          </p>
+                        </div>
+
+                        <div className={`mt-4 pt-3 border-t space-y-1.5 text-xs ${isDark ? 'border-slate-700/50 text-slate-400' : 'border-slate-100 text-slate-500'}`}>
+                          <div className="flex items-center gap-2 truncate">
+                            <Mail className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                            <span className="truncate">{emp.email || 'No email provided'}</span>
+                          </div>
+                          {emp.phone && (
+                            <div className="flex items-center gap-2 truncate">
+                              <Phone className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                              <span>{emp.phone}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {canWrite && (
+                          <div className={`mt-4 pt-3 border-t flex items-center justify-end gap-2 ${isDark ? 'border-slate-700/50' : 'border-slate-100'}`}>
+                            <button onClick={() => openModal(emp)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${isDark ? 'bg-slate-700/50 hover:bg-blue-600 text-slate-300 hover:text-white' : 'bg-slate-100 hover:bg-blue-600 text-slate-700 hover:text-white'}`}>
+                              <Edit2 className="h-3.5 w-3.5" /> Edit
+                            </button>
+                            <button onClick={() => handleDelete(emp.employee_id)} className={`p-1.5 rounded-xl transition-all ${isDark ? 'text-rose-400 hover:bg-rose-500/20' : 'text-rose-600 hover:bg-rose-50'}`} title="Delete">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            /* ── Standard Table View with Avatar Rings ──────────────────────── */
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
+                  isDark
+                    ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
+                    : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+                }`} style={{ backdropFilter: 'blur(10px)' }}>
+                  <tr>
+                    <th className="px-6 py-3.5">Employee</th>
+                    <th className="px-6 py-3.5">Email</th>
+                    <th className="px-6 py-3.5">Designation</th>
+                    <th className="px-6 py-3.5">Joined</th>
+                    <th className="px-6 py-3.5">Status</th>
+                    {canWrite && <th className="px-6 py-3.5">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className={`divide-y ${
+                  isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+                }`}>
+                  {isLoading ? (
+                    Array.from({ length: 4 }).map((_, idx) => (
+                      <tr key={idx}>
+                        {Array.from({ length: canWrite ? 6 : 5 }).map((__, c) => (
+                          <td key={c} className="px-6 py-4"><div className={`h-4 rounded-full w-full animate-pulse ${isDark ? 'bg-slate-700/50' : 'bg-slate-200/70'}`} /></td>
+                        ))}
+                      </tr>
+                    ))
+                  ) : visibleData.length === 0 ? (
+                    <tr>
+                      <td colSpan={canWrite ? 6 : 5} className="px-6 py-16 text-center">
+                        <div className="mx-auto max-w-sm flex flex-col items-center">
+                          <div className={`rounded-full p-4 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}>
+                            <Users className="h-6 w-6 text-slate-400" />
+                          </div>
+                          <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {search || statusFilter !== 'all' ? 'No employees match your filters.' : (canWrite ? "No employees yet. Click 'Add Employee' to get started." : 'No employee records found.')}
+                          </p>
                         </div>
                       </td>
                     </tr>
-                  ))
-                ) : data.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center border-b border-slate-700">
-                      <div className="mx-auto max-w-lg flex flex-col items-center justify-center py-10 px-4 border border-dashed border-slate-700 rounded-2xl bg-slate-800/20">
-                        <div className="rounded-full bg-slate-800 p-3 mb-3 border border-slate-700">
-                          <Users className="h-6 w-6 text-slate-500" />
-                        </div>
-                        <p className="text-sm font-medium text-slate-400">No records found. Click 'Add New' to get started.</p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  data.map((employee) => {
-                    const empId = employee.id || employee.employee_id;
-                    return (
-                      <tr
-                        key={empId}
-                        className="group border-b border-slate-700 hover:bg-slate-700/50 transition-colors"
-                      >
-                        <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">#{empId}</td>
-                        <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-200">
-                          {employee.first_name} {employee.last_name}
-                        </td>
-                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.email}</td>
-                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{employee.designation}</td>
-                        <td className="px-6 py-4">
-                          <span
-                            className={`inline-flex items-center ${statusBadgeClasses[employee.status] || statusBadgeClasses.inactive}`}
-                          >
-                            {formatStatusLabel(employee.status)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => openModal(employee)}
-                              className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
-                              title="Edit"
-                            >
-                              <Edit2 className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(empId)}
-                              className="p-1 rounded text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors"
-                              title="Delete"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    visibleData.map((emp) => {
+                      const stNorm = String(emp.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
+                      const dotColor = stNorm === 'active' ? 'bg-emerald-500' : stNorm === 'onleave' ? 'bg-amber-400' : 'bg-rose-500';
+                      return (
+                        <tr key={emp.employee_id} className={`transition-all duration-200 ${
+                          isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
+                        }`} style={{ backdropFilter: 'blur(4px)' }}>
+                          <td className="px-6 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="relative">
+                                <div className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-bold uppercase shrink-0 shadow-md shadow-blue-500/20">
+                                  {String(emp.first_name || '?')[0]}
+                                </div>
+                                <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${dotColor}`} />
+                              </div>
+                              <div>
+                                <div className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{emp.first_name} {emp.last_name}</div>
+                                {emp.role_name && <div className={`text-xs mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{emp.role_name}</div>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.email || '—'}</td>
+                          <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.designation || '—'}</td>
+                          <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                            {emp.joining_date ? new Date(emp.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                          </td>
+                          <td className="px-6 py-3.5">
+                            <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
+                              {formatStatusLabel(emp.status)}
+                            </span>
+                          </td>
+                          {canWrite && (
+                            <td className="px-6 py-3.5">
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() => openModal(emp)}
+                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${
+                                    isDark ? 'text-slate-500 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'
+                                  }`}
+                                  title="Edit"
+                                >
+                                  <Edit2 className="h-4 w-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleDelete(emp.employee_id)}
+                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${
+                                    isDark ? 'text-slate-500 hover:text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50'
+                                  }`}
+                                  title="Delete"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+      {/* Modal — Glassmorphism */}
+      {isModalOpen && canWrite && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-2xl rounded-3xl border shadow-2xl max-h-[90vh] overflow-y-auto ${isDark
+            ? 'bg-slate-900/80 border-slate-700/50 shadow-purple-950/20'
+            : 'bg-white/90 border-white/60 shadow-blue-200/30'
+          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className={`flex items-center justify-between border-b px-6 py-5 sticky top-0 z-10 ${isDark
+              ? 'border-slate-700/50 bg-slate-900/90'
+              : 'border-slate-200/60 bg-white/90'
+            }`} style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}>
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                  {editingEmployee ? 'Edit Employee' : 'Add Employee'}
-                </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Mock form state mirrors the backend employee table schema.
-                </p>
+                <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingEmployee ? 'Edit Employee' : 'Add New Employee'}</h2>
+                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Fill in the employee profile details below.</p>
               </div>
-              <button
-                onClick={closeModal}
-                className="rounded-full p-2 text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-              >
+              <button onClick={closeModal} className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-500 hover:bg-slate-100/80'}`}>
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mx-6 mt-6 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-xl p-4 text-sm font-medium flex items-center gap-3">
-                <AlertTriangle className="h-5 w-5 shrink-0" />
-                <span>{error}</span>
+              <div className={`mx-6 mt-4 rounded-xl p-3 text-sm font-medium flex items-center gap-3 ${isDark
+                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+              }`}>
+                <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
+              {/* First Name */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Employee ID
-                </label>
-                <input
-                  type="number"
-                  name="employee_id"
-                  value={formData.employee_id}
-                  onChange={handleInputChange}
-                  placeholder="1062"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>First Name *</label>
+                <input required name="first_name" value={formData.first_name} onChange={handleInputChange} placeholder="Rajesh"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-
+              {/* Last Name */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  First Name
-                </label>
-                <input
-                  name="first_name"
-                  value={formData.first_name}
-                  onChange={handleInputChange}
-                  placeholder="Aarav"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Last Name *</label>
+                <input required name="last_name" value={formData.last_name} onChange={handleInputChange} placeholder="Sharma"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-
+              {/* Email */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Last Name
-                </label>
-                <input
-                  name="last_name"
-                  value={formData.last_name}
-                  onChange={handleInputChange}
-                  placeholder="Sharma"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Email *</label>
+                <input required type="email" name="email" value={formData.email} onChange={handleInputChange} placeholder="rajesh.sharma@company.com"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-
+              {/* Phone */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  placeholder="aarav.sharma@smartbms.com"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Phone</label>
+                <input name="phone" value={formData.phone} onChange={handleInputChange} placeholder="+91 98765 43210"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-
+              {/* Designation */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Designation
-                </label>
-                <input
-                  name="designation"
-                  value={formData.designation}
-                  onChange={handleInputChange}
-                  placeholder="Facilities Manager"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Designation *</label>
+                <input required name="designation" value={formData.designation} onChange={handleInputChange} placeholder="Senior Engineer"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-
+              {/* Salary */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Department ID
-                </label>
-                <input
-                  type="number"
-                  name="department_id"
-                  value={formData.department_id}
-                  onChange={handleInputChange}
-                  placeholder="12"
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Salary (₹)</label>
+                <input type="number" name="salary" value={formData.salary} onChange={handleInputChange} placeholder="75000"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  Status
-                </label>
-                <select
-                  name="status"
-                  value={formData.status}
-                  onChange={handleInputChange}
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1120] px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-[#1E293B]"
-                >
+              {/* Joining Date */}
+              <div>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Joining Date</label>
+                <input type="date" name="joining_date" value={formData.joining_date} onChange={handleInputChange}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+              </div>
+              {/* Department ID */}
+              <div>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Department ID</label>
+                <input type="number" name="department_id" value={formData.department_id} onChange={handleInputChange} placeholder="e.g. 3"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+              </div>
+              {/* Role ID */}
+              <div>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Role ID</label>
+                <input type="number" name="role_id" value={formData.role_id} onChange={handleInputChange} placeholder="e.g. 4 (Employee)"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+              </div>
+              {/* Status */}
+              <div>
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Status</label>
+                <select name="status" value={formData.status} onChange={handleInputChange}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                   <option value="on_leave">On Leave</option>
@@ -388,19 +720,16 @@ export default function EmployeeManagement({ onBack, isDark }) {
                 </select>
               </div>
 
-              <div className="sm:col-span-2 flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-                >
+              <div className={`sm:col-span-2 flex items-center justify-end gap-3 pt-2 border-t mt-2 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
+                <button type="button" onClick={closeModal}
+                  className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
+                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
+                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
+                  }`}>
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm"
-                >
+                <button type="submit" disabled={isLoading}
+                  className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:scale-[1.02]">
                   {isLoading ? 'Saving...' : (editingEmployee ? 'Save Changes' : 'Create Employee')}
                 </button>
               </div>
