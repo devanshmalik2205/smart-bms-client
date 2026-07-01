@@ -8,13 +8,11 @@ import {
 
 // Import our modular components
 import OrganizationManagement from './components/OrganizationManagement';
-import BranchManagement from './components/BranchManagement';
-import EmployeeManagement, { initialEmployees } from './components/EmployeeManagement';
+import EmployeeManagement from "./components/EmployeeManagement";
 import SmartParkingManagement from './components/SmartParkingManagement';
 import ParkingUtilizationAnalytics from './components/ParkingUtilizationAnalytics';
 import MessagingSystem from './components/MessagingSystem';
 import BuildingManagement from './components/BuildingManagement'; // Replaced FloorManagement
-import EmployeeManagement from './components/EmployeeManagement';
 import RoleBasedAccessControl from './components/RoleBasedAccessControl';
 import AttendanceManagement from './components/AttendanceManagement';
 import LeaveManagement from './components/LeaveManagement';
@@ -35,7 +33,6 @@ const FEATURE_MODULES = [
     color: 'bg-blue-500',
     features: [
       { name: 'Organization Management', roles: ['PA', 'SA'] },
-      { name: 'Branch Management', roles: ['PA', 'SA', 'CEO', 'BM'] },
       { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
       { name: 'Floor Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
       { name: 'Room Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'SM'] },
@@ -406,81 +403,113 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
   };
 
     const renderFeature = () => {
-        switch (activeFeature) {
-            case 'Organization Management':
-                return <OrganizationManagement user={user} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
-            case 'Building Management':
-                return <BuildingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
-            case 'Employee Management':
-                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Role-Based Access Control (RBAC)':
-                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Attendance Management':
-                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Leave Management':
-                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Payroll Management':
-                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Smart Parking Management':
-                return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Messaging System':
-                return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
-            case 'Notification Center':
-                return (
-                    <NotificationCenter
-                        user={user}
-                        isDark={isDark}
-                        onClose={handleBackFromFeature}
-                        onUnreadCountChange={setUnreadNotifCount}
-                        fullPage={true}
-                    />
-                );
-            default:
-                return fallbackFeatureView();
-        }
+      switch (activeFeature) {
+        case "Organization Management":
+          return (
+            <OrganizationManagement
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+
+
+        case "Employee Management":
+          return (
+            <EmployeeManagement
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+              employees={employeeRows}
+              setEmployees={setEmployeeRows}
+            />
+          );
+
+        case "Role-Based Access Control (RBAC)":
+          return (
+            <RoleBasedAccessControl
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Attendance Management":
+          return (
+            <AttendanceManagement
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Leave Management":
+          return (
+            <LeaveManagement
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Payroll Management":
+          return (
+            <PayrollManagement
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Building Management":
+          return (
+            <BuildingManagement
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Smart Parking Management":
+          return (
+            <SmartParkingManagement
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Parking Utilization Analytics":
+          return (
+            <ParkingUtilizationAnalytics
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Messaging System":
+          return (
+            <MessagingSystem
+              user={user}
+              onBack={() => setActiveFeature(null)}
+              isDark={isDark}
+            />
+          );
+
+        case "Notification Center":
+          return (
+            <NotificationCenter
+              user={user}
+              isDark={isDark}
+              onClose={() => setActiveFeature(null)}
+              fullPage={true}
+            />
+          );
+
+        default:
+          return fallbackFeatureView();
+      }
     };
-  // --- SCALABLE FEATURE ROUTER ---
-  const renderFeature = () => {
-    switch (activeFeature) {
-      case 'Organization Management':
-        return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
-
-      // Hook up the new Branch Management Module!
-      case 'Branch Management':
-        return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
-
-      case 'Employee Management':
-        return (
-          <EmployeeManagement
-            onBack={() => setActiveFeature(null)}
-            isDark={isDark}
-            employees={employeeRows}
-            setEmployees={setEmployeeRows}
-          />
-        );
-
-      case 'Building Management':
-        return fallbackFeatureView();
-      case 'Smart Parking Management':
-        return (
-          <SmartParkingManagement
-            user={user}
-            onBack={() => setActiveFeature(null)}
-            isDark={isDark}
-          />
-        );
-    case 'Parking Utilization Analytics':
-      return (
-        <ParkingUtilizationAnalytics
-          onBack={() => setActiveFeature(null)}
-          isDark={isDark}
-        />
-      );
-
-      default:
-        return fallbackFeatureView();
-    }
-  };
 
   // Fallback view for features not yet built
   const fallbackFeatureView = () => (
@@ -497,7 +526,7 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
       <div className={`min-h-screen flex items-center justify-center transition-colors ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
         <div className="text-center">
           <ShieldCheck className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
-          <h2 className className="text-xl font-bold mb-2">Access Denied</h2>
+          <h2  className="text-xl font-bold mb-2">Access Denied</h2>
           <p className={`mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Your role ({user.roleName}) has no authorized features.</p>
           <button onClick={onLogout} className="text-blue-500 hover:underline">Return to Login</button>
         </div>
