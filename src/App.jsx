@@ -11,6 +11,7 @@ import OrganizationManagement from './components/OrganizationManagement';
 import BranchManagement from './components/BranchManagement';
 import EmployeeManagement, { initialEmployees } from './components/EmployeeManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
+import ParkingUtilizationAnalytics from './components/ParkingUtilizationAnalytics';
 
 const EMPLOYEE_MANAGEMENT_PATH = '/workforce/employee-management';
 
@@ -424,6 +425,13 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
             isDark={isDark}
           />
         );
+    case 'Parking Utilization Analytics':
+      return (
+        <ParkingUtilizationAnalytics
+          onBack={() => setActiveFeature(null)}
+          isDark={isDark}
+        />
+      );
 
       default:
         return fallbackFeatureView();
