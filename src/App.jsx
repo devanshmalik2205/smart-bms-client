@@ -403,6 +403,8 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
   };
 
     const renderFeature = () => {
+      console.log("ACTIVE FEATURE:", JSON.stringify(activeFeature));
+
       switch (activeFeature) {
         case "Organization Management":
           return (
@@ -676,7 +678,7 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
 export default function App() {
   const [user, setUser] = useState(null);
   const [pathname, setPathname] = useState(() => (typeof window !== 'undefined' ? window.location.pathname : '/'));
-  const [employeeRows, setEmployeeRows] = useState(initialEmployees);
+  const [employeeRows, setEmployeeRows] = useState([]);
   
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== 'undefined') {
