@@ -16,6 +16,7 @@ import AttendanceManagement from './components/AttendanceManagement';
 import LeaveManagement from './components/LeaveManagement';
 import PayrollManagement from './components/PayrollManagement';
 import NotificationCenter from './components/NotificationCenter';
+import KnowledgeBase from './components/KnowledgeBase';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
@@ -334,6 +335,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             case 'Smart Parking Management':         return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Messaging System':                 return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
             case 'Notification Center':              return <NotificationCenter user={user} isDark={isDark} onClose={handleBackFromFeature} onUnreadCountChange={setUnreadNotifCount} fullPage={true} />;
+            case 'Knowledge Base':                   return <KnowledgeBase user={user} isDark={isDark} />;
             default: return (
                 <div className="text-center py-20 animate-in fade-in duration-500">
                     <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
