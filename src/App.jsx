@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
-    ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle
+    ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle, Menu, X
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
@@ -198,12 +198,8 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                             <label className={`block text-[11px] font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Password</label>
                             <input type="password" required className={`w-full border-0 border-b-2 focus:ring-0 px-0 py-2 bg-transparent font-medium text-base transition-colors ${isDark ? 'border-slate-700 focus:border-white text-white placeholder-slate-600' : 'border-slate-200 focus:border-slate-900 text-slate-900 placeholder-slate-300'}`} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} />
                         </div>
-                        <div className="flex items-center mt-6">
-                            <input id="remember_me" type="checkbox" className={`h-4 w-4 bg-transparent rounded cursor-pointer transition-colors focus:ring-offset-0 ${isDark ? 'text-white border-slate-600 focus:ring-white' : 'text-slate-900 border-slate-300 focus:ring-slate-900'}`} />
-                            <label htmlFor="remember_me" className={`ml-2 block text-xs font-medium cursor-pointer ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Remember me</label>
-                        </div>
                         <div className="pt-4">
-                            <button type="submit" disabled={isLoading} className={`px-8 py-3.5 rounded-full text-sm font-bold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${isDark ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-100' : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'}`}>
+                            <button type="submit" disabled={isLoading} className={`w-full px-8 py-3.5 rounded-full text-sm font-bold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${isDark ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-100' : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'}`}>
                                 {isLoading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null}
                                 {isLoading ? 'Signing in...' : 'Sign in'}
                             </button>
@@ -232,7 +228,6 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                                     <IsometricCube x={-40} y={0} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.1s' }} />
                                     <IsometricCube x={0} y={20} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.5s' }} />
                                     <IsometricCube x={40} y={0} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.8s' }} />
-                                    <IsometricCube x={0} y={-70} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.6s' }} />
                                 </g>
                             </g>
                         </svg>
@@ -247,6 +242,7 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
     const workforceTabs = ['Employee Management', 'Role-Based Access Control (RBAC)', 'Attendance Management', 'Leave Management', 'Payroll Management'];
     const [selectedFeature, setSelectedFeature] = useState(initialFeature || workforceTabs[0]);
     useEffect(() => { setSelectedFeature(initialFeature || workforceTabs[0]); }, [initialFeature]);
+    
     const renderSelectedFeature = () => {
         switch (selectedFeature) {
             case 'Employee Management': return <EmployeeManagement user={user} onBack={onBack} isDark={isDark} />;
@@ -257,17 +253,18 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
             default: return null;
         }
     };
+
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className={`rounded-3xl border p-2 ${isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
-                <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-4 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className={`rounded-2xl md:rounded-3xl border p-2 ${isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
+                <div className="flex flex-col gap-3 p-3 md:p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <button onClick={onBack} className={`text-sm font-medium transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>Back to Modules</button>
-                        <h2 className={`mt-2 text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Workforce Management</h2>
+                        <h2 className={`mt-1 md:mt-2 text-xl md:text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Workforce Management</h2>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-hide">
                         {workforceTabs.map(f => (
-                            <button key={f} onClick={() => setSelectedFeature(f)} className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${selectedFeature === f ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
+                            <button key={f} onClick={() => setSelectedFeature(f)} className={`whitespace-nowrap rounded-full px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-semibold transition-colors ${selectedFeature === f ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
                                 {f.replace('Role-Based Access Control (RBAC)', 'RBAC')}
                             </button>
                         ))}
@@ -288,12 +285,9 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
     const [showNotifications, setShowNotifications]     = useState(false);
     const [unreadNotifCount, setUnreadNotifCount]       = useState(0);
     const [unreadMsgCount, setUnreadMsgCount]           = useState(0);
+    const [isMobileMenuOpen, setIsMobileMenuOpen]       = useState(false); // Mobile Menu State
 
-    // ── BACKGROUND POLL for notification badge ────────────────────────────────
-    // Runs always in App, so the bell badge stays live even when the
-    // NotificationCenter dropdown is closed.
-    const notifHighWaterRef = useRef(0);
-    const notifPollRef      = useRef(null);
+    const notifPollRef = useRef(null);
 
     const pollNotifCount = useCallback(async () => {
         try {
@@ -313,13 +307,18 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
     }, [user?.id, user?.orgId]);
 
     useEffect(() => {
-        pollNotifCount();                                           // immediate
-        notifPollRef.current = setInterval(pollNotifCount, 2500);  // every 2.5s
+        pollNotifCount();
+        notifPollRef.current = setInterval(pollNotifCount, 2500);
         return () => clearInterval(notifPollRef.current);
     }, [pollNotifCount]);
-    // ─────────────────────────────────────────────────────────────────────────
 
-    const handleModuleChange = (module) => { setActiveModule(module); setActiveFeature(null); setTargetOrgIdForBuilding(null); };
+    const handleModuleChange = (module) => { 
+        setActiveModule(module); 
+        setActiveFeature(null); 
+        setTargetOrgIdForBuilding(null); 
+        setIsMobileMenuOpen(false); // Close mobile menu on select
+    };
+    
     const handleNavigateToBuilding = (orgId) => { setTargetOrgIdForBuilding(orgId); setActiveFeature('Building Management'); };
     const handleBackFromFeature = () => { setActiveFeature(null); setTargetOrgIdForBuilding(null); };
 
@@ -340,7 +339,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                     <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
                     <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeFeature}</h3>
                     <p className={`mt-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>This feature is currently under development.</p>
-                    <button onClick={handleBackFromFeature} className="mt-4 text-blue-500 hover:underline">Go Back</button>
+                    <button onClick={handleBackFromFeature} className="mt-4 text-blue-500 hover:underline font-semibold">Go Back</button>
                 </div>
             );
         }
@@ -348,11 +347,11 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
 
     if (!activeModule) return (
         <div className={`min-h-screen flex items-center justify-center transition-colors ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
-            <div className="text-center">
+            <div className="text-center px-4">
                 <ShieldCheck className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
                 <h2 className="text-xl font-bold mb-2">Access Denied</h2>
                 <p className={`mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Your role ({user.roleName}) has no authorized features.</p>
-                <button onClick={onLogout} className="text-blue-500 hover:underline">Return to Login</button>
+                <button onClick={onLogout} className="text-blue-500 font-semibold hover:underline">Return to Login</button>
             </div>
         </div>
     );
@@ -361,75 +360,97 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
 
     return (
         <div className={`min-h-screen flex transition-colors duration-300 ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
-            {/* Sidebar */}
-            <aside className={`w-64 flex-col hidden md:flex border-r transition-colors duration-300 ${isDark ? 'bg-[#0f172a] border-slate-800 text-white' : 'bg-slate-900 border-slate-900 text-white'}`}>
-                <div className={`h-16 flex items-center px-6 border-b ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
-                    <Building2 className="h-6 w-6 text-blue-400 mr-3" />
-                    <span className="text-lg font-bold tracking-wide">Smart BMS</span>
+            
+            {/* Mobile Sidebar Overlay */}
+            {isMobileMenuOpen && (
+                <div 
+                    className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-sm transition-opacity"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                />
+            )}
+
+            {/* Sidebar (Responsive) */}
+            <aside className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-64 md:w-64 transform ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-300 ease-in-out border-r ${isDark ? 'bg-[#0f172a] border-slate-800 text-white' : 'bg-slate-900 border-slate-900 text-white shadow-2xl md:shadow-none'}`}>
+                <div className={`h-16 flex items-center justify-between px-6 border-b shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
+                    <div className="flex items-center">
+                        <Building2 className="h-6 w-6 text-blue-400 mr-3" />
+                        <span className="text-lg font-bold tracking-wide">Smart BMS</span>
+                    </div>
+                    {/* Close button for mobile */}
+                    <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden p-1 text-slate-400 hover:text-white">
+                        <X className="h-5 w-5" />
+                    </button>
                 </div>
                 <div className={`p-4 border-b ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
                     <div className="flex items-center space-x-3">
-                        <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold uppercase shrink-0">{user.name.charAt(0)}</div>
+                        <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold uppercase shrink-0 shadow-inner">{user.name.charAt(0)}</div>
                         <div className="overflow-hidden">
                             <p className="text-sm font-medium truncate">{user.name}</p>
                             <p className="text-xs text-slate-400 truncate">{user.roleName}</p>
                         </div>
                     </div>
                 </div>
-                <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-                    <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Authorized Modules</p>
+                <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1 scrollbar-hide">
+                    <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Authorized Modules</p>
                     {allowedModules.map(module => {
                         const Icon = module.icon;
                         const isActive = activeModule.id === module.id;
                         return (
-                            <button key={module.id} onClick={() => handleModuleChange(module)} className={`w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${isActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'text-slate-300 hover:text-white hover:bg-slate-800'}`}>
-                                <Icon className={`mr-3 h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                            <button key={module.id} onClick={() => handleModuleChange(module)} className={`w-full flex items-center px-3 py-3 text-sm font-medium rounded-xl transition-all ${isActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'text-slate-300 hover:text-white hover:bg-slate-800'}`}>
+                                <Icon className={`mr-3 h-5 w-5 shrink-0 transition-colors ${isActive ? 'text-white' : 'text-slate-400'}`} />
                                 {module.title}
                             </button>
                         );
                     })}
                 </nav>
                 <div className={`p-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
-                    <button onClick={onLogout} className="flex items-center w-full px-3 py-2 text-sm font-medium text-slate-300 rounded-lg hover:text-white hover:bg-slate-800 transition-colors">
+                    <button onClick={onLogout} className="flex items-center w-full px-3 py-2 text-sm font-medium text-slate-300 rounded-xl hover:text-white hover:bg-slate-800 transition-colors">
                         <LogOut className="mr-3 h-5 w-5 shrink-0 text-slate-400" /> Sign out
                     </button>
                 </div>
             </aside>
 
-            {/* Main */}
-            <main className="flex-1 flex flex-col h-screen overflow-hidden">
-                <header className={`h-16 border-b flex items-center justify-between px-6 shrink-0 transition-colors duration-300 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                    <div className="flex items-center">
-                        <h1 className={`text-xl font-semibold flex items-center ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                            <LayoutDashboard className={`mr-2 h-5 w-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
-                            Platform Overview
+            {/* Main Content Area */}
+            <main className="flex-1 flex flex-col h-screen w-full overflow-hidden">
+                
+                {/* Header */}
+                <header className={`h-16 border-b flex items-center justify-between px-4 sm:px-6 shrink-0 transition-colors duration-300 z-10 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center gap-3">
+                        <button onClick={() => setIsMobileMenuOpen(true)} className={`md:hidden p-2 -ml-2 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
+                            <Menu className="h-5 w-5" />
+                        </button>
+                        <h1 className={`text-lg sm:text-xl font-semibold flex items-center truncate ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                            <LayoutDashboard className={`hidden sm:block mr-2 h-5 w-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                            <span className="truncate">Platform Overview</span>
                         </h1>
                     </div>
-                    <div className="flex items-center space-x-4">
+                    
+                    <div className="flex items-center space-x-2 sm:space-x-4">
                         <button onClick={toggleTheme} className={`p-2 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700' : 'bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200'}`} aria-label="Toggle Dark Mode">
                             {isDark ? <Sun size={18} /> : <Moon size={18} />}
                         </button>
-                        <div className="relative">
+                        
+                        <div className="relative hidden sm:block">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                            <input type="text" placeholder="Search..." className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-64 transition-colors ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`} />
+                            <input type="text" placeholder="Search..." className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-48 lg:w-64 transition-colors ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`} />
                         </div>
 
-                        {/* Bell button — badge always live ✅ */}
+                        {/* Notifications */}
                         <div className="relative">
                             <button
                                 onClick={() => setShowNotifications(prev => !prev)}
-                                className={`relative p-1.5 rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}`}
+                                className={`relative p-2 rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}`}
                             >
                                 <Bell className="h-5 w-5" />
                                 {totalUnread > 0 && (
-                                    <span className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                                    <span className="absolute top-0 right-0 h-4 w-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
                                         {totalUnread > 9 ? '9+' : totalUnread}
                                     </span>
                                 )}
                             </button>
 
                             {showNotifications && (
-                                <div className="absolute right-0 top-10 z-50">
+                                <div className="absolute right-0 top-12 z-50 w-[90vw] sm:w-[400px]">
                                     <NotificationCenter
                                         user={user}
                                         isDark={isDark}
@@ -443,12 +464,12 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                     </div>
                 </header>
 
-                <div className="flex-1 overflow-auto p-8">
+                <div className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
                     <div className="max-w-[1400px] mx-auto">
                         {!activeFeature && (
-                            <div className="mb-8">
-                                <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Welcome, {user.name}</h2>
-                                <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <div className="mb-6 sm:mb-8">
+                                <h2 className={`text-xl sm:text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Welcome, {user.name}</h2>
+                                <p className={`mt-1 text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                     You are securely logged in as a <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{user.roleName}</span>.
                                     Your dashboard has been dynamically filtered to show only the features you are authorized to access.
                                 </p>
@@ -457,26 +478,26 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
 
                         {activeFeature ? renderFeature() : (
                             <div className={`rounded-2xl shadow-sm border overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
-                                <div className={`px-6 py-5 border-b flex items-center ${isDark ? 'border-slate-800 bg-slate-800/30' : 'border-slate-200 bg-slate-50/50'}`}>
-                                    <div className={`p-2 rounded-lg ${activeModule.color} text-white mr-4`}>
-                                        <activeModule.icon className="h-6 w-6" />
+                                <div className={`px-4 sm:px-6 py-4 sm:py-5 border-b flex items-center ${isDark ? 'border-slate-800 bg-slate-800/30' : 'border-slate-200 bg-slate-50/50'}`}>
+                                    <div className={`p-2.5 rounded-xl ${activeModule.color} text-white mr-4 shadow-sm`}>
+                                        <activeModule.icon className="h-5 w-5 sm:h-6 sm:w-6" />
                                     </div>
                                     <div>
-                                        <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
-                                        <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{activeModule.features.length} authorized features in this module</p>
+                                        <h3 className={`text-base sm:text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
+                                        <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{activeModule.features.length} authorized features in this module</p>
                                     </div>
                                 </div>
                                 <ul className={`divide-y ${isDark ? 'divide-slate-800/50' : 'divide-slate-100'}`}>
                                     {activeModule.features.map((feature, idx) => (
-                                        <li key={idx} onClick={() => setActiveFeature(feature.name)} className={`px-6 py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
-                                            <div className="flex-shrink-0 mr-4">
-                                                <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-semibold text-sm ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>{idx + 1}</div>
+                                        <li key={idx} onClick={() => setActiveFeature(feature.name)} className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
+                                            <div className="flex-shrink-0 mr-4 hidden sm:block">
+                                                <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-bold text-xs ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>{idx + 1}</div>
                                             </div>
-                                            <div className="flex-1">
-                                                <p className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>{feature.name}</p>
-                                                <p className="text-xs text-slate-500 mt-0.5">Click to access this module</p>
+                                            <div className="flex-1 min-w-0">
+                                                <p className={`text-sm font-semibold truncate ${isDark ? 'text-slate-200 group-hover:text-white' : 'text-slate-900 group-hover:text-blue-700'}`}>{feature.name}</p>
+                                                <p className="text-xs text-slate-500 mt-0.5 truncate hidden sm:block">Click to access this functionality in your workspace</p>
                                             </div>
-                                            <ChevronRight className={`h-5 w-5 transition-colors ${isDark ? 'text-slate-600 group-hover:text-blue-400' : 'text-slate-300 group-hover:text-blue-500'}`} />
+                                            <ChevronRight className={`h-5 w-5 ml-2 transition-transform ${isDark ? 'text-slate-600 group-hover:text-blue-400 group-hover:translate-x-1' : 'text-slate-300 group-hover:text-blue-600 group-hover:translate-x-1'}`} />
                                         </li>
                                     ))}
                                 </ul>
@@ -536,9 +557,9 @@ export default function App() {
     return (
         <div className={isDark ? 'dark' : ''}>
             {showTimeoutWarning && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-3 border-2 border-red-400">
-                    <AlertTriangle className="h-5 w-5 animate-pulse" />
-                    <span className="font-medium text-sm">Session expiring in less than 5 minutes. Please save your work!</span>
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[90%] sm:w-auto bg-red-500 text-white px-4 sm:px-6 py-3 rounded-2xl shadow-2xl flex items-center justify-center space-x-3 border-2 border-red-400">
+                    <AlertTriangle className="h-5 w-5 animate-pulse shrink-0" />
+                    <span className="font-semibold text-xs sm:text-sm text-center">Session expiring in less than 5 minutes. Please save your work!</span>
                 </div>
             )}
             {!user

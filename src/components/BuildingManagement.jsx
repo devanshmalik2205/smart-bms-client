@@ -2,13 +2,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
     MapPin, Building2, Layers, Users, Thermometer, 
-    Wind, ShieldAlert, CheckCircle2, Activity,
-    ChevronDown, Search, Server, Network, Loader2,
-    Briefcase, Code, Calculator, Wrench, Headset, Home, DoorOpen,
-    ArrowRight, AlertCircle
+    ShieldAlert, CheckCircle2, Activity, ChevronDown, 
+    Search, Server, Network, Loader2, Briefcase, Code, 
+    Calculator, Wrench, Headset, Home, DoorOpen,
+    ArrowRight, AlertCircle, Calendar as CalendarIcon,
+    Plus, Monitor, Wifi, Clock, Lock
 } from 'lucide-react';
 
-// --- Icon Mapping based on Department Names ---
 const getDepartmentIcon = (name) => {
     const n = name.toLowerCase();
     if (n.includes('hr') || n.includes('human')) return Briefcase;
@@ -21,7 +21,6 @@ const getDepartmentIcon = (name) => {
     return Users;
 };
 
-// --- Progressive Selector Component ---
 const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDark, isLoading }) => {
     const isSelected = !!value;
     
@@ -32,26 +31,26 @@ const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDar
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9, filter: "blur(4px)" }}
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className={`relative flex flex-col w-full md:w-64 shrink-0 group`}
+            className={`relative flex flex-col w-full md:w-56 lg:w-64 shrink-0 group`}
         >
             <div className={`absolute -inset-0.5 rounded-2xl blur opacity-0 group-hover:opacity-30 transition duration-500 ${
                 isSelected ? (isDark ? 'bg-emerald-500' : 'bg-emerald-400') : (isDark ? 'bg-indigo-500' : 'bg-indigo-400')
             }`} />
             
-            <div className={`relative flex flex-col p-3 rounded-2xl border backdrop-blur-xl transition-all duration-300 ${
+            <div className={`relative flex flex-col p-2.5 sm:p-3 rounded-2xl border backdrop-blur-xl transition-all duration-300 ${
                 isSelected 
                     ? (isDark ? 'bg-slate-900/80 border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'bg-white/90 border-emerald-200 shadow-emerald-500/10')
                     : (isDark ? 'bg-slate-900/60 border-indigo-500/30 shadow-[0_0_20px_rgba(99,102,241,0.15)]' : 'bg-white border-indigo-200 shadow-indigo-500/10')
             }`}>
-                <div className="flex items-center gap-2 mb-2 px-1">
-                    <div className={`flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${
+                <div className="flex items-center gap-2 mb-1.5 sm:mb-2 px-1">
+                    <div className={`flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[9px] sm:text-[10px] font-bold ${
                         isSelected 
                             ? 'bg-emerald-500 text-white' 
                             : 'bg-indigo-500 text-white animate-pulse'
                     }`}>
                         {isSelected ? '✓' : step}
                     </div>
-                    <span className={`text-[11px] font-bold uppercase tracking-wider ${
+                    <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider ${
                         isDark ? 'text-slate-300' : 'text-slate-600'
                     }`}>
                         {label}
@@ -68,7 +67,7 @@ const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDar
                     <select
                         value={value || ''}
                         onChange={(e) => onChange(e.target.value)}
-                        className={`w-full pl-9 pr-10 py-2.5 rounded-xl appearance-none text-sm font-semibold focus:outline-none transition-all cursor-pointer bg-transparent
+                        className={`w-full pl-9 pr-10 py-2 sm:py-2.5 rounded-xl appearance-none text-xs sm:text-sm font-semibold focus:outline-none transition-all cursor-pointer bg-transparent
                             ${isDark ? 'text-white' : 'text-slate-900'}
                             hover:bg-slate-500/5 focus:bg-slate-500/10`}
                     >
@@ -90,25 +89,23 @@ const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDar
     );
 };
 
-// --- Connector Arrow ---
 const Connector = ({ isDark }) => (
     <motion.div 
         layout
         initial={{ opacity: 0, scale: 0 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0 }}
-        className="hidden md:flex items-center justify-center shrink-0 px-2"
+        className="hidden lg:flex items-center justify-center shrink-0 px-2"
     >
         <ArrowRight className={`w-5 h-5 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
     </motion.div>
 );
 
-// --- Dynamic Empty State Prompt ---
 const DynamicPrompt = ({ step, isDark }) => {
     const prompts = {
         1: { icon: MapPin, title: "Locate Region", desc: "Select a regional branch to begin mapping your facility operations." },
         2: { icon: Building2, title: "Select Facility", desc: "Region confirmed. Now, identify the specific building to monitor." },
-        3: { icon: Layers, title: "Target Floor Level", desc: "Facility locked. Choose a specific floor level to view departmental telemetry." }
+        3: { icon: Layers, title: "Target Floor Level", desc: "Facility locked. Choose a specific floor level to view telemetry & spaces." }
     };
     const current = prompts[step] || prompts[1];
     const Icon = current.icon;
@@ -120,36 +117,35 @@ const DynamicPrompt = ({ step, isDark }) => {
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: -20, filter: "blur(10px)" }}
             transition={{ duration: 0.5 }}
-            className={`flex flex-col items-center justify-center py-24 sm:py-40 rounded-[2.5rem] border backdrop-blur-sm transition-all duration-500 ${
+            className={`flex flex-col items-center justify-center py-20 sm:py-32 lg:py-40 rounded-[2rem] sm:rounded-[2.5rem] border backdrop-blur-sm transition-all duration-500 ${
                 isDark ? 'border-indigo-500/10 bg-indigo-500/[0.02] shadow-[inset_0_0_100px_rgba(99,102,241,0.03)]' : 'border-indigo-100 bg-indigo-50/30'
             }`}
         >
-            <div className="relative mb-8">
+            <div className="relative mb-6 sm:mb-8">
                 <div className={`absolute -inset-6 rounded-full blur-2xl animate-pulse opacity-60 ${isDark ? 'bg-indigo-500/20' : 'bg-indigo-300/40'}`} />
                 <motion.div 
                     animate={{ y: [0, -10, 0] }} 
                     transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                    className={`relative w-20 h-20 rounded-[1.5rem] flex items-center justify-center shadow-2xl ${
+                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-[1.25rem] sm:rounded-[1.5rem] flex items-center justify-center shadow-2xl ${
                         isDark ? 'bg-slate-900 border border-indigo-500/30 text-indigo-400' : 'bg-white border border-indigo-200 text-indigo-600'
                     }`}
                 >
-                    <Icon className="w-10 h-10" />
+                    <Icon className="w-8 h-8 sm:w-10 sm:h-10" />
                 </motion.div>
-                <div className="absolute -bottom-3 -right-3 w-8 h-8 rounded-full bg-indigo-500 text-white flex items-center justify-center text-sm font-black border-4 border-white dark:border-[#070b14] shadow-lg">
+                <div className="absolute -bottom-2 -right-2 sm:-bottom-3 sm:-right-3 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-indigo-500 text-white flex items-center justify-center text-xs sm:text-sm font-black border-4 border-white dark:border-[#070b14] shadow-lg">
                     {step}
                 </div>
             </div>
-            <h3 className={`text-2xl sm:text-3xl font-black tracking-tight mb-3 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <h3 className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight mb-2 sm:mb-3 text-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {current.title}
             </h3>
-            <p className={`text-sm text-center max-w-sm px-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <p className={`text-xs sm:text-sm text-center max-w-[280px] sm:max-w-sm px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 {current.desc}
             </p>
         </motion.div>
     );
 };
 
-// --- Department Card Component ---
 const DepartmentCard = ({ department, index, isDark }) => {
     const Icon = getDepartmentIcon(department.department_name);
     const idNum = parseInt(department.department_id) || index + 1;
@@ -169,8 +165,8 @@ const DepartmentCard = ({ department, index, isDark }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
             transition={{ delay: index * 0.05, duration: 0.4, ease: "easeOut" }}
-            whileHover={{ y: -6, scale: 1.02 }}
-            className={`relative overflow-hidden rounded-[2rem] border backdrop-blur-xl transition-all duration-300 group flex flex-col h-full
+            whileHover={{ y: -4, scale: 1.01 }}
+            className={`relative overflow-hidden rounded-3xl border backdrop-blur-xl transition-all duration-300 group flex flex-col h-full
                 ${isAlert 
                     ? (isDark 
                         ? 'bg-rose-950/20 border-rose-500/40 hover:border-rose-500/80 hover:shadow-[0_8px_40px_rgb(225,29,72,0.2)]' 
@@ -187,63 +183,63 @@ const DepartmentCard = ({ department, index, isDark }) => {
                 }`} 
             />
 
-            <div className="relative p-6 flex flex-col flex-grow">
-                <div className="flex justify-between items-start mb-5">
-                    <div className={`p-3 rounded-2xl shadow-inner ${isAlert 
+            <div className="relative p-5 sm:p-6 flex flex-col flex-grow">
+                <div className="flex justify-between items-start mb-4 sm:mb-5">
+                    <div className={`p-2.5 sm:p-3 rounded-2xl shadow-inner ${isAlert 
                         ? (isDark ? 'bg-rose-500/20 text-rose-400' : 'bg-rose-100 text-rose-600') 
                         : (isDark ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-100 text-indigo-600')}`}>
-                        <Icon className="w-6 h-6" />
+                        <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     
-                    <div className={`px-3 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase border flex items-center shadow-sm backdrop-blur-md
+                    <div className={`px-2.5 py-1 sm:py-1.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase border flex items-center shadow-sm backdrop-blur-md
                         ${isAlert 
                             ? (isDark ? 'bg-rose-500/20 border-rose-500/50 text-rose-300' : 'bg-rose-100 border-rose-300 text-rose-700') 
                             : (isDark ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700')}`}>
-                        {isAlert ? <ShieldAlert className="w-3.5 h-3.5 mr-1.5" /> : <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />}
+                        {isAlert ? <ShieldAlert className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1 sm:mr-1.5" /> : <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1 sm:mr-1.5" />}
                         {isAlert ? 'Action Req' : 'Nominal'}
                     </div>
                 </div>
 
-                <div className="mb-8 flex-grow">
-                    <h3 className={`text-xl font-black tracking-tight leading-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                <div className="mb-6 sm:mb-8 flex-grow">
+                    <h3 className={`text-lg sm:text-xl font-black tracking-tight leading-tight mb-1.5 sm:mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                         {department.department_name}
                     </h3>
-                    <p className={`text-sm leading-relaxed line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    <p className={`text-xs sm:text-sm leading-relaxed line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         {department.description}
                     </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 mb-6 mt-auto">
-                    <div className={`rounded-2xl p-3 border backdrop-blur-sm ${isDark ? 'bg-black/40 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                        <div className={`flex items-center mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            <Thermometer className="w-4 h-4 mr-1.5 text-amber-500" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Temp</span>
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 mb-5 sm:mb-6 mt-auto">
+                    <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 border backdrop-blur-sm ${isDark ? 'bg-black/40 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
+                        <div className={`flex items-center mb-1 sm:mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <Thermometer className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-1.5 text-amber-500" />
+                            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Temp</span>
                         </div>
-                        <span className={`text-base font-black ${temp > 24 ? 'text-amber-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
+                        <span className={`text-sm sm:text-base font-black ${temp > 24 ? 'text-amber-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
                             {temp}°C
                         </span>
                     </div>
-                    <div className={`rounded-2xl p-3 border backdrop-blur-sm ${isDark ? 'bg-black/40 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                        <div className={`flex items-center mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            <Network className="w-4 h-4 mr-1.5 text-cyan-500" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Net</span>
+                    <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 border backdrop-blur-sm ${isDark ? 'bg-black/40 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
+                        <div className={`flex items-center mb-1 sm:mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <Network className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-1.5 text-cyan-500" />
+                            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Net</span>
                         </div>
-                        <span className={`text-base font-black ${networkStatus === 'Degraded' ? 'text-rose-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
+                        <span className={`text-sm sm:text-base font-black truncate ${networkStatus === 'Degraded' ? 'text-rose-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
                             {networkStatus}
                         </span>
                     </div>
                 </div>
 
                 <div className="mt-auto">
-                    <div className="flex justify-between items-end mb-3">
-                        <span className={`text-[11px] font-bold uppercase tracking-wider flex items-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            <Users className="w-4 h-4 mr-1.5" /> Occupancy
+                    <div className="flex justify-between items-end mb-2 sm:mb-3">
+                        <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-1.5" /> Occupancy
                         </span>
-                        <span className={`text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            {currentOccupancy} <span className={`text-sm font-semibold ${isDark ? 'text-slate-600' : 'text-slate-400'}`}>/ {maxOccupancy}</span>
+                        <span className={`text-base sm:text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {currentOccupancy} <span className={`text-xs sm:text-sm font-semibold ${isDark ? 'text-slate-600' : 'text-slate-400'}`}>/ {maxOccupancy}</span>
                         </span>
                     </div>
-                    <div className={`h-2.5 w-full rounded-full overflow-hidden shadow-inner ${isDark ? 'bg-slate-900/80' : 'bg-slate-200'}`}>
+                    <div className={`h-2 sm:h-2.5 w-full rounded-full overflow-hidden shadow-inner ${isDark ? 'bg-slate-900/80' : 'bg-slate-200'}`}>
                         <motion.div 
                             initial={{ width: 0 }}
                             animate={{ width: `${occupancyPercent}%` }}
@@ -262,8 +258,6 @@ const DepartmentCard = ({ department, index, isDark }) => {
     );
 };
 
-
-// --- MAIN COMPONENT ---
 export default function BuildingManagement({ user, targetOrgId, isDark }) {
     const [branches, setBranches] = useState([]);
     const [activeBranchId, setActiveBranchId] = useState(null);
@@ -275,14 +269,26 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
     const [activeFloorId, setActiveFloorId] = useState(null);
     
     const [departments, setDepartments] = useState([]);
+    const [rooms, setRooms] = useState([]);
+    const [bookings, setBookings] = useState([]);
     
-    const [isLoading, setIsLoading] = useState({ branches: true, buildings: false, floors: false, depts: false });
+    const [activeTab, setActiveTab] = useState('space'); 
     const [searchQuery, setSearchQuery] = useState('');
     const [fetchError, setFetchError] = useState(null);
+    const [isLoading, setIsLoading] = useState({ branches: true, buildings: false, floors: false, data: false });
+    
+    const [selectedDate, setSelectedDate] = useState('2026-07-02');
+    const [selectedRoom, setSelectedRoom] = useState(null);
+    const [bookingPurpose, setBookingPurpose] = useState('Design Sync');
+    const [isBookingLoading, setIsBookingLoading] = useState(false);
+    const [bookingSuccess, setBookingSuccess] = useState(null);
 
-    // Uses the exact same syntax as OrganizationManagement.jsx
     const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
     const activeOrgId = targetOrgId || user?.orgId || 1; 
+
+    // Authorization evaluation for dedicated spaces
+    const canManageDedicated = ['SA', 'CEO'].includes(user?.roleCode);
+    const needsApproval = ['EMP', 'SS', 'MS'].includes(user?.roleCode);
 
     const authHeaders = useMemo(() => ({
         'x-user-role': user?.roleCode || 'SA', 
@@ -290,25 +296,16 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
         'Content-Type': 'application/json'
     }), [user, activeOrgId]);
 
-    // 1. Fetch Branches
     useEffect(() => {
         const fetchBranches = async () => {
             setIsLoading(prev => ({ ...prev, branches: true }));
             setFetchError(null);
             try {
                 const res = await fetch(`${apiUrl}/api/branches`, { headers: authHeaders });
-                if (res.ok) {
-                    const isJson = res.headers.get("content-type")?.includes("application/json");
-                    if (!isJson) throw new Error("API returned HTML instead of JSON. Ensure your Vite proxy or backend URL is correct.");
-                    const data = await res.json();
-                    setBranches(data);
-                } else {
-                    setBranches([]);
-                }
+                if (res.ok) setBranches(await res.json());
+                else setBranches([]);
             } catch (err) {
-                console.error("Failed to fetch branches:", err);
                 setFetchError(`Network Error: ${err.message}`);
-                setBranches([]);
             } finally {
                 setIsLoading(prev => ({ ...prev, branches: false }));
             }
@@ -316,7 +313,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
         fetchBranches();
     }, [authHeaders, apiUrl]);
 
-    // 2. Fetch Buildings
     useEffect(() => {
         const fetchBuildings = async () => {
             if (!activeBranchId) { setBuildings([]); return; }
@@ -324,14 +320,10 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
             try {
                 const res = await fetch(`${apiUrl}/api/buildings?orgId=${activeOrgId}`, { headers: authHeaders });
                 if (res.ok) {
-                    const isJson = res.headers.get("content-type")?.includes("application/json");
-                    if (!isJson) throw new Error("API returned HTML instead of JSON.");
                     const data = await res.json();
-                    const branchBuildings = data.filter(b => b.branch_id && String(b.branch_id) === String(activeBranchId));
-                    setBuildings(branchBuildings);
+                    setBuildings(data.filter(b => String(b.branch_id) === String(activeBranchId)));
                 }
             } catch (err) {
-                console.error("Failed to fetch buildings:", err);
                 setFetchError(`Network Error: ${err.message}`);
             } finally {
                 setIsLoading(prev => ({ ...prev, buildings: false }));
@@ -340,21 +332,14 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
         fetchBuildings();
     }, [activeBranchId, activeOrgId, authHeaders, apiUrl]);
 
-    // 3. Fetch Floors
     useEffect(() => {
         const fetchFloors = async () => {
             if (!activeBuildingId) { setFloors([]); return; }
             setIsLoading(prev => ({ ...prev, floors: true }));
             try {
                 const res = await fetch(`${apiUrl}/api/floors/building/${activeBuildingId}`, { headers: authHeaders });
-                if (res.ok) {
-                    const isJson = res.headers.get("content-type")?.includes("application/json");
-                    if (!isJson) throw new Error("API returned HTML instead of JSON.");
-                    const data = await res.json();
-                    setFloors(data);
-                }
+                if (res.ok) setFloors(await res.json());
             } catch (err) {
-                console.error("Failed to fetch floors:", err);
                 setFetchError(`Network Error: ${err.message}`);
             } finally {
                 setIsLoading(prev => ({ ...prev, floors: false }));
@@ -363,100 +348,156 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
         fetchFloors();
     }, [activeBuildingId, authHeaders, apiUrl]);
 
-    // 4. Fetch Departments
     useEffect(() => {
-        const fetchDepartments = async () => {
-            if (!activeFloorId) { setDepartments([]); return; }
-            setIsLoading(prev => ({ ...prev, depts: true }));
+        const fetchFloorData = async () => {
+            if (!activeFloorId) { 
+                setDepartments([]); setRooms([]); setBookings([]); setSelectedRoom(null); return; 
+            }
+            setIsLoading(prev => ({ ...prev, data: true }));
             try {
-                const res = await fetch(`${apiUrl}/api/departments?floorId=${activeFloorId}`, { headers: authHeaders });
-                if (res.ok) {
-                    const isJson = res.headers.get("content-type")?.includes("application/json");
-                    if (!isJson) throw new Error("API returned HTML instead of JSON.");
-                    const data = await res.json();
-                    setDepartments(Array.isArray(data) ? data : []);
-                } else {
-                    setDepartments([]);
-                }
+                const [dRes, rRes, bkRes] = await Promise.all([
+                    fetch(`${apiUrl}/api/departments?floorId=${activeFloorId}`, { headers: authHeaders }),
+                    fetch(`${apiUrl}/api/rooms?floorId=${activeFloorId}`, { headers: authHeaders }),
+                    fetch(`${apiUrl}/api/bookings`, { headers: authHeaders })
+                ]);
+                
+                if (dRes.ok) setDepartments(await dRes.json());
+                if (rRes.ok) setRooms(await rRes.json());
+                if (bkRes.ok) setBookings(await bkRes.json());
+                
+                setSelectedRoom(null); 
             } catch (err) {
-                console.error("Failed to fetch departments", err);
                 setFetchError(`Network Error: ${err.message}`);
             } finally {
-                setIsLoading(prev => ({ ...prev, depts: false }));
+                setIsLoading(prev => ({ ...prev, data: false }));
             }
         };
-        fetchDepartments();
+        fetchFloorData();
     }, [activeFloorId, authHeaders, apiUrl]);
 
-    // Cascading Handlers
-    const handleBranchChange = (val) => {
-        setActiveBranchId(val);
-        setActiveBuildingId(null);
-        setActiveFloorId(null);
-    };
-
-    const handleBuildingChange = (val) => {
-        setActiveBuildingId(val);
-        setActiveFloorId(null);
-    };
-
-    const handleFloorChange = (val) => {
-        setActiveFloorId(val);
-    };
+    const handleBranchChange = (val) => { setActiveBranchId(val); setActiveBuildingId(null); setActiveFloorId(null); };
+    const handleBuildingChange = (val) => { setActiveBuildingId(val); setActiveFloorId(null); };
+    const handleFloorChange = (val) => { setActiveFloorId(val); };
 
     const filteredDepartments = departments.filter(d => 
         d.department_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         d.description?.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    // Determine current progression step for prompt
+    const getRoomBookings = (roomId) => bookings.filter(b => b.room_id === roomId && new Date(b.start_time).toISOString().split('T')[0] === selectedDate);
+    const getDepartmentsForRoom = (room) => (room.room_type === 'office' || room.room_type === 'workspace') ? departments.filter(d => d.floor_id === room.floor_id) : [];
+
+    const isRoomCurrentlyOccupied = (roomId) => {
+        // Evaluate if the room has any booking covering 10:00 AM (mocked current view hour for layout)
+        const roomBookings = getRoomBookings(roomId);
+        const checkHour = 10.5; // Checking middle of 10-11 for occupancy
+        return roomBookings.some(b => {
+            const start = new Date(b.start_time).getUTCHours();
+            const end = new Date(b.end_time).getUTCHours();
+            return checkHour >= start && checkHour <= end;
+        });
+    };
+
+    const handleQuickBook = async () => {
+        if (!selectedRoom) return;
+        setIsBookingLoading(true); setBookingSuccess(null); setFetchError(null);
+
+        const start = `${selectedDate}T10:00:00.000Z`;
+        const end = `${selectedDate}T11:00:00.000Z`;
+
+        try {
+            const res = await fetch(`${apiUrl}/api/bookings`, {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({
+                    room_id: selectedRoom.room_id, 
+                    employee_id: user?.id || 1, 
+                    start_time: start, 
+                    end_time: end, 
+                    purpose: bookingPurpose
+                })
+            });
+
+            if (res.ok) {
+                const newBooking = await res.json();
+                setBookings(prev => [...prev, newBooking]);
+                setBookingSuccess(needsApproval ? "Space requested! Pending manager approval." : "Space successfully booked!");
+                setTimeout(() => setBookingSuccess(null), 4000);
+            } else throw new Error("Failed to book space");
+        } catch (err) {
+            setFetchError(err.message);
+        } finally {
+            setIsBookingLoading(false);
+        }
+    };
+
+    const getBookingStyle = (start, end) => {
+        const startDate = new Date(start); const endDate = new Date(end);
+        const startHour = startDate.getUTCHours() + (startDate.getUTCMinutes() / 60);
+        const endHour = endDate.getUTCHours() + (endDate.getUTCMinutes() / 60);
+        
+        const timelineStart = 9; const timelineEnd = 18; const duration = timelineEnd - timelineStart;
+        const clampedStart = Math.max(timelineStart, Math.min(startHour, timelineEnd));
+        const clampedEnd = Math.max(timelineStart, Math.min(endHour, timelineEnd));
+
+        const leftPct = ((clampedStart - timelineStart) / duration) * 100;
+        const widthPct = ((clampedEnd - clampedStart) / duration) * 100;
+
+        return { left: `${leftPct}%`, width: `${widthPct}%`, display: widthPct > 0 ? 'block' : 'none' };
+    };
+
     const currentStep = !activeBranchId ? 1 : !activeBuildingId ? 2 : !activeFloorId ? 3 : 4;
 
     return (
-        <div className={`min-h-[calc(100vh-4rem)] -m-8 transition-colors duration-500 font-sans selection:bg-indigo-500/30 overflow-x-hidden relative ${
+        <div className={`min-h-[calc(100vh-4rem)] -m-4 sm:-m-6 lg:-m-8 transition-colors duration-500 font-sans selection:bg-indigo-500/30 overflow-x-hidden relative ${
             isDark ? 'bg-[#030712] text-slate-100' : 'bg-slate-50 text-slate-900'
         }`}>
-            
             {/* Cinematic Background Elements */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                <div className={`absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full blur-[150px] transition-colors duration-1000 ${isDark ? 'bg-indigo-900/20' : 'bg-indigo-300/30'}`} />
-                <div className={`absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] rounded-full blur-[150px] transition-colors duration-1000 ${isDark ? 'bg-blue-900/10' : 'bg-blue-200/40'}`} />
-                <div className={`absolute top-[30%] left-[50%] w-[40%] h-[40%] rounded-full blur-[120px] transition-colors duration-1000 ${isDark ? 'bg-emerald-900/10' : 'bg-emerald-200/30'}`} />
-                {/* Grid Overlay */}
-                <div className={`absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMTUwLCAxNTAsIDE1MCwgMC4xKSIvPjwvc3ZnPg==')] opacity-[0.3] dark:opacity-[0.1]`} />
+                <div className={`absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full blur-[100px] sm:blur-[150px] transition-colors duration-1000 ${isDark ? 'bg-indigo-900/20' : 'bg-indigo-300/30'}`} />
+                <div className={`absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] rounded-full blur-[100px] sm:blur-[150px] transition-colors duration-1000 ${isDark ? 'bg-blue-900/10' : 'bg-blue-200/40'}`} />
+                <div className={`absolute top-[30%] left-[50%] w-[40%] h-[40%] rounded-full blur-[80px] sm:blur-[120px] transition-colors duration-1000 ${isDark ? 'bg-emerald-900/10' : 'bg-emerald-200/30'}`} />
+                <div className={`absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMTUwLCAxNTAsIDE1MCwgMC4xKSIvPjwvc3ZnPg==')] opacity-[0.2] dark:opacity-[0.1]`} />
             </div>
 
             <div className="max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-10 relative z-10 flex flex-col h-full">
                 
                 {/* Header & Progressive Navigation */}
-                <div className="mb-10 lg:mb-16">
-                    <div className="mb-8">
-                        <h1 className={`text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-3 flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            <Activity className="w-8 h-8 sm:w-12 sm:h-12 mr-4 text-indigo-500 shrink-0" /> 
-                            Operations Center
-                        </h1>
-                        <p className={`text-base max-w-2xl ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Navigate through your organizational hierarchy to monitor live departmental telemetry and spatial allocation.
-                        </p>
+                <div className="mb-6 sm:mb-10">
+                    <div className="mb-6 sm:mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                        <div>
+                            <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-2 sm:mb-3 flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                <Activity className="w-6 h-6 sm:w-10 sm:h-10 lg:w-12 lg:h-12 mr-3 sm:mr-4 text-indigo-500 shrink-0" /> 
+                                Operations Center
+                            </h1>
+                            <p className={`text-xs sm:text-base max-w-2xl ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                Navigate through your organizational hierarchy to monitor telemetry and manage spatial allocation.
+                            </p>
+                        </div>
                     </div>
 
-                    {/* Network Error Alert */}
+                    {/* Alerts */}
                     <AnimatePresence>
                         {fetchError && (
-                            <motion.div 
-                                initial={{ opacity: 0, y: -10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                className="mb-6 p-4 rounded-2xl flex items-start gap-3 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400"
+                            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
+                                className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-2xl flex items-start gap-3 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400"
                             >
-                                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                                <div className="text-sm font-medium">{fetchError}</div>
+                                <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />
+                                <div className="text-xs sm:text-sm font-medium">{fetchError}</div>
+                            </motion.div>
+                        )}
+                        {bookingSuccess && (
+                            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                                className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-2xl flex items-start gap-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                            >
+                                <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />
+                                <div className="text-xs sm:text-sm font-medium">{bookingSuccess}</div>
                             </motion.div>
                         )}
                     </AnimatePresence>
 
                     {/* Progressive Breadcrumb Selectors */}
-                    <motion.div layout className="flex flex-col md:flex-row gap-4 md:gap-2 items-start md:items-center bg-transparent">
+                    <motion.div layout className="flex flex-col lg:flex-row gap-3 lg:gap-2 items-start lg:items-center bg-transparent">
                         <SelectorNode 
                             icon={MapPin} step={1} label="Region / Branch" 
                             options={branches.map(b => ({ id: b.branch_id, label: b.branch_name }))}
@@ -484,10 +525,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                                     <Connector isDark={isDark} key="c2" />
                                     <SelectorNode 
                                         key="step3" icon={Layers} step={3} label="Floor Level" 
-                                        options={floors.map(f => ({ 
-                                            id: f.id, 
-                                            label: f.name || `Floor ${f.floor_number}` 
-                                        }))}
+                                        options={floors.map(f => ({ id: f.id, label: f.name || `Floor ${f.floor_number}` }))}
                                         value={activeFloorId} onChange={handleFloorChange}
                                         isDark={isDark} isLoading={isLoading.floors}
                                     />
@@ -498,84 +536,390 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                 </div>
 
                 {/* Main Content Area */}
-                <div className="flex-grow">
+                <div className="flex-grow mt-4 sm:mt-6">
                     <AnimatePresence mode="wait">
                         {currentStep < 4 ? (
                             <DynamicPrompt key={`prompt-${currentStep}`} step={currentStep} isDark={isDark} />
-                        ) : isLoading.depts ? (
+                        ) : isLoading.data ? (
                             <motion.div 
                                 key="loading"
                                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                                className="flex flex-col items-center justify-center py-32"
+                                className="flex flex-col items-center justify-center py-20 sm:py-32"
                             >
                                 <div className="relative">
                                     <div className="absolute inset-0 blur-xl bg-indigo-500/30 rounded-full animate-pulse" />
-                                    <Loader2 className="relative w-12 h-12 animate-spin text-indigo-500 mb-6" />
+                                    <Loader2 className="relative w-10 h-10 sm:w-12 sm:h-12 animate-spin text-indigo-500 mb-4 sm:mb-6" />
                                 </div>
-                                <p className={`text-sm tracking-[0.2em] uppercase font-black ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>
+                                <p className={`text-xs sm:text-sm tracking-[0.2em] uppercase font-black ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>
                                     Connecting to Data Stream...
                                 </p>
                             </motion.div>
                         ) : (
                             <motion.div key="data" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.5 }}>
                                 
-                                {/* Dashboard Toolbar */}
-                                <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8 p-4 sm:p-6 rounded-[2rem] border backdrop-blur-md shadow-xl ${
-                                    isDark ? 'bg-white/[0.02] border-white/5' : 'bg-white/60 border-slate-200'
-                                }`}>
-                                    <div>
-                                        <h2 className={`text-2xl font-black flex items-center mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                                            <DoorOpen className="w-6 h-6 mr-3 text-emerald-500" />
-                                            Active Departments
-                                        </h2>
-                                        <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                            Displaying data for <span className={isDark ? 'text-white' : 'text-slate-900'}>
-                                                {floors.find(f => String(f.id) === String(activeFloorId))?.name || `Floor ${activeFloorId}`}
-                                            </span>
-                                        </p>
-                                    </div>
-                                    
-                                    <div className="relative w-full lg:w-80 group">
-                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                            <Search className={`h-5 w-5 transition-colors ${isDark ? 'text-slate-400 group-focus-within:text-indigo-400' : 'text-slate-400 group-focus-within:text-indigo-500'}`} />
-                                        </div>
-                                        <input
-                                            type="text"
-                                            placeholder="Search by name or description..."
-                                            value={searchQuery}
-                                            onChange={(e) => setSearchQuery(e.target.value)}
-                                            className={`w-full pl-12 pr-4 py-3.5 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all shadow-sm
-                                                ${isDark 
-                                                    ? 'bg-slate-900/50 border border-white/10 text-white placeholder-slate-500 focus:border-indigo-500 hover:border-white/20' 
-                                                    : 'bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:border-indigo-500 hover:border-slate-300'
-                                                }`}
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Departments Grid */}
-                                {filteredDepartments.length > 0 ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6 pb-20">
-                                        <AnimatePresence mode="popLayout">
-                                            {filteredDepartments.map((dept, idx) => (
-                                                <DepartmentCard key={dept.department_id || idx} department={dept} index={idx} isDark={isDark} />
-                                            ))}
-                                        </AnimatePresence>
-                                    </div>
-                                ) : (
-                                    <motion.div 
-                                        initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
-                                        className={`flex flex-col items-center justify-center py-24 sm:py-32 border-2 border-dashed rounded-[2.5rem] transition-colors ${
-                                            isDark ? 'border-white/10 bg-white/[0.01]' : 'border-slate-300 bg-slate-50/50'
+                                {/* Tabs */}
+                                <div className={`flex flex-col sm:flex-row items-center p-1.5 rounded-2xl sm:rounded-[1.25rem] w-full sm:w-fit mb-6 sm:mb-8 shadow-sm gap-1 sm:gap-0 ${isDark ? 'bg-slate-900/60 border border-slate-800' : 'bg-slate-200/50 border border-slate-300'}`}>
+                                    <button 
+                                        onClick={() => setActiveTab('space')} 
+                                        className={`w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                                            activeTab === 'space' 
+                                                ? (isDark ? 'bg-blue-600 text-white shadow-lg' : 'bg-white text-blue-700 shadow-md')
+                                                : (isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-300/50')
                                         }`}
                                     >
-                                        <Server className={`w-16 h-16 mb-5 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
-                                        <h3 className={`text-xl font-black mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                                            No Deployments Found
-                                        </h3>
-                                        <p className={`text-sm text-center max-w-sm px-4 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                                            There are currently no active departments allocated to this zone, or none match your search criteria.
-                                        </p>
+                                        <CalendarIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2" /> Space & Bookings
+                                    </button>
+                                    <button 
+                                        onClick={() => setActiveTab('departments')} 
+                                        className={`w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                                            activeTab === 'departments' 
+                                                ? (isDark ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white text-indigo-700 shadow-md')
+                                                : (isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-300/50')
+                                        }`}
+                                    >
+                                        <DoorOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2" /> Active Departments
+                                    </button>
+                                </div>
+
+                                {activeTab === 'space' ? (
+                                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pb-20">
+                                        
+                                        {/* Filters */}
+                                        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-6 sm:mb-8">
+                                            <div>
+                                                <h2 className={`text-xl sm:text-2xl font-black mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                    Space Management
+                                                </h2>
+                                                <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                    Manage availability and reservations for <span className={isDark ? 'text-white' : 'text-slate-900'}>
+                                                    {floors.find(f => String(f.id) === String(activeFloorId))?.name || `Floor ${activeFloorId}`}</span>.
+                                                </p>
+                                            </div>
+                                            
+                                            <div className="w-full md:w-auto">
+                                                <input 
+                                                    type="date" 
+                                                    value={selectedDate}
+                                                    onChange={(e) => setSelectedDate(e.target.value)}
+                                                    className={`w-full sm:w-auto px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border shadow-sm ${
+                                                        isDark ? 'bg-slate-900/80 border-slate-700 text-white [color-scheme:dark]' : 'bg-white border-slate-200 text-slate-900'
+                                                    }`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+                                            {/* Timeline Overview */}
+                                            <div className={`xl:col-span-3 rounded-[1.5rem] sm:rounded-[2rem] border overflow-hidden flex flex-col shadow-xl backdrop-blur-md ${isDark ? 'bg-slate-900/30 border-white/10' : 'bg-white border-slate-200'}`}>
+                                                <div className={`p-4 sm:p-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDark ? 'border-white/10' : 'border-slate-100'}`}>
+                                                    <h3 className={`text-base sm:text-lg font-bold flex items-center ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                                                        <Layers className="w-4 h-4 sm:w-5 sm:h-5 mr-2 text-indigo-500" /> Schedule Overview
+                                                    </h3>
+                                                    <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-[10px] sm:text-xs font-semibold">
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-emerald-500" /> Avail</div>
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-blue-500" /> Occupied/Booked</div>
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-red-500" /> Maint.</div>
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-indigo-500" /> Dedicated</div>
+                                                        {!canManageDedicated && <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-slate-500" /> Restricted</div>}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex-1 overflow-x-auto">
+                                                    <div className="min-w-[700px] sm:min-w-[800px]">
+                                                        {/* Timeline Headers */}
+                                                        <div className={`flex border-b pl-48 sm:pl-64 ${isDark ? 'border-white/5 bg-slate-900/50' : 'border-slate-100 bg-slate-50'}`}>
+                                                            {[9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => (
+                                                                <div key={h} className={`flex-1 py-2 sm:py-3 text-[10px] sm:text-xs font-bold text-center border-l ${isDark ? 'border-white/5 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                                                                    {h < 10 ? `0${h}` : h}:00
+                                                                </div>
+                                                            ))}
+                                                        </div>
+
+                                                        {/* Room Iteration */}
+                                                        {rooms.length === 0 ? (
+                                                            <div className="p-12 text-center text-slate-500 font-medium flex flex-col items-center">
+                                                                <Layers className="w-8 h-8 sm:w-10 sm:h-10 mb-3 opacity-30" />
+                                                                No spaces configured for this specific floor.
+                                                            </div>
+                                                        ) : (
+                                                            rooms.map((room) => {
+                                                                // Status Evaluation Logic
+                                                                const isOffice = room.room_type === 'office' || room.room_type === 'workspace';
+                                                                const isDedicatedRestricted = isOffice && !canManageDedicated;
+                                                                const isUnderMaintenance = room.status === 'under_maintenance';
+                                                                const roomBookings = getRoomBookings(room.room_id);
+                                                                const isOccupied = isRoomCurrentlyOccupied(room.room_id);
+                                                                const occupants = getDepartmentsForRoom(room);
+                                                                const isSelected = selectedRoom?.room_id === room.room_id;
+
+                                                                let statusColor = 'emerald-500';
+                                                                let statusBg = isDark ? 'bg-emerald-500/20' : 'bg-emerald-100';
+                                                                
+                                                                if (isUnderMaintenance) {
+                                                                    statusColor = 'red-500'; statusBg = isDark ? 'bg-red-500/20' : 'bg-red-100';
+                                                                } else if (isDedicatedRestricted) {
+                                                                    statusColor = 'slate-500'; statusBg = isDark ? 'bg-slate-500/20' : 'bg-slate-200';
+                                                                } else if (isOffice) {
+                                                                    statusColor = 'indigo-500'; statusBg = isDark ? 'bg-indigo-500/20' : 'bg-indigo-100';
+                                                                } else if (isOccupied) {
+                                                                    statusColor = 'blue-500'; statusBg = isDark ? 'bg-blue-500/20' : 'bg-blue-100';
+                                                                }
+
+                                                                return (
+                                                                    <div 
+                                                                        key={room.room_id} 
+                                                                        onClick={() => setSelectedRoom(room)}
+                                                                        className={`flex border-b relative group cursor-pointer transition-colors ${
+                                                                            isDark ? 'border-white/5 hover:bg-slate-800/50' : 'border-slate-100 hover:bg-slate-50'
+                                                                        } ${isSelected ? (isDark ? 'bg-blue-500/10' : 'bg-blue-50') : ''}`}
+                                                                    >
+                                                                        {/* Room Meta Info */}
+                                                                        <div className={`w-48 sm:w-64 p-3 sm:p-4 flex flex-col justify-center border-r z-10 shrink-0 ${isDark ? 'border-white/5 bg-slate-900/80' : 'border-slate-100 bg-white'}`}>
+                                                                            <div className="flex items-start justify-between">
+                                                                                <div className="flex items-center">
+                                                                                    <div className={`w-2 h-2 rounded-full mr-2 shrink-0 bg-${statusColor} shadow-[0_0_8px_currentColor] opacity-80`} />
+                                                                                    <h4 className={`text-xs sm:text-sm font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'} ${isDedicatedRestricted ? 'opacity-50' : ''}`}>
+                                                                                        {room.room_name}
+                                                                                    </h4>
+                                                                                </div>
+                                                                                {isDedicatedRestricted && <Lock className="w-3 h-3 text-slate-500 shrink-0 ml-1" />}
+                                                                            </div>
+                                                                            <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                                Cap: {room.capacity} • {room.room_code}
+                                                                            </p>
+                                                                            
+                                                                            {isOffice && occupants.length > 0 && (
+                                                                                <div className={`mt-2 flex flex-wrap gap-1 ${isDedicatedRestricted ? 'opacity-50' : ''}`}>
+                                                                                    {occupants.slice(0, 2).map(d => (
+                                                                                        <span key={d.department_id} className={`text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded font-bold uppercase truncate max-w-[80px] sm:max-w-[120px] ${isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
+                                                                                            {d.department_code || d.department_name}
+                                                                                        </span>
+                                                                                    ))}
+                                                                                    {occupants.length > 2 && <span className="text-[9px] sm:text-[10px] text-slate-400">+{occupants.length - 2}</span>}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+
+                                                                        {/* Timeline View */}
+                                                                        <div className="flex-1 relative min-h-[64px] sm:min-h-[72px]">
+                                                                            <div className="absolute inset-0 flex pointer-events-none">
+                                                                                {[9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => (
+                                                                                    <div key={h} className={`flex-1 border-l ${isDark ? 'border-white/5' : 'border-slate-100'}`} />
+                                                                                ))}
+                                                                            </div>
+
+                                                                            {isUnderMaintenance ? (
+                                                                                 <div className="absolute inset-y-2 inset-x-2 rounded-lg flex items-center justify-center border border-red-500/30 overflow-hidden">
+                                                                                     <div className="absolute inset-0 opacity-20 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,#ef4444_10px,#ef4444_20px)]" />
+                                                                                     <span className="relative text-[10px] sm:text-xs font-bold uppercase tracking-widest text-red-500">Under Maintenance</span>
+                                                                                 </div>
+                                                                            ) : isOffice ? (
+                                                                                <div className={`absolute inset-y-2 inset-x-2 rounded-lg flex items-center justify-center border border-dashed ${isDedicatedRestricted ? 'border-slate-600 bg-slate-500/5 text-slate-500' : (isDark ? 'border-indigo-700 bg-indigo-500/10 text-indigo-400' : 'border-indigo-300 bg-indigo-50/50 text-indigo-600')}`}>
+                                                                                    {isDedicatedRestricted && <Lock className="w-3.5 h-3.5 mr-1.5" />}
+                                                                                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">
+                                                                                        {isDedicatedRestricted ? 'Dedicated - Unavailable' : 'Dedicated Space - Admin Access'}
+                                                                                    </span>
+                                                                                </div>
+                                                                            ) : (
+                                                                                roomBookings.map(b => (
+                                                                                    <div 
+                                                                                        key={b.booking_id} 
+                                                                                        style={getBookingStyle(b.start_time, b.end_time)} 
+                                                                                        className={`absolute top-2.5 bottom-2.5 sm:top-3 sm:bottom-3 rounded-md px-2 sm:px-3 py-1 sm:py-1.5 overflow-hidden flex flex-col justify-center shadow-sm cursor-default hover:opacity-90 ${
+                                                                                            b.status === 'completed' 
+                                                                                                ? (isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-300 text-slate-700')
+                                                                                                : b.status === 'pending'
+                                                                                                    ? 'bg-amber-500 text-white'
+                                                                                                    : 'bg-blue-600 text-white' 
+                                                                                        }`}
+                                                                                    >
+                                                                                        <span className="text-[9px] sm:text-[11px] font-bold truncate leading-tight">{b.purpose}</span>
+                                                                                    </div>
+                                                                                ))
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Action Sidebar / Details Panel */}
+                                            <div className="flex flex-col gap-6">
+                                                <AnimatePresence mode="wait">
+                                                    {selectedRoom ? (
+                                                        <motion.div 
+                                                            key="selected-room"
+                                                            initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
+                                                            className={`p-5 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] border shadow-xl backdrop-blur-md ${isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white border-slate-200'}`}
+                                                        >
+                                                            {(() => {
+                                                                const isOffice = selectedRoom.room_type === 'office' || selectedRoom.room_type === 'workspace';
+                                                                const isRestricted = isOffice && !canManageDedicated;
+                                                                const isMaint = selectedRoom.status === 'under_maintenance';
+                                                                const isOccupied = isRoomCurrentlyOccupied(selectedRoom.room_id);
+                                                                
+                                                                let badgeConfig = { label: 'Available Now', color: 'emerald', dot: 'bg-emerald-500' };
+                                                                if (isMaint) badgeConfig = { label: 'Maintenance', color: 'red', dot: 'bg-red-500' };
+                                                                else if (isRestricted) badgeConfig = { label: 'Restricted', color: 'slate', dot: 'bg-slate-500' };
+                                                                else if (isOffice) badgeConfig = { label: 'Dedicated', color: 'indigo', dot: 'bg-indigo-500' };
+                                                                else if (isOccupied) badgeConfig = { label: 'Occupied', color: 'blue', dot: 'bg-blue-500' };
+
+                                                                return (
+                                                                    <>
+                                                                        <div className="flex justify-between items-start mb-3 sm:mb-4">
+                                                                            <span className={`px-2 sm:px-2.5 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase flex items-center border ${
+                                                                                isDark ? `bg-${badgeConfig.color}-500/10 border-${badgeConfig.color}-500/30 text-${badgeConfig.color}-400` 
+                                                                                       : `bg-${badgeConfig.color}-50 border-${badgeConfig.color}-200 text-${badgeConfig.color}-700`
+                                                                            }`}>
+                                                                                <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${badgeConfig.dot}`} />
+                                                                                {badgeConfig.label}
+                                                                            </span>
+                                                                        </div>
+                                                                        
+                                                                        <h3 className={`text-lg sm:text-xl font-black mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedRoom.room_name}</h3>
+                                                                        <p className={`text-xs sm:text-sm mb-5 sm:mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                            Floor {selectedRoom.floor_number || activeFloorId} • {buildings.find(b => String(b.building_id) === String(activeBuildingId))?.building_name}
+                                                                        </p>
+
+                                                                        <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-5 sm:mb-6">
+                                                                            <div className={`p-2.5 sm:p-3 rounded-xl border ${isDark ? 'bg-slate-800/50 border-white/5' : 'bg-slate-50 border-slate-200'}`}>
+                                                                                <div className={`text-[9px] sm:text-[10px] font-bold uppercase mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Capacity</div>
+                                                                                <div className={`text-sm sm:text-base font-bold flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                                                    <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5" /> {selectedRoom.capacity}
+                                                                                </div>
+                                                                            </div>
+                                                                            <div className={`p-2.5 sm:p-3 rounded-xl border ${isDark ? 'bg-slate-800/50 border-white/5' : 'bg-slate-50 border-slate-200'}`}>
+                                                                                <div className={`text-[9px] sm:text-[10px] font-bold uppercase mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Temp</div>
+                                                                                <div className={`text-sm sm:text-base font-bold flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                                                    <Thermometer className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5" /> 21°C
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div className="mb-5 sm:mb-6">
+                                                                            <div className={`text-[10px] sm:text-xs font-bold mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Amenities</div>
+                                                                            <div className="flex gap-1.5 sm:gap-2 flex-wrap">
+                                                                                <span className={`px-2 py-1 rounded text-[9px] sm:text-[11px] font-semibold flex items-center border ${isDark ? 'bg-slate-800 border-white/5 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                                                                    <Monitor className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-1" /> Display
+                                                                                </span>
+                                                                                <span className={`px-2 py-1 rounded text-[9px] sm:text-[11px] font-semibold flex items-center border ${isDark ? 'bg-slate-800 border-white/5 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                                                                    <Wifi className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-1" /> Wi-Fi
+                                                                                </span>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div className="mb-4">
+                                                                            <label className={`text-[10px] sm:text-xs font-bold mb-1.5 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Meeting Purpose</label>
+                                                                            <input 
+                                                                                type="text" 
+                                                                                value={bookingPurpose}
+                                                                                onChange={(e) => setBookingPurpose(e.target.value)}
+                                                                                placeholder="e.g. Sync"
+                                                                                disabled={isRestricted || isMaint}
+                                                                                className={`w-full px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                                                                                    isRestricted || isMaint 
+                                                                                        ? (isDark ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed')
+                                                                                        : (isDark ? 'bg-slate-900/50 border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900')
+                                                                                }`}
+                                                                            />
+                                                                        </div>
+
+                                                                        <button 
+                                                                            onClick={handleQuickBook}
+                                                                            disabled={isBookingLoading || isRestricted || isMaint}
+                                                                            className={`w-full py-3 sm:py-3.5 rounded-xl font-bold text-xs sm:text-sm border-2 transition-all flex items-center justify-center ${
+                                                                                (isRestricted || isMaint)
+                                                                                    ? 'border-slate-300 text-slate-400 cursor-not-allowed bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500'
+                                                                                    : (isDark 
+                                                                                        ? (needsApproval ? 'border-indigo-500 text-indigo-400 hover:bg-indigo-500/10' : 'border-blue-500 text-blue-400 hover:bg-blue-500/10')
+                                                                                        : (needsApproval ? 'border-indigo-600 text-indigo-700 hover:bg-indigo-50' : 'border-blue-600 text-blue-700 hover:bg-blue-50'))
+                                                                            }`}
+                                                                        >
+                                                                            {isBookingLoading ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" /> : 
+                                                                                isRestricted ? 'Restricted Access' :
+                                                                                isMaint ? 'Under Maintenance' :
+                                                                                (needsApproval ? 'Request Space (Requires Approval)' : 'Quick Book (Auto-Confirm)')
+                                                                            }
+                                                                        </button>
+                                                                    </>
+                                                                );
+                                                            })()}
+                                                        </motion.div>
+                                                    ) : (
+                                                        <motion.div 
+                                                            key="my-upcoming"
+                                                            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                                            className={`p-6 rounded-[1.5rem] sm:rounded-[2rem] border shadow-xl backdrop-blur-md flex flex-col justify-center items-center h-full min-h-[250px] sm:min-h-[300px] text-center ${isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white border-slate-200'}`}
+                                                        >
+                                                            <CalendarIcon className={`w-10 h-10 sm:w-12 sm:h-12 mb-4 opacity-50 ${isDark ? 'text-blue-400' : 'text-blue-500'}`} />
+                                                            <h3 className={`text-base sm:text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>Select a Space</h3>
+                                                            <p className={`text-xs sm:text-sm max-w-[200px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                Click on any available room in the timeline to view details and book.
+                                                            </p>
+                                                        </motion.div>
+                                                    )}
+                                                </AnimatePresence>
+                                            </div>
+                                        </div>
+                                    </motion.div>
+                                ) : (
+                                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pb-20">
+                                        <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 mb-6 sm:mb-8 p-4 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] border backdrop-blur-md shadow-xl ${
+                                            isDark ? 'bg-white/[0.02] border-white/5' : 'bg-white/60 border-slate-200'
+                                        }`}>
+                                            <div>
+                                                <h2 className={`text-xl sm:text-2xl font-black mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                    Active Departments
+                                                </h2>
+                                                <p className={`text-xs sm:text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                    Viewing assignments for <span className={isDark ? 'text-white' : 'text-slate-900'}>
+                                                        {floors.find(f => String(f.id) === String(activeFloorId))?.name || `Floor ${activeFloorId}`}
+                                                    </span>
+                                                </p>
+                                            </div>
+                                            
+                                            <div className="relative w-full lg:w-80 group">
+                                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                                    <Search className={`h-4 w-4 sm:h-5 sm:w-5 transition-colors ${isDark ? 'text-slate-400 group-focus-within:text-indigo-400' : 'text-slate-400 group-focus-within:text-indigo-500'}`} />
+                                                </div>
+                                                <input
+                                                    type="text"
+                                                    placeholder="Search..."
+                                                    value={searchQuery}
+                                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                                    className={`w-full pl-10 sm:pl-12 pr-4 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all shadow-sm
+                                                        ${isDark 
+                                                            ? 'bg-slate-900/50 border border-white/10 text-white placeholder-slate-500 focus:border-indigo-500 hover:border-white/20' 
+                                                            : 'bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:border-indigo-500 hover:border-slate-300'
+                                                        }`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {filteredDepartments.length > 0 ? (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 md:gap-6">
+                                                <AnimatePresence mode="popLayout">
+                                                    {filteredDepartments.map((dept, idx) => (
+                                                        <DepartmentCard key={dept.department_id || idx} department={dept} index={idx} isDark={isDark} />
+                                                    ))}
+                                                </AnimatePresence>
+                                            </div>
+                                        ) : (
+                                            <motion.div 
+                                                initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
+                                                className={`flex flex-col items-center justify-center py-20 sm:py-32 border-2 border-dashed rounded-[2rem] sm:rounded-[2.5rem] transition-colors ${
+                                                    isDark ? 'border-white/10 bg-white/[0.01]' : 'border-slate-300 bg-slate-50/50'
+                                                }`}
+                                            >
+                                                <Server className={`w-12 h-12 sm:w-16 sm:h-16 mb-4 sm:mb-5 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
+                                                <h3 className={`text-lg sm:text-xl font-black mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                                                    No Deployments Found
+                                                </h3>
+                                            </motion.div>
+                                        )}
                                     </motion.div>
                                 )}
                             </motion.div>
@@ -587,6 +931,13 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
             <style dangerouslySetInnerHTML={{__html: `
                 @keyframes shimmer {
                     100% { transform: translateX(100%); }
+                }
+                .scrollbar-hide::-webkit-scrollbar {
+                    display: none;
+                }
+                .scrollbar-hide {
+                    -ms-overflow-style: none;
+                    scrollbar-width: none;
                 }
             `}} />
         </div>
