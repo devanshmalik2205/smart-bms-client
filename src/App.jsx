@@ -12,6 +12,16 @@ import BranchManagement from './components/BranchManagement';
 import EmployeeManagement, { initialEmployees } from './components/EmployeeManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
 import ParkingUtilizationAnalytics from './components/ParkingUtilizationAnalytics';
+import MessagingSystem from './components/MessagingSystem';
+import BuildingManagement from './components/BuildingManagement'; // Replaced FloorManagement
+import EmployeeManagement from './components/EmployeeManagement';
+import RoleBasedAccessControl from './components/RoleBasedAccessControl';
+import AttendanceManagement from './components/AttendanceManagement';
+import LeaveManagement from './components/LeaveManagement';
+import PayrollManagement from './components/PayrollManagement';
+import { BranchProvider } from './context/BranchContext';
+import { fetchWorkforcePermissions, hasWorkforceAccess } from './config/workforceConfig';
+import NotificationCenter from './components/NotificationCenter';
 
 const EMPLOYEE_MANAGEMENT_PATH = '/workforce/employee-management';
 
@@ -395,12 +405,46 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
     setActiveFeature(null);
   };
 
+    const renderFeature = () => {
+        switch (activeFeature) {
+            case 'Organization Management':
+                return <OrganizationManagement user={user} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
+            case 'Building Management':
+                return <BuildingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
+            case 'Employee Management':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Role-Based Access Control (RBAC)':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Attendance Management':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Leave Management':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Payroll Management':
+                return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Smart Parking Management':
+                return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Messaging System':
+                return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
+            case 'Notification Center':
+                return (
+                    <NotificationCenter
+                        user={user}
+                        isDark={isDark}
+                        onClose={handleBackFromFeature}
+                        onUnreadCountChange={setUnreadNotifCount}
+                        fullPage={true}
+                    />
+                );
+            default:
+                return fallbackFeatureView();
+        }
+    };
   // --- SCALABLE FEATURE ROUTER ---
   const renderFeature = () => {
     switch (activeFeature) {
       case 'Organization Management':
         return <OrganizationManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
-      
+
       // Hook up the new Branch Management Module!
       case 'Branch Management':
         return <BranchManagement user={user} onBack={() => setActiveFeature(null)} isDark={isDark} />;
@@ -414,7 +458,7 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
             setEmployees={setEmployeeRows}
           />
         );
-        
+
       case 'Building Management':
         return fallbackFeatureView();
       case 'Smart Parking Management':
