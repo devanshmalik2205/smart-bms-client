@@ -278,6 +278,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
     
     // Initial loading states, we suppress loader for silent real-time updates
     const [isLoading, setIsLoading] = useState({ branches: true, buildings: false, floors: false, data: false });
+    const [loadedFloorId, setLoadedFloorId] = useState(null);
     
     const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
     const [selectedRoom, setSelectedRoom] = useState(null);
@@ -288,7 +289,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
     // QR Features State
     const [showQRModal, setShowQRModal] = useState(false);
     const [showScannerModal, setShowScannerModal] = useState(false);
-    const [pendingScannedRoomId, setPendingScannedRoomId] = useState(null);
+    const [pendingScannedRoom, setPendingScannedRoom] = useState(null);
     const [scannerError, setScannerError] = useState(null);
 
     const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
@@ -359,8 +360,8 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
     // Real-time polling for Floor Data
     useEffect(() => {
         if (!activeFloorId) { 
-            setDepartments([]); setRooms([]); setBookings([]); 
-            if (!pendingScannedRoomId) setSelectedRoom(null); 
+            setDepartments([]); setRooms([]); setBookings([]); setLoadedFloorId(null);
+            if (!pendingScannedRoom) setSelectedRoom(null); 
             return; 
         }
         
@@ -378,7 +379,10 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                 if (!isMounted) return;
 
                 if (dRes.ok) setDepartments(await dRes.json());
-                if (rRes.ok) setRooms(await rRes.json());
+                if (rRes.ok) {
+                    setRooms(await rRes.json());
+                    setLoadedFloorId(activeFloorId);
+                }
                 if (bkRes.ok) setBookings(await bkRes.json());
                 
             } catch (err) {
@@ -399,22 +403,22 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
             isMounted = false;
             clearInterval(intervalId);
         };
-    }, [activeFloorId, authHeaders, apiUrl, pendingScannedRoomId]);
+    }, [activeFloorId, authHeaders, apiUrl, pendingScannedRoom]);
 
     // Process pending scanned room once rooms are loaded
     useEffect(() => {
-        if (pendingScannedRoomId && rooms.length > 0) {
-            const room = rooms.find(r => String(r.room_id) === String(pendingScannedRoomId));
+        if (pendingScannedRoom && String(loadedFloorId) === String(pendingScannedRoom.floor)) {
+            const room = rooms.find(r => String(r.room_id) === String(pendingScannedRoom.id));
             if (room) {
                 setSelectedRoom(room);
                 setActiveTab('space');
-                setPendingScannedRoomId(null);
-            } else if (!isLoading.data) {
+                setPendingScannedRoom(null);
+            } else {
                 setFetchError("The scanned room does not exist on this floor.");
-                setPendingScannedRoomId(null);
+                setPendingScannedRoom(null);
             }
         }
-    }, [rooms, pendingScannedRoomId, isLoading.data]);
+    }, [rooms, pendingScannedRoom, loadedFloorId]);
 
     // HTML5 QR Code Scanner Script Loader and Initialization
     useEffect(() => {
@@ -459,7 +463,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                                         if (data.building) setActiveBuildingId(data.building);
                                         if (data.floor) setActiveFloorId(data.floor);
                                         
-                                        setPendingScannedRoomId(data.id);
+                                        setPendingScannedRoom({ id: data.id, floor: data.floor });
                                         setSelectedDate(new Date().toISOString().split('T')[0]); // Default to today
                                         setBookingSuccess("QR Validated! Room selected for instant booking.");
                                         setTimeout(() => setBookingSuccess(null), 4000);
@@ -505,9 +509,9 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
     }, [showScannerModal]);
 
 
-    const handleBranchChange = (val) => { setActiveBranchId(val); setActiveBuildingId(null); setActiveFloorId(null); setSelectedRoom(null); };
-    const handleBuildingChange = (val) => { setActiveBuildingId(val); setActiveFloorId(null); setSelectedRoom(null); };
-    const handleFloorChange = (val) => { setActiveFloorId(val); setSelectedRoom(null); };
+    const handleBranchChange = (val) => { setActiveBranchId(val); setActiveBuildingId(null); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); };
+    const handleBuildingChange = (val) => { setActiveBuildingId(val); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); };
+    const handleFloorChange = (val) => { setActiveFloorId(val); setSelectedRoom(null); setPendingScannedRoom(null); };
 
     const filteredDepartments = departments.filter(d => 
         d.department_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -575,11 +579,23 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
         return { left: `${leftPct}%`, width: `${widthPct}%`, display: widthPct > 0 ? 'block' : 'none' };
     };
 
+    const currentQrUrl = useMemo(() => {
+        if (!selectedRoom) return '';
+        const qrDataObj = {
+            type: 'room', 
+            id: selectedRoom.room_id, 
+            floor: activeFloorId, 
+            building: activeBuildingId, 
+            branch: activeBranchId
+        };
+        const qrDataStr = encodeURIComponent(JSON.stringify(qrDataObj));
+        return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${qrDataStr}`;
+    }, [selectedRoom, activeFloorId, activeBuildingId, activeBranchId]);
+
     const handleDownloadQR = async () => {
-        const img = document.getElementById('room-qr-image');
-        if (!img) return;
+        if (!currentQrUrl) return;
         try {
-            const response = await fetch(img.src);
+            const response = await fetch(currentQrUrl);
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -595,8 +611,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
     };
 
     const handlePrintQR = () => {
-         const img = document.getElementById('room-qr-image');
-         if (!img) return;
+         if (!currentQrUrl) return;
          const printWin = window.open('', '_blank');
          printWin.document.write(`
              <html>
@@ -604,7 +619,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                  <body style="display:flex; flex-direction:column; justify-content:center; align-items:center; height:100vh; margin:0; font-family:sans-serif;">
                      <h1 style="margin-bottom: 5px;">${selectedRoom.room_name}</h1>
                      <h3 style="margin-top: 0; color: #555;">Room Code: ${selectedRoom.room_code}</h3>
-                     <img src="${img.src}" style="width:350px; height:350px; margin: 20px 0;" />
+                     <img src="${currentQrUrl}" style="width:350px; height:350px; margin: 20px 0;" />
                      <p style="font-size: 1.2rem; max-width: 400px; text-align: center;">Scan this QR code using the Smart BMS Portal to instantly book or view space availability.</p>
                  </body>
              </html>
@@ -937,16 +952,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                                                                 else if (isOffice) badgeConfig = { label: 'Dedicated', color: 'indigo', dot: 'bg-indigo-500' };
                                                                 else if (isOccupied) badgeConfig = { label: 'Occupied', color: 'blue', dot: 'bg-blue-500' };
 
-                                                                const qrDataObj = {
-                                                                    type: 'room', 
-                                                                    id: selectedRoom.room_id, 
-                                                                    floor: activeFloorId, 
-                                                                    building: activeBuildingId, 
-                                                                    branch: activeBranchId
-                                                                };
-                                                                const qrDataStr = encodeURIComponent(JSON.stringify(qrDataObj));
-                                                                const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${qrDataStr}`;
-
                                                                 return (
                                                                     <>
                                                                         <div className="flex justify-between items-start mb-3 sm:mb-4">
@@ -1036,9 +1041,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                                                                                 (needsApproval ? 'Request Space (Requires Approval)' : 'Instant Book (Auto-Confirm)')
                                                                             }
                                                                         </button>
-
-                                                                        {/* Hidden Image for QR download/print logic */}
-                                                                        <img id="room-qr-image" src={qrApiUrl} style={{display: 'none'}} alt="hidden qr" />
                                                                     </>
                                                                 );
                                                             })()}
@@ -1157,7 +1159,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                             
                             <div className="bg-white p-4 rounded-2xl flex justify-center mb-6 mx-auto shadow-inner border border-slate-200" style={{ width: 'fit-content' }}>
                                  <img
-                                     src={document.getElementById('room-qr-image')?.src}
+                                     src={currentQrUrl}
                                      alt="Room QR"
                                      className="w-48 h-48 rounded-lg"
                                  />
