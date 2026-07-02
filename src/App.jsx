@@ -17,6 +17,7 @@ import LeaveManagement from './components/LeaveManagement';
 import PayrollManagement from './components/PayrollManagement';
 import NotificationCenter from './components/NotificationCenter';
 import KnowledgeBase from './components/KnowledgeBase';
+import ParkingUtilizationAnalytics from './components/ParkingUtilizationAnalytics';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
@@ -407,6 +408,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             case 'Leave Management':
             case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Smart Parking Management':         return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Parking Utilization Analytics':    return <ParkingUtilizationAnalytics onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Messaging System':                 return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
             case 'Notification Center':              return <NotificationCenter user={user} isDark={isDark} onClose={handleBackFromFeature} onUnreadCountChange={setUnreadNotifCount} fullPage={true} />;
             case 'Knowledge Base':                   return <KnowledgeBase user={user} isDark={isDark} />;
