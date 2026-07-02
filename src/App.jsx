@@ -168,7 +168,7 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
     };
 
     return (
-        <div className={`h-screen w-full overflow-hidden flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans transition-colors duration-300 ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
+        <div className={`h-screen w-full overflow-hidden flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans transition-colors duration-300 ${isDark ? 'bg-[#030712]' : 'bg-slate-100'}`}>
             <style>{`
                 @keyframes cubeUp { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
                 @keyframes cubeDown { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(12px); } }
@@ -179,56 +179,130 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                 .cube-anim-right { animation: cubeIsoRight 5s ease-in-out infinite; }
                 .cube-anim-left { animation: cubeIsoLeft 5.5s ease-in-out infinite; }
             `}</style>
-            <div className={`rounded-[2rem] shadow-2xl w-full max-w-6xl h-full max-h-[750px] flex flex-col md:flex-row overflow-hidden border relative transition-colors duration-300 ${isDark ? 'bg-slate-900 shadow-black/60 border-slate-800' : 'bg-white shadow-slate-300/50 border-slate-200'}`}>
-                <div className={`w-full md:w-5/12 p-8 md:p-12 lg:p-16 flex flex-col justify-center relative z-10 overflow-y-auto transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
-                    <div className="flex items-center mb-8 lg:mb-10">
-                        <button onClick={toggleTheme} className={`p-2.5 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 border ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 border-slate-700' : 'bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200 border-transparent'}`} aria-label="Toggle Dark Mode">
-                            {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            
+            <div className={`rounded-[2rem] w-full max-w-5xl h-[600px] flex flex-col md:flex-row overflow-hidden border relative transition-colors duration-300 ${isDark ? 'bg-[#0F1623] shadow-2xl shadow-black/80 border-slate-800' : 'bg-white shadow-2xl shadow-slate-300/50 border-slate-200'}`}>
+                
+                {/* Left Form Pane */}
+                <div className={`w-full md:w-5/12 p-10 md:p-12 flex flex-col justify-center relative z-10 transition-colors duration-300 ${isDark ? 'bg-[#0B121E]' : 'bg-white'}`}>
+                    
+                    {/* Theme Toggle */}
+                    <div className="absolute top-8 left-10">
+                        <button type="button" onClick={toggleTheme} className={`p-2 rounded-full border transition-all ${isDark ? 'border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800' : 'border-slate-300 text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`} aria-label="Toggle Dark Mode">
+                            {isDark ? <Sun size={16} /> : <Moon size={16} />}
                         </button>
                     </div>
-                    <h1 className={`text-[2rem] lg:text-[2.25rem] leading-[1.15] font-extrabold tracking-tight mb-8 lg:mb-10 transition-colors duration-300 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        Sign in to Smart BMS Dashboard
-                    </h1>
-                    <form onSubmit={handleLogin} className="space-y-6">
-                        {error && <div className={`px-4 py-3 rounded-xl text-sm font-medium border ${isDark ? 'text-red-400 bg-red-900/20 border-red-800/50' : 'text-red-600 bg-red-50 border-red-100'}`}>{error}</div>}
-                        <div className="relative">
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Email Address</label>
-                            <input type="email" required className={`w-full border-0 border-b-2 focus:ring-0 px-0 py-2 bg-transparent font-medium text-base transition-colors ${isDark ? 'border-slate-700 focus:border-white text-white placeholder-slate-600' : 'border-slate-200 focus:border-slate-900 text-slate-900 placeholder-slate-300'}`} placeholder="peter.parker@mail.com" value={email} onChange={e => setEmail(e.target.value)} />
-                        </div>
-                        <div className="relative">
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Password</label>
-                            <input type="password" required className={`w-full border-0 border-b-2 focus:ring-0 px-0 py-2 bg-transparent font-medium text-base transition-colors ${isDark ? 'border-slate-700 focus:border-white text-white placeholder-slate-600' : 'border-slate-200 focus:border-slate-900 text-slate-900 placeholder-slate-300'}`} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} />
-                        </div>
-                        <div className="pt-4">
-                            <button type="submit" disabled={isLoading} className={`w-full px-8 py-3.5 rounded-full text-sm font-bold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${isDark ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-100' : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'}`}>
-                                {isLoading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null}
-                                {isLoading ? 'Signing in...' : 'Sign in'}
-                            </button>
-                        </div>
-                    </form>
+
+                    <div className="mt-12">
+                        <h1 className={`text-3xl md:text-4xl font-extrabold tracking-tight mb-8 leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            Sign in to Smart<br/>BMS Dashboard
+                        </h1>
+                        
+                        <form onSubmit={handleLogin} className="space-y-5">
+                            {error && <div className={`px-4 py-3 rounded-xl text-xs font-medium border ${isDark ? 'text-red-400 bg-red-900/20 border-red-800/50' : 'text-red-600 bg-red-50 border-red-100'}`}>{error}</div>}
+                            
+                            <div className="relative">
+                                <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Email Address</label>
+                                <input type="email" required className={`w-full border-0 border-b focus:ring-0 px-0 py-2 bg-transparent font-medium text-sm transition-colors ${isDark ? 'border-slate-700 focus:border-white text-white placeholder-slate-700' : 'border-slate-300 focus:border-slate-900 text-slate-900 placeholder-slate-300'}`} placeholder="peter.parker@mail.com" value={email} onChange={e => setEmail(e.target.value)} />
+                            </div>
+                            
+                            <div className="relative pt-2">
+                                <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Password</label>
+                                <input type="password" required className={`w-full border-0 border-b focus:ring-0 px-0 py-2 bg-transparent font-medium text-sm transition-colors tracking-widest ${isDark ? 'border-slate-700 focus:border-white text-white placeholder-slate-700' : 'border-slate-300 focus:border-slate-900 text-slate-900 placeholder-slate-300'}`} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} />
+                            </div>
+
+                            <div className="flex items-center pt-2">
+                                <input type="checkbox" id="remember" className={`rounded-sm border-slate-600 bg-transparent w-3.5 h-3.5 focus:ring-0 focus:ring-offset-0 cursor-pointer ${isDark ? 'text-white' : 'text-slate-900'}`} />
+                                <label htmlFor="remember" className={`ml-2 text-xs font-medium cursor-pointer ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Remember me</label>
+                            </div>
+                            
+                            <div className="pt-6">
+                                <button type="submit" disabled={isLoading} className={`px-8 py-2.5 rounded-full text-sm font-bold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${isDark ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-200' : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'}`}>
+                                    {isLoading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null}
+                                    {isLoading ? 'Signing in...' : 'Sign in'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
-                <div className={`hidden md:flex w-7/12 items-center justify-center relative overflow-hidden border-l transition-colors duration-300 ${isDark ? 'bg-slate-800/40 border-slate-800' : 'bg-slate-50 border-slate-100'}`}>
+
+                {/* Right Illustration Pane */}
+                <div className={`hidden md:flex w-7/12 items-center justify-center relative overflow-hidden border-l transition-colors duration-300 ${isDark ? 'bg-[#141B2D] border-[#1E293B]' : 'bg-slate-50 border-slate-200'}`}>
                     <div className="w-full h-full max-w-[800px] flex items-center justify-center p-8">
                         <svg viewBox="-300 -200 600 500" className="w-full h-auto drop-shadow-2xl" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
                             <g transform="translate(0, 50)">
-                                <g opacity={isDark ? "0.6" : "0.5"}>
-                                    <IsometricCube x={0} y={150} scale={3.5} color="grid" isDark={isDark} />
+                                <g opacity={isDark ? "0.4" : "0.5"}>
+                                    <IsometricCube x={0} y={150} scale={4.5} color="grid" isDark={isDark} />
                                 </g>
+                                
+                                {/* Expanded White Base */}
                                 <IsometricCube x={0} y={120} color="white" isDark={isDark} />
                                 <IsometricCube x={-40} y={100} color="white" isDark={isDark} />
                                 <IsometricCube x={40} y={100} color="white" isDark={isDark} />
+                                <IsometricCube x={-80} y={80} color="white" isDark={isDark} />
+                                <IsometricCube x={80} y={80} color="white" isDark={isDark} />
+                                <IsometricCube x={-120} y={60} color="white" isDark={isDark} />
+                                <IsometricCube x={120} y={60} color="white" isDark={isDark} />
+                                <IsometricCube x={-160} y={40} color="white" isDark={isDark} />
+                                <IsometricCube x={160} y={40} color="white" isDark={isDark} />
+                                
+                                {/* Floating White Cubes */}
                                 <IsometricCube x={-40} y={55} color="white" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.2s' }} />
                                 <IsometricCube x={40} y={55} color="white" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.2s' }} />
-                                <g transform="translate(-160, 160)">
+                                <IsometricCube x={-80} y={30} color="white" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.7s' }} />
+                                <IsometricCube x={80} y={30} color="white" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '1.5s' }} />
+                                <IsometricCube x={-120} y={10} color="white" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.9s' }} />
+                                <IsometricCube x={120} y={10} color="white" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.4s' }} />
+                                
+                                {/* Green Side Structure */}
+                                <g transform="translate(-150, 160)">
+                                    <IsometricCube x={0} y={0} color="green" isDark={isDark} />
+                                    <IsometricCube x={-40} y={-20} color="green" isDark={isDark} />
+                                    <IsometricCube x={40} y={-20} color="green" isDark={isDark} />
+                                    <IsometricCube x={-80} y={-40} color="green" isDark={isDark} />
                                     <IsometricCube x={0} y={-45} color="green" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.5s' }} />
+                                    <IsometricCube x={-40} y={-65} color="green" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.1s' }} />
+                                    <IsometricCube x={-80} y={-85} color="green" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.2s' }} />
                                 </g>
-                                <g transform="translate(180, 140)">
+                                
+                                {/* Maroon Side Structure */}
+                                <g transform="translate(150, 140)">
                                     <IsometricCube x={0} y={0} color="maroon" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.3s' }} />
+                                    <IsometricCube x={-40} y={20} color="maroon" isDark={isDark} />
+                                    <IsometricCube x={40} y={20} color="maroon" isDark={isDark} />
+                                    <IsometricCube x={80} y={40} color="maroon" isDark={isDark} />
+                                    <IsometricCube x={-40} y={-25} color="maroon" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.9s' }} />
+                                    <IsometricCube x={0} y={-40} color="maroon" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.4s' }} />
+                                    <IsometricCube x={40} y={-20} color="maroon" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.5s' }} />
                                 </g>
+                                
+                                {/* Central Orange Stack (Taller & Wider) */}
                                 <g transform="translate(0, -20)">
+                                    {/* Base Layer */}
+                                    <IsometricCube x={-80} y={-20} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.5s' }} />
+                                    <IsometricCube x={80} y={-20} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.2s' }} />
+                                    
+                                    {/* Core Layer 1 */}
                                     <IsometricCube x={-40} y={0} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.1s' }} />
                                     <IsometricCube x={0} y={20} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.5s' }} />
                                     <IsometricCube x={40} y={0} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.8s' }} />
+                                    
+                                    {/* Core Layer 2 */}
+                                    <IsometricCube x={0} y={-40} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.4s' }} />
+                                    <IsometricCube x={-40} y={-40} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.1s' }} />
+                                    <IsometricCube x={40} y={-40} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.6s' }} />
+                                    
+                                    {/* Core Layer 3 */}
+                                    <IsometricCube x={0} y={-80} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.3s' }} />
+                                    <IsometricCube x={-40} y={-80} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.7s' }} />
+                                    <IsometricCube x={40} y={-80} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.9s' }} />
+                                    
+                                    {/* Top Spire */}
+                                    <IsometricCube x={0} y={-120} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.2s' }} />
+                                    <IsometricCube x={0} y={-160} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '1.7s' }} />
+                                    
+                                    {/* Floating Orbits */}
+                                    <IsometricCube x={-120} y={-60} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.3s' }} />
+                                    <IsometricCube x={120} y={-100} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.1s' }} />
                                 </g>
                             </g>
                         </svg>
