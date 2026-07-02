@@ -421,9 +421,11 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
         if (!showScannerModal) return;
 
         setScannerError(null);
+        let html5QrCode;
+        let isComponentMounted = true;
         
         const loadScanner = async () => {
-            if (!window.Html5QrcodeScanner) {
+            if (!window.Html5Qrcode) {
                 await new Promise((resolve, reject) => {
                     const script = document.createElement('script');
                     script.src = 'https://unpkg.com/html5-qrcode';
@@ -433,47 +435,72 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                 });
             }
             
-            const html5QrcodeScanner = new window.Html5QrcodeScanner(
-                "qr-reader",
-                { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
-                /* verbose= */ false
-            );
+            if (!isComponentMounted) return;
             
-            html5QrcodeScanner.render(
-                (decodedText) => {
-                    // Stop scanning on success
-                    html5QrcodeScanner.clear();
-                    setShowScannerModal(false);
-                    try {
-                        const data = JSON.parse(decodedText);
-                        if (data.type === 'room' && data.id) {
-                            // Automatically navigate hierarchy
-                            if (data.branch) setActiveBranchId(data.branch);
-                            if (data.building) setActiveBuildingId(data.building);
-                            if (data.floor) setActiveFloorId(data.floor);
-                            
-                            setPendingScannedRoomId(data.id);
-                            setSelectedDate(new Date().toISOString().split('T')[0]); // Default to today
-                            setBookingSuccess("QR Validated! Room selected for instant booking.");
-                            setTimeout(() => setBookingSuccess(null), 4000);
-                        } else {
-                            setFetchError("Invalid Facility QR Code format.");
+            // Initialize the raw Html5Qrcode class instead of Html5QrcodeScanner
+            // This gives us full control over the UI and bypasses the manual permission button wrapper
+            html5QrCode = new window.Html5Qrcode("qr-reader");
+            
+            try {
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
+                    (decodedText) => {
+                        if (html5QrCode) {
+                            html5QrCode.stop().then(() => {
+                                html5QrCode.clear();
+                                setShowScannerModal(false);
+                                
+                                try {
+                                    const data = JSON.parse(decodedText);
+                                    if (data.type === 'room' && data.id) {
+                                        // Automatically navigate hierarchy
+                                        if (data.branch) setActiveBranchId(data.branch);
+                                        if (data.building) setActiveBuildingId(data.building);
+                                        if (data.floor) setActiveFloorId(data.floor);
+                                        
+                                        setPendingScannedRoomId(data.id);
+                                        setSelectedDate(new Date().toISOString().split('T')[0]); // Default to today
+                                        setBookingSuccess("QR Validated! Room selected for instant booking.");
+                                        setTimeout(() => setBookingSuccess(null), 4000);
+                                    } else {
+                                        setFetchError("Invalid Facility QR Code format.");
+                                    }
+                                } catch(e) {
+                                    setFetchError("Unrecognized QR Code. Please ensure it is a valid Building Management QR.");
+                                }
+                            }).catch(e => console.error("Error stopping scanner:", e));
                         }
-                    } catch(e) {
-                        setFetchError("Unrecognized QR Code. Please ensure it is a valid Building Management QR.");
+                    },
+                    (error) => {
+                        // Suppress continuous frame processing errors silently
                     }
-                },
-                (error) => {
-                    // Suppress continuous frame errors
+                );
+            } catch (err) {
+                if (isComponentMounted) {
+                    setScannerError("Camera access denied or unavailable. Please ensure permissions are granted.");
                 }
-            );
-            
-            return () => {
-                html5QrcodeScanner.clear().catch(e => console.error("Scanner clear error", e));
-            };
+            }
         };
         
-        loadScanner().catch(err => setScannerError(err.message));
+        loadScanner().catch(err => {
+            if (isComponentMounted) setScannerError(err.message);
+        });
+        
+        return () => {
+            isComponentMounted = false;
+            if (html5QrCode) {
+                try {
+                    html5QrCode.stop().then(() => {
+                        html5QrCode.clear();
+                    }).catch(() => {
+                        html5QrCode.clear();
+                    });
+                } catch(e) {
+                    try { html5QrCode.clear(); } catch(err) {}
+                }
+            }
+        };
         
     }, [showScannerModal]);
 
@@ -1172,26 +1199,31 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                             <p className={`text-xs text-center mb-6 px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Position a room's QR code within the frame to instantly locate and book it.</p>
                             
                             <div className="w-full max-w-[300px] overflow-hidden rounded-2xl bg-black mb-4 relative min-h-[300px] flex items-center justify-center border-4 border-indigo-500/30">
-                                <div id="qr-reader" className="w-full h-full"></div>
-                                {/* Scanning Reticle Animation */}
-                                <div className="absolute inset-0 pointer-events-none">
-                                    <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-indigo-500 m-4 rounded-tl-lg" />
-                                    <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-indigo-500 m-4 rounded-tr-lg" />
-                                    <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-indigo-500 m-4 rounded-bl-lg" />
-                                    <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-indigo-500 m-4 rounded-br-lg" />
-                                    <motion.div 
-                                        animate={{ y: [0, 260, 0] }} 
-                                        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                                        className="w-full h-0.5 bg-indigo-500/80 shadow-[0_0_15px_rgba(99,102,241,0.8)] absolute top-4" 
-                                    />
-                                </div>
+                                <div id="qr-reader" className="w-full h-full flex items-center justify-center"></div>
+                                
+                                {/* Scanning Reticle Animation (hidden if error occurs) */}
+                                {!scannerError && (
+                                    <div className="absolute inset-0 pointer-events-none z-10">
+                                        <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-indigo-500 m-4 rounded-tl-lg" />
+                                        <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-indigo-500 m-4 rounded-tr-lg" />
+                                        <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-indigo-500 m-4 rounded-bl-lg" />
+                                        <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-indigo-500 m-4 rounded-br-lg" />
+                                        <motion.div 
+                                            animate={{ y: [0, 260, 0] }} 
+                                            transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                                            className="w-full h-0.5 bg-indigo-500/80 shadow-[0_0_15px_rgba(99,102,241,0.8)] absolute top-4" 
+                                        />
+                                    </div>
+                                )}
+                                
+                                {/* Error Display Overlay */}
+                                {scannerError && (
+                                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm p-6 text-center">
+                                        <AlertCircle className="w-10 h-10 mb-3 text-red-500" />
+                                        <span className="text-red-500 text-xs font-bold leading-relaxed">{scannerError}</span>
+                                    </div>
+                                )}
                             </div>
-                            
-                            {scannerError && (
-                                <div className="text-red-500 text-xs font-bold bg-red-500/10 px-4 py-3 rounded-xl mb-2 w-full text-center flex items-center justify-center">
-                                    <AlertCircle className="w-4 h-4 mr-2" /> {scannerError}
-                                </div>
-                            )}
                         </motion.div>
                     </motion.div>
                 )}
@@ -1212,23 +1244,11 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                 #qr-reader {
                     border: none !important;
                 }
-                #qr-reader__dashboard_section_csr span {
-                    display: none; /* Hide standard texts */
-                }
-                #qr-reader__dashboard_section_csr button {
-                    background-color: #4f46e5 !important;
-                    color: white !important;
-                    border: none !important;
-                    padding: 8px 16px !important;
-                    border-radius: 8px !important;
-                    font-weight: bold !important;
-                    margin-top: 10px !important;
-                    cursor: pointer !important;
-                }
-                #qr-reader__dashboard_section_swaplink {
-                    text-decoration: none !important;
-                    color: #a8a29e !important;
-                    font-size: 12px !important;
+                #qr-reader video {
+                    object-fit: cover;
+                    border-radius: 1rem;
+                    width: 100% !important;
+                    height: 100% !important;
                 }
             `}} />
         </div>
