@@ -156,15 +156,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                     { facingMode: "environment" },
                     { 
                         fps: 10, 
-                        // Wide rectangle box optimized for 1D Barcodes
-                        qrbox: { width: 300, height: 150 }, 
-                        // Explicitly tell it to look for barcodes and QR codes
-                        formatsToSupport: [
-                            window.Html5QrcodeSupportedFormats.CODE_128,
-                            window.Html5QrcodeSupportedFormats.CODE_39,
-                            window.Html5QrcodeSupportedFormats.QR_CODE,
-                            window.Html5QrcodeSupportedFormats.EAN_13
-                        ]
+                        // Using a wide standard box optimized for 1D Barcodes
+                        qrbox: { width: 280, height: 120 }, 
+                        aspectRatio: 1.0
                     },
                     async (decodedText) => {
                         // Scan Success Callback
@@ -583,26 +577,13 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         <div className="w-full relative rounded-2xl overflow-hidden bg-black flex items-center justify-center min-h-[300px] border-4 border-slate-800 shadow-inner">
                             
                             {/* Camera feed mounts here */}
-                            <div id="qr-reader" className="w-full h-full flex items-center justify-center"></div>
+                            <div id="qr-reader" className="w-full h-full"></div>
 
                             {/* Loading Overlay */}
                             {isCameraLoading && !scannerError && (
-                                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm text-white">
+                                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm text-white">
                                     <Loader2 className="w-8 h-8 mb-3 animate-spin text-indigo-500" />
                                     <span className="text-sm font-bold tracking-widest uppercase">Initializing Optics...</span>
-                                </div>
-                            )}
-
-                            {/* Scanner Targeting Reticle */}
-                            {!isCameraLoading && !scannerError && (
-                                <div className="absolute inset-0 pointer-events-none z-10 flex flex-col items-center justify-center">
-                                    <div className="w-[300px] h-[150px] border-2 border-indigo-500/80 rounded-lg relative bg-indigo-500/5">
-                                        <div className="absolute top-0 left-0 w-6 h-6 border-t-4 border-l-4 border-white -mt-1 -ml-1 rounded-tl-sm"></div>
-                                        <div className="absolute top-0 right-0 w-6 h-6 border-t-4 border-r-4 border-white -mt-1 -mr-1 rounded-tr-sm"></div>
-                                        <div className="absolute bottom-0 left-0 w-6 h-6 border-b-4 border-l-4 border-white -mb-1 -ml-1 rounded-bl-sm"></div>
-                                        <div className="absolute bottom-0 right-0 w-6 h-6 border-b-4 border-r-4 border-white -mb-1 -mr-1 rounded-br-sm"></div>
-                                        <div className="w-full h-0.5 bg-red-500 shadow-[0_0_15px_red] absolute top-1/2 -translate-y-1/2 animate-[scan_2s_ease-in-out_infinite]" />
-                                    </div>
                                 </div>
                             )}
 
@@ -697,13 +678,11 @@ export default function AssetManagement({ user, onBack, isDark }) {
             )}
 
             <style dangerouslySetInnerHTML={{__html: `
-                @keyframes scan {
-                    0%, 100% { transform: translateY(-70px); }
-                    50% { transform: translateY(70px); }
-                }
                 /* html5-qrcode library UI overrides */
-                #qr-reader { border: none !important; }
-                #qr-reader video { object-fit: cover; width: 100% !important; height: 100% !important; border-radius: 1rem; }
+                /* Removed the video overriding classes that were breaking the coordinate detection math */
+                #qr-reader { border: none !important; width: 100% !important; }
+                #qr-reader__scan_region { background: #000; }
+                #qr-reader__dashboard { display: none !important; }
             `}} />
         </div>
     );
