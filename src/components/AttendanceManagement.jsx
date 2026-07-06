@@ -3,6 +3,7 @@ import {
   CheckSquare, Edit2, Plus, Trash2, X, AlertTriangle, Users,
   MapPin, Clock, LogIn, LogOut, RefreshCw,
   CheckCircle, XCircle, Loader2, Search, Filter, TrendingUp, User,
+  Fingerprint, ShieldAlert, Wifi, WifiOff,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { getDistanceMeters, hasWorkforceAccess } from '../config/workforceConfig';
@@ -123,11 +124,51 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
   const [checkingOut, setCheckingOut] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
 
+  // ─── Biometric Scanner State ───────────────────────────────────────────────
+  const [biometricStatus, setBiometricStatus] = useState({
+    connected: false,
+    model: 'R307',
+    protocol: 'UART',
+    fallbackMode: 'GPS_ONLY',
+    lastChecked: null,
+    error: null,
+    probing: true,
+  });
+
   // ─── Live clock (updates every second) ──────────────────────────────────
   useEffect(() => {
     const tick = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(tick);
   }, []);
+
+  // ─── Probe biometric scanner hardware on mount ─────────────────────────────
+  useEffect(() => {
+    if (!isEmp) return;
+    let cancelled = false;
+    const probe = async () => {
+      try {
+        const res = await apiClient.get('/api/attendance/biometric/status');
+        if (!cancelled) {
+          setBiometricStatus({
+            ...res.data,
+            probing: false,
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setBiometricStatus(prev => ({
+            ...prev,
+            connected: false,
+            probing: false,
+            fallbackMode: 'GPS_ONLY',
+            error: 'Unable to reach biometric service',
+          }));
+        }
+      }
+    };
+    probe();
+    return () => { cancelled = true; };
+  }, [isEmp]);
 
   const fetchEmployeesList = async () => {
     try {
@@ -473,6 +514,36 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     );
   };
 
+  // ─── Biometric scanner status indicator ────────────────────────────────────
+  const renderBiometricBadge = () => {
+    if (biometricStatus.probing) {
+      return (
+        <div className="flex items-center gap-1.5 text-xs font-medium text-blue-500">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <span>Detecting biometric hardware…</span>
+        </div>
+      );
+    }
+
+    if (biometricStatus.connected) {
+      return (
+        <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-500">
+          <Fingerprint className="h-3.5 w-3.5" />
+          <span>{biometricStatus.model} Scanner — Connected</span>
+          <Wifi className="h-3 w-3 ml-0.5" />
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-slate-500">
+        <Fingerprint className="h-3.5 w-3.5" />
+        <span>{biometricStatus.model || 'R307'} Fingerprint Scanner — Not Connected</span>
+        <WifiOff className="h-3 w-3 ml-0.5" />
+      </div>
+    );
+  };
+
   // ─── EMP: today attendance status display ─────────────────────────────────
   const renderTodayStatusCard = () => {
     if (todayRecord === undefined) {
@@ -621,13 +692,42 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               </div>
             )}
 
-            {/* GPS status */}
-            <div className="flex items-center justify-between">
-              {renderGPSBadge()}
-              <span className="text-xs text-slate-400 dark:text-slate-500 font-mono tabular-nums">
-                {currentTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-              </span>
+            {/* Verification Status Indicators */}
+            <div className="space-y-3">
+              {/* GPS status */}
+              <div className="flex items-center justify-between">
+                {renderGPSBadge()}
+                <span className="text-xs text-slate-400 dark:text-slate-500 font-mono tabular-nums">
+                  {currentTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                </span>
+              </div>
+
+              {/* Biometric scanner status */}
+              <div className="flex items-center justify-between">
+                {renderBiometricBadge()}
+                {!biometricStatus.connected && !biometricStatus.probing && (
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${isDark
+                    ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                    : 'bg-amber-50 text-amber-600 border border-amber-200'
+                  }`}>GPS-Only Mode</span>
+                )}
+              </div>
             </div>
+
+            {/* Fallback mode warning banner */}
+            {!biometricStatus.connected && !biometricStatus.probing && (
+              <div className={`rounded-xl p-3 text-xs flex items-start gap-3 backdrop-blur-sm ${isDark
+                ? 'bg-amber-500/5 text-amber-300/80 border border-amber-500/15'
+                : 'bg-amber-50/60 text-amber-700 border border-amber-200/50'
+              }`}>
+                <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold">Operating in GPS-only mode.</span>{' '}
+                  Biometric fingerprint verification is unavailable — no scanner module ({biometricStatus.model || 'R307'}/{biometricStatus.protocol || 'UART'}) detected on the network.
+                  Connect a fingerprint scanner for enhanced identity verification.
+                </div>
+              </div>
+            )}
 
             {/* Today status */}
             {renderTodayStatusCard()}
