@@ -105,12 +105,11 @@ export default function AssetManagement({ user, onBack, isDark }) {
         search: ''
     });
     
-     // Modals
+    // Modals
     const [showAddModal, setShowAddModal] = useState(false);
     const [showScanner, setShowScanner] = useState(false);
     const [scannerError, setScannerError] = useState(null);
     const [isCameraLoading, setIsCameraLoading] = useState(false);
-    const [scanFeedback, setScanFeedback] = useState("Initializing optics..."); // New feedback state
 
     // Form State
     const [formData, setFormData] = useState({
@@ -141,27 +140,18 @@ export default function AssetManagement({ user, onBack, isDark }) {
         fetchDashboardData();
     }, [API, user]);
 
-   // Robust HTML5 QR/Barcode Scanner
+    // Robust HTML5 QR/Barcode Scanner
     useEffect(() => {
         let html5QrCode = null;
         let isComponentMounted = true;
-        let frameCount = 0;
-
-        const feedbacks = [
-            "Scanning full frame...",
-            "Bring barcode closer...",
-            "Hold device steady...",
-            "Ensure barcode is well lit...",
-            "Align horizontally..."
-        ];
 
         const initScanner = async () => {
             if (!isComponentMounted || !document.getElementById("qr-reader")) return;
             
             try {
                 setIsCameraLoading(true);
-                setScanFeedback("Requesting camera access...");
 
+                // CRITICAL FIX: Barcode formats MUST be passed to the constructor to enable 1D scanning
                 const formatsToSupport = window.Html5QrcodeSupportedFormats ? [
                     window.Html5QrcodeSupportedFormats.CODE_128,
                     window.Html5QrcodeSupportedFormats.CODE_39,
@@ -172,20 +162,18 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 
                 html5QrCode = new window.Html5Qrcode("qr-reader", {
                     formatsToSupport: formatsToSupport,
-                    verbose: false,
-                    // EXPERIMENTAL: Bypass JS and use native hardware barcode decoder if available
-                    experimentalFeatures: {
-                        useBarCodeDetectorIfSupported: true
-                    }
+                    verbose: false
                 });
                 
                 await html5QrCode.start(
                     { facingMode: "environment" },
                     { 
-                        fps: 15, // Increased FPS for faster native detection
-                        // EXPERIMENTAL: Removed qrbox completely. 
-                        // Scanning the full uncropped frame prevents the "quiet zone" edge-clipping 
-                        // that usually breaks 1D barcode detection.
+                        fps: 10, 
+                        // Dynamic box size prevents crashes on narrow mobile screens
+                        qrbox: (viewfinderWidth, viewfinderHeight) => {
+                            const boxWidth = Math.min(viewfinderWidth * 0.9, 350);
+                            return { width: boxWidth, height: 150 };
+                        }
                     },
                     async (decodedText) => {
                         // Scan Success Callback
@@ -208,17 +196,10 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         }, 300);
                     },
                     (errorMessage) => { 
-                        // Cycle feedback messages every ~2 seconds (30 frames at 15fps)
-                        frameCount++;
-                        if (frameCount % 30 === 0) {
-                            if (isComponentMounted) {
-                                setScanFeedback(feedbacks[(frameCount / 30) % feedbacks.length]);
-                            }
-                        }
+                        // Normal runtime errors (frame didn't contain a barcode) 
                     }
                 );
                 setIsCameraLoading(false);
-                setScanFeedback("Looking for barcode...");
             } catch (err) {
                 setIsCameraLoading(false);
                 if (isComponentMounted) {
@@ -611,33 +592,13 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         <div className="w-full relative rounded-2xl overflow-hidden bg-black flex items-center justify-center min-h-[300px] border-4 border-slate-800 shadow-inner">
                             
                             {/* Camera feed mounts here */}
-                            <div id="qr-reader" className="w-full h-full flex items-center justify-center"></div>
+                            <div id="qr-reader" className="w-full h-full"></div>
 
                             {/* Loading Overlay */}
                             {isCameraLoading && !scannerError && (
                                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm text-white">
                                     <Loader2 className="w-8 h-8 mb-3 animate-spin text-indigo-500" />
-                                    <span className="text-sm font-bold tracking-widest uppercase">{scanFeedback}</span>
-                                </div>
-                            )}
-
-                            {/* Scanner Targeting Reticle & Live Feedback */}
-                            {!isCameraLoading && !scannerError && (
-                                <div className="absolute inset-0 pointer-events-none z-10 flex flex-col items-center justify-center">
-                                    <div className="w-[85%] max-w-[350px] h-[150px] border-2 border-indigo-500/50 rounded-lg relative bg-indigo-500/5">
-                                        <div className="absolute top-0 left-0 w-6 h-6 border-t-4 border-l-4 border-white -mt-1 -ml-1 rounded-tl-sm"></div>
-                                        <div className="absolute top-0 right-0 w-6 h-6 border-t-4 border-r-4 border-white -mt-1 -mr-1 rounded-tr-sm"></div>
-                                        <div className="absolute bottom-0 left-0 w-6 h-6 border-b-4 border-l-4 border-white -mb-1 -ml-1 rounded-bl-sm"></div>
-                                        <div className="absolute bottom-0 right-0 w-6 h-6 border-b-4 border-r-4 border-white -mb-1 -mr-1 rounded-br-sm"></div>
-                                        <div className="w-full h-0.5 bg-red-500 shadow-[0_0_15px_red] absolute top-1/2 -translate-y-1/2 animate-[scan_2s_ease-in-out_infinite]" />
-                                    </div>
-                                    
-                                    {/* Live Feedback Text directly on camera */}
-                                    <div className="absolute bottom-8 bg-black/60 backdrop-blur px-4 py-2 rounded-full border border-white/10">
-                                        <span className="text-xs font-bold tracking-widest uppercase text-white animate-pulse">
-                                            {scanFeedback}
-                                        </span>
-                                    </div>
+                                    <span className="text-sm font-bold tracking-widest uppercase">Initializing Optics...</span>
                                 </div>
                             )}
 
