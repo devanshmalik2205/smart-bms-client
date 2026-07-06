@@ -144,6 +144,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
     useEffect(() => {
         let html5QrCode = null;
         let isComponentMounted = true;
+        let isScanning = false; // Added flag to track scanning state and prevent double stops
 
         const initScanner = async () => {
             if (!isComponentMounted || !document.getElementById("qr-reader")) return;
@@ -162,7 +163,8 @@ export default function AssetManagement({ user, onBack, isDark }) {
                     },
                     async (decodedText) => {
                         // Scan Success Callback
-                        if (html5QrCode) {
+                        if (html5QrCode && isScanning) {
+                            isScanning = false; // Mark as stopped to prevent cleanup from attempting to stop again
                             try {
                                 await html5QrCode.stop();
                                 html5QrCode.clear();
@@ -184,6 +186,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         // Normal runtime errors (frame didn't contain a barcode) 
                     }
                 );
+                isScanning = true; // Set scanning flag upon successful stream start
                 setIsCameraLoading(false);
             } catch (err) {
                 setIsCameraLoading(false);
@@ -210,7 +213,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
 
         return () => {
             isComponentMounted = false;
-            if (html5QrCode) {
+            // Only stop if the scanner is actively running. Fixes cleanup unmount bugs.
+            if (html5QrCode && isScanning) {
+                isScanning = false;
                 html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
             }
         };
@@ -287,10 +292,11 @@ export default function AssetManagement({ user, onBack, isDark }) {
 
         if (filters.search) {
             const q = filters.search.toLowerCase();
+            // Added optional chaining (?.) to prevent white-screen crash if asset_name or asset_id is undefined/null in the DB
             result = result.filter(a => 
-                a.asset_name.toLowerCase().includes(q) || 
+                a.asset_name?.toLowerCase().includes(q) || 
                 (a.serial_number && a.serial_number.toLowerCase().includes(q)) ||
-                (a.asset_id.toString() === q)
+                (a.asset_id?.toString() === q)
             );
         }
 
