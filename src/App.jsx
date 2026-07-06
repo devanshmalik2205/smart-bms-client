@@ -415,7 +415,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             case 'Notification Center':              return <NotificationCenter user={user} isDark={isDark} onClose={handleBackFromFeature} onUnreadCountChange={setUnreadNotifCount} fullPage={true} />;
             case 'Knowledge Base':                   return <KnowledgeBase user={user} isDark={isDark} />;
             case 'Asset Management':                 return <AssetManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Organization Galaxy': return <OrganizationGalaxy user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Organization Galaxy':              return <OrganizationGalaxy user={user} onBack={handleBackFromFeature} isDark={isDark} onMessageUser={(targetUser) => { window.messagingTargetUser = targetUser; setActiveFeature('Messaging System'); }} />;
             default: return (
                 <div className="text-center py-20 animate-in fade-in duration-500">
                     <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
