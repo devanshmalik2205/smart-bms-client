@@ -295,7 +295,7 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                 <Users className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Employee Management</h1>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmployee ? 'My Profile' : 'Employee Management'}</h1>
                 <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   {isEmployee ? 'Your employee profile and details.' : 'Manage profiles, designations, and assignments.'}
                 </p>

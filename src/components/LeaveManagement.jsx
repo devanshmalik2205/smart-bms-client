@@ -478,7 +478,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 <CalendarDays className="h-5 w-5 text-amber-500" />
               </div>
               <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Leave Management</h1>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Leaves' : 'Leave Management'}</h1>
                 <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   {isEmp ? 'Submit and track your leave requests.' : 'Review, approve, or reject leave requests.'}
                 </p>
