@@ -37,11 +37,7 @@ export const fetchWorkforcePermissions = async (forceRefresh = false) => {
 /**
  * DB-authoritative fallback: if a permission row is missing, deny by default.
  */
-export const getDefaultWorkforceAccess = (
-  _roleCode,
-  _featureName,
-  _requiredAction = "read",
-) => false;
+export const getDefaultWorkforceAccess = () => false;
 
 /**
  * Check permission helper

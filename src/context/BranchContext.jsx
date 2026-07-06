@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { fetchBranchConfig } from '../config/workforceConfig';
 
 const BranchContext = createContext({
@@ -24,8 +25,9 @@ export const BranchProvider = ({ children, user }) => {
     } finally {
       setLoadingBranches(false);
     }
-  }, [user?.orgId]);
+  }, [user]);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (user) {
       loadBranches(user.orgId);
@@ -33,6 +35,7 @@ export const BranchProvider = ({ children, user }) => {
       setBranches([]);
     }
   }, [user, loadBranches]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const getAssignedBranch = useCallback((branchId) => {
     if (!branches || branches.length === 0) return null;
