@@ -1,14 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { AlertTriangle, Edit2, Plus, Trash2, X, Users, Search, ShieldOff, User, Filter, LayoutGrid, List, Briefcase, Mail, Phone, Building2, QrCode, Award, Calendar, CreditCard, CheckCircle2 } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { AlertTriangle, Edit2, Plus, Trash2, X, Users, Search, User, Filter, LayoutGrid, List, Briefcase, Mail, Phone, Building2, QrCode, Award, Calendar, CheckCircle2 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { hasWorkforceAccess } from '../config/workforceConfig';
-
-// Permission fallbacks
-const CAN_WRITE = ['SA', 'PA', 'HR'];
-const CAN_READ  = ['SA', 'PA', 'HR', 'CEO', 'BM', 'DM'];
-
-const hasWriteFallback = (roleCode) => CAN_WRITE.includes(roleCode);
-const hasReadAllFallback = (roleCode) => CAN_READ.includes(roleCode);
 
 const emptyForm = {
   first_name: '',
@@ -32,13 +25,14 @@ const statusBadgeClasses = {
 
 const formatStatusLabel = (s) => String(s || 'active').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-export default function EmployeeManagement({ onBack, isDark, user, permissions }) {
+export default function EmployeeManagement({ isDark, user, permissions }) {
   const roleCode = user?.roleCode || 'EMP';
-  const canWrite = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Employee Management', 'write') : hasWriteFallback(roleCode);
-  const canReadAll = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Employee Management', 'read') : hasReadAllFallback(roleCode);
+  const canWrite = hasWorkforceAccess(permissions, roleCode, 'Employee Management', 'write');
   const isEmployee = roleCode === 'EMP';
 
   const [data, setData] = useState([]);
+  const [rolesList, setRolesList] = useState([]);
+  const [departmentsList, setDepartmentsList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -55,11 +49,26 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
     const active = list.filter(e => String(e.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '') === 'active').length;
     const onLeave = list.filter(e => String(e.status || '').trim().toLowerCase().replace(/[\s_]+/g, '') === 'onleave').length;
     const rate = total > 0 ? Math.round((active / total) * 100) : 100;
-    const depts = new Set(list.map(e => e.designation || e.department_id).filter(Boolean)).size;
+    const depts = new Set(list.map(e => e.department_name || e.department_id).filter(Boolean)).size;
     return { total, active, onLeave, rate, depts };
   }, [data]);
 
-  useEffect(() => { fetchEmployees(); }, []);
+  const fetchRolesAndDepts = async () => {
+    try {
+      const [rRes, dRes] = await Promise.allSettled([
+        apiClient.get('/api/roles'),
+        apiClient.get('/api/employees/departments').catch(() => apiClient.get('/api/departments'))
+      ]);
+      if (rRes.status === 'fulfilled' && Array.isArray(rRes.value?.data)) {
+        setRolesList(rRes.value.data);
+      }
+      if (dRes.status === 'fulfilled' && Array.isArray(dRes.value?.data)) {
+        setDepartmentsList(dRes.value.data);
+      }
+    } catch (e) {
+      console.error("Failed to load dropdown lists:", e);
+    }
+  };
 
   const fetchEmployees = async () => {
     setIsLoading(true);
@@ -74,6 +83,13 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
       setIsLoading(false);
     }
   };
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => { 
+    fetchEmployees(); 
+    fetchRolesAndDepts();
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Filter: employees only see themselves
   const visibleData = useMemo(() => {
@@ -135,13 +151,26 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData((cur) => ({ ...cur, [name]: value }));
+    setFormData((cur) => {
+      const next = { ...cur, [name]: value };
+      if (name === 'role_id') {
+        const selectedRole = rolesList.find((r) => String(r.role_id) === String(value));
+        if (selectedRole && (!cur.designation || !cur.designation.trim() || rolesList.some(r => r.role_name === cur.designation))) {
+          next.designation = selectedRole.role_name;
+        }
+      }
+      return next;
+    });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!canWrite) return;
     setError(null);
+    if (!formData.role_id) {
+      setError("Please select a valid Role for the employee.");
+      return;
+    }
     setIsLoading(true);
     try {
       const payload = {
@@ -242,7 +271,7 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
           {/* Departments Card */}
           <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
             <div className="flex items-center justify-between">
-              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Roles / Roles</span>
+              <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Designations / Roles</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><Building2 className="h-4 w-4" /></div>
             </div>
             <div className="mt-4 flex items-baseline gap-2">
@@ -438,7 +467,7 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
                         )}
                         <div className="flex items-center justify-between">
                           <span className="text-slate-400 font-medium flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Joined</span>
-                          <span className="font-medium">{visibleData[0].joining_date || 'N/A'}</span>
+                          <span className="font-medium">{visibleData[0].joining_date ? new Date(visibleData[0].joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}</span>
                         </div>
                       </div>
 
@@ -528,6 +557,7 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
                     <th className="px-6 py-3.5">Employee</th>
                     <th className="px-6 py-3.5">Email</th>
                     <th className="px-6 py-3.5">Designation</th>
+                    <th className="px-6 py-3.5">Department</th>
                     <th className="px-6 py-3.5">Joined</th>
                     <th className="px-6 py-3.5">Status</th>
                     {canWrite && <th className="px-6 py-3.5">Actions</th>}
@@ -539,14 +569,14 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
                   {isLoading ? (
                     Array.from({ length: 4 }).map((_, idx) => (
                       <tr key={idx}>
-                        {Array.from({ length: canWrite ? 6 : 5 }).map((__, c) => (
+                        {Array.from({ length: canWrite ? 7 : 6 }).map((__, c) => (
                           <td key={c} className="px-6 py-4"><div className={`h-4 rounded-full w-full animate-pulse ${isDark ? 'bg-slate-700/50' : 'bg-slate-200/70'}`} /></td>
                         ))}
                       </tr>
                     ))
                   ) : visibleData.length === 0 ? (
                     <tr>
-                      <td colSpan={canWrite ? 6 : 5} className="px-6 py-16 text-center">
+                      <td colSpan={canWrite ? 7 : 6} className="px-6 py-16 text-center">
                         <div className="mx-auto max-w-sm flex flex-col items-center">
                           <div className={`rounded-full p-4 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}>
                             <Users className="h-6 w-6 text-slate-400" />
@@ -581,6 +611,9 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
                           </td>
                           <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.email || '—'}</td>
                           <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.designation || '—'}</td>
+                          <td className={`px-6 py-3.5 text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                            {emp.department_name || departmentsList.find(d => String(d.department_id) === String(emp.department_id))?.department_name || '—'}
+                          </td>
                           <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                             {emp.joining_date ? new Date(emp.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                           </td>
@@ -681,8 +714,21 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
               {/* Designation */}
               <div>
                 <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Designation *</label>
-                <input required name="designation" value={formData.designation} onChange={handleInputChange} placeholder="Senior Engineer"
+                <input required name="designation" list="designation-suggestions" value={formData.designation} onChange={handleInputChange} placeholder="Senior Engineer"
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+                <datalist id="designation-suggestions">
+                  <option value="Senior Software Engineer" />
+                  <option value="HR Manager" />
+                  <option value="Branch Manager" />
+                  <option value="Department Manager" />
+                  <option value="System Administrator" />
+                  <option value="Financial Analyst" />
+                  <option value="Marketing Lead" />
+                  <option value="Sales Executive" />
+                  <option value="Operations Head" />
+                  <option value="Executive Assistant" />
+                  <option value="Staff Member" />
+                </datalist>
               </div>
               {/* Salary */}
               <div>
@@ -696,17 +742,31 @@ export default function EmployeeManagement({ onBack, isDark, user, permissions }
                 <input type="date" name="joining_date" value={formData.joining_date} onChange={handleInputChange}
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-              {/* Department ID */}
+              {/* Department */}
               <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Department ID</label>
-                <input type="number" name="department_id" value={formData.department_id} onChange={handleInputChange} placeholder="e.g. 3"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Department</label>
+                <select name="department_id" value={formData.department_id || ''} onChange={handleInputChange}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
+                  <option value="">Select Department...</option>
+                  {departmentsList.map(d => (
+                    <option key={d.department_id} value={d.department_id}>
+                      {d.department_name} (ID: {d.department_id})
+                    </option>
+                  ))}
+                </select>
               </div>
-              {/* Role ID */}
+              {/* Role */}
               <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Role ID</label>
-                <input type="number" name="role_id" value={formData.role_id} onChange={handleInputChange} placeholder="e.g. 4 (Employee)"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Role *</label>
+                <select required name="role_id" value={formData.role_id || ''} onChange={handleInputChange}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
+                  <option value="">Select Role...</option>
+                  {rolesList.map(r => (
+                    <option key={r.role_id} value={r.role_id}>
+                      {r.role_name} ({r.role_code})
+                    </option>
+                  ))}
+                </select>
               </div>
               {/* Status */}
               <div>

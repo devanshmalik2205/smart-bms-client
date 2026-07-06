@@ -1,21 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   CheckSquare, Edit2, Plus, Trash2, X, AlertTriangle, Users,
-  MapPin, Wifi, Clock, LogIn, LogOut, RefreshCw, ShieldOff,
+  MapPin, Clock, LogIn, LogOut, RefreshCw,
   CheckCircle, XCircle, Loader2, Search, Filter, TrendingUp, User,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { getDistanceMeters, hasWorkforceAccess } from '../config/workforceConfig';
 import { useBranches } from '../context/BranchContext';
-
-// ─── Permission matrix ────────────────────────────────────────────────────────
-const CAN_FULL_CRUD = ['SA', 'PA', 'HR'];
-const CAN_MARK = ['BM', 'DM'];
-const CAN_VIEW_ALL = ['SA', 'PA', 'HR', 'BM', 'DM', 'CEO'];
-
-const hasFull = (rc) => CAN_FULL_CRUD.includes(rc);
-const canMark = (rc) => CAN_MARK.includes(rc);
-const viewAll = (rc) => CAN_VIEW_ALL.includes(rc);
 
 // ─── Status colour map ────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -26,6 +17,19 @@ const STATUS_STYLES = {
   Late: { badge: 'bg-amber-50   text-amber-700   border-amber-200   dark:bg-amber-950/40   dark:text-amber-300   dark:border-amber-800/60', dot: 'bg-amber-500' },
   Holiday: { badge: 'bg-cyan-50   text-cyan-700   border-cyan-200   dark:bg-cyan-950/40      dark:text-cyan-300   dark:border-cyan-800/60', dot: 'bg-cyan-500' },
   Remote: { badge: 'bg-teal-50   text-teal-700   border-teal-200   dark:bg-teal-950/40      dark:text-teal-300   dark:border-teal-800/60', dot: 'bg-teal-500' }
+};
+
+const formatStatusDisplay = (val) => {
+  if (!val) return 'Present';
+  const st = String(val).trim().toLowerCase().replace(/[\s_]+/g, '');
+  if (st === 'present') return 'Present';
+  if (st === 'absent') return 'Absent';
+  if (st === 'halfday' || st === 'half') return 'Half Day';
+  if (st === 'onleave' || st === 'leave') return 'On Leave';
+  if (st === 'late') return 'Late';
+  if (st === 'holiday') return 'Holiday';
+  if (st === 'remote' || st === 'wfh') return 'Remote';
+  return val;
 };
 
 const getStyle = (status) => {
@@ -41,24 +45,40 @@ const getStyle = (status) => {
 };
 
 // ─── Time helpers ─────────────────────────────────────────────────────────────
-const fmt12 = (hhmm) => {
-  if (!hhmm) return '—';
-  const [h, m] = String(hhmm).split(':').map(Number);
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 || 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+const fmt12 = (val) => {
+  if (!val) return '—';
+  let hhmm = String(val);
+  if (hhmm.includes('T') || hhmm.includes(' ')) {
+    const d = new Date(val);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+  }
+  const parts = hhmm.split(':');
+  if (parts.length >= 2) {
+    const h = Number(parts[0]);
+    const m = Number(parts[1]);
+    if (!isNaN(h) && !isNaN(m)) {
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+  }
+  return hhmm;
 };
 
 const fmtDate = (d) =>
   new Date(d).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AttendanceManagement({ onBack, isDark, user, permissions }) {
+export default function AttendanceManagement({ isDark, user, permissions }) {
   const roleCode = user?.roleCode || 'EMP';
-  const userId = Number(user?.id);
+  const userId = Number(user?.id || user?.employeeId || 0);
   const isEmp = roleCode === 'EMP';
-  const canWrite = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Attendance Management', 'write') : (hasFull(roleCode) || canMark(roleCode));
-  const showAll = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Attendance Management', 'write') : viewAll(roleCode);
+  const canWrite = hasWorkforceAccess(permissions, roleCode, 'Attendance Management', 'write');
+  const showAll = hasWorkforceAccess(permissions, roleCode, 'Attendance Management', 'read');
+  // Only PA, SA and HR can permanently delete attendance records
+  const hasFull = (rc) => ['PA', 'SA', 'HR'].includes(String(rc || '').toUpperCase());
 
   // ─── Dynamic Branch Geofencing from Context ─────────────────────────────
   const { getAssignedBranch } = useBranches();
@@ -82,6 +102,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
 
   // ─── Admin state ────────────────────────────────────────────────────────
   const [rows, setRows] = useState([]);
+  const [employeesList, setEmployeesList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -108,55 +129,14 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
     return () => clearInterval(tick);
   }, []);
 
-  // ─── On mount ────────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (isEmp) {
-      fetchTodayRecord();
-      fetchHalfDayStatus();
-      fetchMyHistory();
-    } else {
-      fetchAllAttendance();
+  const fetchEmployeesList = async () => {
+    try {
+      const res = await apiClient.get('/api/employees');
+      setEmployeesList(Array.isArray(res.data) ? res.data : []);
+    } catch (e) {
+      console.error("Failed to fetch employees list:", e);
     }
-  }, []);
-
-  // ─── GPS verification ─────────────────────────────────────────────────────
-  const checkGPS = useCallback(() => {
-    setGpsStatus('checking');
-    setGpsError('');
-    if (!navigator.geolocation) {
-      setGpsStatus('denied');
-      setGpsError('Geolocation is not supported by your browser.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const dist = Math.round(
-          getDistanceMeters(pos.coords.latitude, pos.coords.longitude, targetLat, targetLon)
-        );
-        setGpsDistance(dist);
-        if (dist <= targetRad) {
-          setGpsStatus('ok');
-          setGpsError('');
-        } else {
-          setGpsStatus('far');
-          setGpsError(`You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`);
-        }
-      },
-      (err) => {
-        setGpsStatus('denied');
-        setGpsError(
-          err.code === 1
-            ? 'Location access denied. Please allow GPS in your browser settings.'
-            : 'Unable to determine your location. Please try again.'
-        );
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-    );
-  }, [targetLat, targetLon, targetRad, targetName]);
-
-  useEffect(() => {
-    if (isEmp) checkGPS();
-  }, [isEmp, checkGPS]);
+  };
 
   // ─── EMP data fetchers ────────────────────────────────────────────────────
   const fetchTodayRecord = async () => {
@@ -201,6 +181,61 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
     }
   };
 
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (isEmp) {
+      fetchTodayRecord();
+      fetchHalfDayStatus();
+      fetchMyHistory();
+    } else {
+      fetchAllAttendance();
+      fetchEmployeesList();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // ─── EMP: time-gate logic ─────────────────────────────────────────────────
+  const checkGPS = useCallback(() => {
+    setGpsStatus('checking');
+    setGpsError('');
+    if (!navigator.geolocation) {
+      setGpsStatus('denied');
+      setGpsError('Geolocation is not supported by your browser.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const dist = Math.round(
+          getDistanceMeters(pos.coords.latitude, pos.coords.longitude, targetLat, targetLon)
+        );
+        setGpsDistance(dist);
+        if (dist <= targetRad) {
+          setGpsStatus('ok');
+          setGpsError('');
+        } else {
+          setGpsStatus('far');
+          setGpsError(`You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`);
+        }
+      },
+      (err) => {
+        setGpsStatus('denied');
+        setGpsError(
+          err.code === 1
+            ? 'Location access denied. Please allow GPS in your browser settings.'
+            : 'Unable to determine your location. Please try again.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }, [targetLat, targetLon, targetRad, targetName]);
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (isEmp) checkGPS();
+  }, [isEmp, checkGPS]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+
   // ─── EMP: time-gate logic ─────────────────────────────────────────────────
   const isAfterTime = (h, m) => {
     const now = currentTime;
@@ -212,8 +247,13 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
     if (!halfDay?.approved_checkout_time) {
       return isAfterTime(checkOutHour, checkOutMin);
     }
-    const [h, m] = halfDay.approved_checkout_time.split(':').map(Number);
-    return isAfterTime(h, m);
+    let timeStr = String(halfDay.approved_checkout_time);
+    if (timeStr.includes('T') || timeStr.includes(' ')) {
+      const d = new Date(timeStr);
+      if (!isNaN(d.getTime())) return isAfterTime(d.getHours(), d.getMinutes());
+    }
+    const parts = timeStr.split(':');
+    return isAfterTime(Number(parts[0]) || 0, Number(parts[1]) || 0);
   })();
 
   const timeUntil = (h, m) => {
@@ -242,7 +282,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
             if (dist <= targetRad) { setGpsStatus('ok'); resolve(); }
             else { setGpsStatus('far'); reject(new Error(`You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`)); }
           },
-          (err) => { setGpsStatus('denied'); reject(new Error('Location access denied.')); },
+          () => { setGpsStatus('denied'); reject(new Error('Location access denied.')); },
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       });
@@ -271,7 +311,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
             if (dist <= targetRad) { setGpsStatus('ok'); resolve(); }
             else { setGpsStatus('far'); reject(new Error(`You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`)); }
           },
-          (err) => { setGpsStatus('denied'); reject(new Error('Location access denied.')); },
+          () => { setGpsStatus('denied'); reject(new Error('Location access denied.')); },
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       });
@@ -287,7 +327,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
 
   // ─── Admin CRUD helpers ───────────────────────────────────────────────────
   const handleDelete = async (id) => {
-    if (!hasFull(roleCode)) return;
+    if (!canWrite) return;
     if (!window.confirm('Delete this attendance record?')) return;
     setError(null);
     try {
@@ -304,12 +344,22 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
     setIsLoading(true);
     try {
       const fd = new FormData(e.target);
-      const empId = parseInt(fd.get('employee_id') || '1', 10);
-      const checkIn = fd.get('check_in_time');
-      const checkOut = fd.get('check_out_time');
-      const [h1, m1] = checkIn.split(':').map(Number);
-      const [h2, m2] = checkOut.split(':').map(Number);
-      const hrs = Math.max(0, parseFloat((((h2 * 60 + m2) - (h1 * 60 + m1)) / 60).toFixed(2)));
+      const empId = parseInt(fd.get('employee_id'), 10);
+      if (!empId || isNaN(empId)) {
+        setError("Please select a valid Employee.");
+        setIsLoading(false);
+        return;
+      }
+      const checkIn = fd.get('check_in_time') || null;
+      const checkOut = fd.get('check_out_time') || null;
+      let hrs = 0;
+      if (checkIn && checkOut) {
+        const [h1, m1] = checkIn.split(':').map(Number);
+        const [h2, m2] = checkOut.split(':').map(Number);
+        if (!isNaN(h1) && !isNaN(m1) && !isNaN(h2) && !isNaN(m2)) {
+          hrs = Math.max(0, parseFloat((((h2 * 60 + m2) - (h1 * 60 + m1)) / 60).toFixed(2)));
+        }
+      }
 
       const payload = {
         employee_id: empId,
@@ -402,7 +452,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
   const inp = `w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`;
 
   // ─── GPS status indicator ─────────────────────────────────────────────────
-  const GPSBadge = () => {
+  const renderGPSBadge = () => {
     const states = {
       idle: { color: 'text-slate-400', icon: <MapPin className="h-3.5 w-3.5" />, label: 'Checking location…' },
       checking: { color: 'text-blue-500', icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />, label: 'Detecting location…' },
@@ -424,14 +474,14 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
   };
 
   // ─── EMP: today attendance status display ─────────────────────────────────
-  const TodayStatusCard = () => {
+  const renderTodayStatusCard = () => {
     if (todayRecord === undefined) {
       return <div className={`h-20 rounded-2xl animate-pulse ${isDark ? 'bg-slate-800/30' : 'bg-slate-100/60'}`} />;
     }
 
     const checkedIn = !!todayRecord?.check_in_time;
     const checkedOut = !!todayRecord?.check_out_time;
-    const status = todayRecord?.attendance_status || null;
+    const status = formatStatusDisplay(todayRecord?.attendance_status || null);
 
     let statusLabel, statusColor, statusDot;
     if (!todayRecord) {
@@ -446,6 +496,10 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
       statusLabel = status || 'Checked Out';
       statusColor = status === 'Half Day' ? 'text-orange-600 dark:text-orange-400' : 'text-blue-600 dark:text-blue-400';
       statusDot = status === 'Half Day' ? 'bg-orange-500' : 'bg-blue-500';
+    } else {
+      statusLabel = 'Attendance Pending';
+      statusColor = 'text-slate-500 dark:text-slate-400';
+      statusDot = 'bg-slate-400';
     }
 
     return (
@@ -472,7 +526,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
             ? 'border-orange-700/40 bg-orange-950/30 text-orange-300'
             : 'border-orange-200/60 bg-orange-50/80 text-orange-700'
           }`}>
-            Half Day Approved · Out by {halfDay.approved_checkout_time}
+            Half Day Approved · Out by {fmt12(halfDay.approved_checkout_time)}
           </span>
         )}
       </div>
@@ -569,14 +623,14 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
 
             {/* GPS status */}
             <div className="flex items-center justify-between">
-              <GPSBadge />
+              {renderGPSBadge()}
               <span className="text-xs text-slate-400 dark:text-slate-500 font-mono tabular-nums">
                 {currentTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </span>
             </div>
 
             {/* Today status */}
-            <TodayStatusCard />
+            {renderTodayStatusCard()}
 
             {/* Check-In / Check-Out buttons — glassmorphism */}
             <div className="grid grid-cols-2 gap-4">
@@ -597,7 +651,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
                   ) : checkInAllowed ? (
                     'Check-in is now open'
                   ) : (
-                    <span>Opens in <strong>{checkInCountdown}</strong> (9:15 AM)</span>
+                    <span>Opens in <strong>{checkInCountdown}</strong> ({checkInHour % 12 || 12}:{String(checkInMin).padStart(2, '0')} {checkInHour >= 12 ? 'PM' : 'AM'})</span>
                   )}
                 </div>
                 <button
@@ -645,7 +699,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
                   ) : checkOutAllowed ? (
                     'Check-out is now open'
                   ) : (
-                    <span>Opens in <strong>{checkOutCountdown}</strong> (5:15 PM)</span>
+                    <span>Opens in <strong>{checkOutCountdown}</strong> ({checkOutHour % 12 || 12}:{String(checkOutMin).padStart(2, '0')} {checkOutHour >= 12 ? 'PM' : 'AM'})</span>
                   )}
                 </div>
                 <button
@@ -712,7 +766,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
                   <tr><td colSpan={5} className={`px-5 py-10 text-center text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>No history yet.</td></tr>
                 ) : (
                   historyRows.map((row) => {
-                    const st = row.attendance_status || 'Present';
+                    const st = formatStatusDisplay(row.attendance_status || 'Present');
                     const s = getStyle(st);
                     return (
                       <tr key={row.attendance_id} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'}`}>
@@ -897,7 +951,7 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
                   </tr>
                 ) : (
                   visibleRows.map((row) => {
-                    const st = row.attendance_status || row.status || 'Present';
+                    const st = formatStatusDisplay(row.attendance_status || row.status || 'Present');
                     const s = getStyle(st);
                     const empName = row.employee_name || `#${row.employee_id}`;
                     return (
@@ -971,24 +1025,31 @@ export default function AttendanceManagement({ onBack, isDark, user, permissions
             )}
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
               <div>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee ID *</label>
-                <input type="number" required name="employee_id" defaultValue={editingItem?.employee_id || ''} placeholder="e.g. 5" className={inp} />
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee *</label>
+                <select required name="employee_id" defaultValue={editingItem?.employee_id || ''} className={inp}>
+                  <option value="">Select Employee...</option>
+                  {employeesList.map(emp => (
+                    <option key={emp.employee_id} value={emp.employee_id}>
+                      {emp.first_name} {emp.last_name} (ID: #{emp.employee_id})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Date *</label>
                 <input type="date" required name="attendance_date" defaultValue={editingItem?.attendance_date || new Date().toISOString().slice(0, 10)} className={inp} />
               </div>
               <div>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check In *</label>
-                <input type="time" required name="check_in_time" defaultValue={(editingItem?.check_in_time || '09:15').slice(0, 5)} className={inp} />
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check In</label>
+                <input type="time" name="check_in_time" defaultValue={editingItem?.check_in_time ? String(editingItem.check_in_time).slice(0, 5) : ''} className={inp} />
               </div>
               <div>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check Out *</label>
-                <input type="time" required name="check_out_time" defaultValue={(editingItem?.check_out_time || '17:15').slice(0, 5)} className={inp} />
+                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check Out</label>
+                <input type="time" name="check_out_time" defaultValue={editingItem?.check_out_time ? String(editingItem.check_out_time).slice(0, 5) : ''} className={inp} />
               </div>
               <div className="sm:col-span-2">
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Status</label>
-                <select name="attendance_status" defaultValue={editingItem?.attendance_status || 'Present'} className={inp}>
+                <select name="attendance_status" defaultValue={formatStatusDisplay(editingItem?.attendance_status || 'Present')} className={inp}>
                   {['Present', 'Absent', 'Late', 'Half Day', 'On Leave', 'Holiday'].map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>

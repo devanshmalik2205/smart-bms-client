@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import apiClient from './services/apiClient';
 
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
     ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle,
-    CheckSquare, CalendarDays, Banknote
+    CheckSquare, CalendarDays, Banknote, ShieldOff
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
@@ -162,10 +162,13 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
             localStorage.setItem('token', token);
             onLogin({
                 id: data.employeeId || data.id,
+                employeeId: data.employeeId || data.id,
                 name: data.name,
                 roleCode: data.roleCode,
                 roleName: data.roleName,
-                orgId: data.orgId
+                designation: data.designation || '',
+                orgId: data.orgId,
+                branch_id: data.branch_id
             });
         } catch (err) {
             console.error(err);
@@ -370,40 +373,59 @@ const ALL_WORKFORCE_TABS = [
 const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
     const roleCode = user?.roleCode || 'EMP';
     const [permissions, setPermissions] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        fetchWorkforcePermissions().then((res) => setPermissions(res));
+        fetchWorkforcePermissions().then((res) => {
+            setPermissions(res);
+            setIsLoading(false);
+        });
     }, []);
 
-    const workforceTabs = ALL_WORKFORCE_TABS.filter((tab) => {
-        if (!permissions || permissions.length === 0) {
-            const fallbackMap = {
-                'Employee Management': ['SA', 'PA', 'CEO', 'HR', 'BM', 'DM', 'EMP'],
-                'Role-Based Access Control (RBAC)': ['SA', 'PA'],
-                'Attendance Management': ['SA', 'PA', 'HR', 'BM', 'DM', 'EMP'],
-                'Leave Management': ['SA', 'PA', 'HR', 'BM', 'DM', 'EMP'],
-                'Payroll Management': ['SA', 'PA', 'HR', 'CEO', 'EMP'],
-            };
-            return (fallbackMap[tab] || []).includes(roleCode);
-        }
-        return hasWorkforceAccess(permissions, roleCode, tab, 'read');
-    });
+    const workforceTabs = useMemo(() => {
+        return ALL_WORKFORCE_TABS.filter((tab) => {
+            return hasWorkforceAccess(permissions, roleCode, tab, 'read');
+        });
+    }, [permissions, roleCode]);
 
-    const [selectedFeature, setSelectedFeature] = useState(
-        () => (workforceTabs.includes(initialFeature) ? initialFeature : workforceTabs[0]) || workforceTabs[0]
-    );
+    const [selectedFeature, setSelectedFeature] = useState(initialFeature);
 
+    // Once permissions are loaded, resolve the correct tab to show.
+    // If initialFeature is accessible, prefer it. Otherwise fall back to the first allowed tab.
+    /* eslint-disable react-hooks/set-state-in-effect */
     useEffect(() => {
-        if (workforceTabs.length > 0 && !workforceTabs.includes(selectedFeature)) {
-            setSelectedFeature(workforceTabs[0]);
-        }
-    }, [workforceTabs, selectedFeature]);
-
-    useEffect(() => {
+        if (workforceTabs.length === 0) return;
         if (workforceTabs.includes(initialFeature)) {
             setSelectedFeature(initialFeature);
+        } else if (!workforceTabs.includes(selectedFeature)) {
+            setSelectedFeature(workforceTabs[0]);
         }
-    }, [initialFeature]);
+    }, [initialFeature, workforceTabs]); // eslint-disable-line react-hooks/exhaustive-deps
+    /* eslint-enable react-hooks/set-state-in-effect */
+
+    if (isLoading) {
+        return (
+            <div className={`rounded-2xl border p-12 flex flex-col items-center justify-center text-center ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <Loader2 className={`h-8 w-8 animate-spin mb-3 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
+                <p className={`text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                    Loading workforce permissions...
+                </p>
+            </div>
+        );
+    }
+
+    if (workforceTabs.length === 0) {
+        return (
+            <div className={`rounded-2xl border p-8 text-center ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <ShieldOff className={`mx-auto h-10 w-10 mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
+                <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>No Workforce Access</h3>
+                <p className={`mt-2 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    No workforce features are currently available for your role.
+                </p>
+                <button onClick={onBack} className="mt-4 text-blue-500 hover:underline">Go Back</button>
+            </div>
+        );
+    }
 
     const renderSelectedFeature = () => {
         switch (selectedFeature) {

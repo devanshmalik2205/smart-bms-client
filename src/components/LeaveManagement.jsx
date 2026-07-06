@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   CalendarDays, Plus, Trash2, X, AlertTriangle, Users,
   CheckCircle, XCircle, ShieldOff, Clock, Edit2, MessageSquare,
@@ -6,10 +6,6 @@ import {
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { fetchLeaveTypes, hasWorkforceAccess } from '../config/workforceConfig';
-
-// ─── Permission fallbacks ─────────────────────────────────────────────────────
-const CAN_FULL_EDIT = ['SA', 'PA', 'HR'];
-const CAN_APPROVE   = ['SA', 'PA', 'HR', 'CEO', 'BM', 'DM'];
 
 // ─── Status styles ────────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -19,16 +15,39 @@ const STATUS_STYLES = {
   cancelled: 'border-slate-200   bg-slate-50   text-slate-600   dark:border-slate-700      dark:bg-slate-800      dark:text-slate-300',
 };
 
+const normalizeStatus = (value) => String(value || 'pending').trim().toLowerCase();
+const isHalfDayType = (value) => String(value || '').trim().toLowerCase().includes('half');
+
 const emptyRejectModal = { isOpen: false, leaveId: null, info: null, reason: '' };
 const emptyApproveModal = { isOpen: false, leaveId: null, info: null, isHalfDay: false, checkoutTime: '13:00' };
 
-export default function LeaveManagement({ onBack, isDark, user, permissions }) {
+const fmt12 = (val) => {
+  if (!val) return '—';
+  let hhmm = String(val);
+  if (hhmm.includes('T') || hhmm.includes(' ')) {
+    const d = new Date(val);
+    if (!isNaN(d.getTime())) return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  }
+  const parts = hhmm.split(':');
+  if (parts.length >= 2) {
+    const h = Number(parts[0]);
+    const m = Number(parts[1]);
+    if (!isNaN(h) && !isNaN(m)) {
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+  }
+  return hhmm;
+};
+
+export default function LeaveManagement({ isDark, user, permissions }) {
   const roleCode = user?.roleCode || 'EMP';
-  const userId   = Number(user?.id);
+  const userId   = Number(user?.id || user?.employeeId || 0);
   const isEmp    = roleCode === 'EMP';
 
-  const canEdit    = (rc) => permissions?.length ? hasWorkforceAccess(permissions, rc, 'Leave Management', 'write') : CAN_FULL_EDIT.includes(rc);
-  const canApprove = (rc) => permissions?.length ? hasWorkforceAccess(permissions, rc, 'Leave Management', 'write') : CAN_APPROVE.includes(rc);
+  const canEdit = (rc) => !['EMP', 'MS', 'SS'].includes(String(rc || '').toUpperCase()) && hasWorkforceAccess(permissions, rc, 'Leave Management', 'write');
+  const canApprove = (rc) => !['EMP', 'MS', 'SS'].includes(String(rc || '').toUpperCase()) && hasWorkforceAccess(permissions, rc, 'Leave Management', 'write');
 
   const [leaveTypes, setLeaveTypes] = useState([
     'Annual Leave', 'Sick Leave', 'Casual Leave', 'Half Day', 'Maternity Leave', 'Paternity Leave', 'Work From Home', 'Unpaid Leave'
@@ -39,6 +58,7 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
   }, []);
 
   const [requests, setRequests] = useState([]);
+  const [employeesList, setEmployeesList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError]         = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -56,7 +76,14 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
   // Submitting state for modals
   const [modalLoading, setModalLoading] = useState(false);
 
-  useEffect(() => { fetchLeaves(); }, []);
+  const fetchEmployeesList = async () => {
+    try {
+      const res = await apiClient.get('/api/employees');
+      setEmployeesList(Array.isArray(res.data) ? res.data : []);
+    } catch (e) {
+      console.error("Failed to fetch employees list:", e);
+    }
+  };
 
   const fetchLeaves = async () => {
     setIsLoading(true);
@@ -70,6 +97,15 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
       setIsLoading(false);
     }
   };
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => { 
+    fetchLeaves(); 
+    if (!isEmp) {
+      fetchEmployeesList();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // EMP sees own requests only, with filters applied
   const visibleRequests = useMemo(() => {
@@ -112,7 +148,7 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
   // ─── Delete: only the requester can delete ────────────────────────────────
   const handleDelete = async (req) => {
     const isRequester = Number(req.employee_id) === userId;
-    if (!isRequester) return;
+    if (!isRequester && !canEdit(roleCode)) return;
     if (!window.confirm('Cancel and delete this leave request?')) return;
     setError(null);
     try {
@@ -126,7 +162,7 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
   // ─── Approve flow ─────────────────────────────────────────────────────────
   const handleApproveClick = (req) => {
     if (!canApprove(roleCode)) return;
-    const isHalfDay = req.leave_type === 'Half Day';
+    const isHalfDay = isHalfDayType(req.leave_type);
     if (isHalfDay) {
       setApproveModal({ isOpen: true, leaveId: req.leave_id, info: req, isHalfDay: true, checkoutTime: '13:00' });
     } else {
@@ -191,11 +227,24 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
     setIsLoading(true);
     try {
       const fd = new FormData(e.target);
+      const empId = editingItem ? parseInt(fd.get('employee_id'), 10) : userId;
+      if (!empId || isNaN(empId)) {
+        setError("Please select a valid Employee.");
+        setIsLoading(false);
+        return;
+      }
+      const sDate = fd.get('start_date');
+      const eDate = fd.get('end_date');
+      if (sDate && eDate && new Date(eDate) < new Date(sDate)) {
+        setError("End date cannot be earlier than start date.");
+        setIsLoading(false);
+        return;
+      }
       const payload = {
-        employee_id: isEmp ? userId : parseInt(fd.get('employee_id') || userId, 10),
+        employee_id: empId,
         leave_type:  fd.get('leave_type'),
-        start_date:  fd.get('start_date'),
-        end_date:    fd.get('end_date'),
+        start_date:  sDate,
+        end_date:    eDate,
         reason:      fd.get('reason'),
         status:      editingItem ? (fd.get('status') || editingItem.status) : 'pending',
       };
@@ -542,10 +591,10 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
                   </tr>
                 ) : (
                   visibleRequests.map((req) => {
-                    const status = req.status || 'pending';
+                    const status = normalizeStatus(req.status);
                     const isRequester = Number(req.employee_id) === userId;
                     const isPending = status === 'pending';
-                    const isHalfDay = req.leave_type === 'Half Day';
+                    const isHalfDay = isHalfDayType(req.leave_type);
                     const empName = req.employee_name || `Employee #${req.employee_id}`;
                     const dotColor = status === 'approved' ? 'bg-emerald-500' : status === 'pending' ? 'bg-amber-400 animate-pulse' : 'bg-rose-500';
 
@@ -577,8 +626,12 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
                           </span>
                         </td>
 
-                        <td className={`px-5 py-4 whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{req.start_date || '—'}</td>
-                        <td className={`px-5 py-4 whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{req.end_date   || '—'}</td>
+                        <td className={`px-5 py-4 whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {req.start_date ? new Date(req.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                        </td>
+                        <td className={`px-5 py-4 whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {req.end_date ? new Date(req.end_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                        </td>
 
                         <td className={`px-5 py-4 max-w-[160px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                           <p className="truncate">{req.reason || 'N/A'}</p>
@@ -601,7 +654,7 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
                           {status === 'approved' && isHalfDay && req.approved_checkout_time && (
                             <div className="mt-1.5 flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                               <Clock className="h-3 w-3 shrink-0" />
-                              Checkout by {req.approved_checkout_time}
+                              Checkout by {fmt12(req.approved_checkout_time)}
                             </div>
                           )}
                         </td>
@@ -636,10 +689,10 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
                               </button>
                             )}
 
-                            {/* Delete (ONLY the person who submitted) */}
-                            {isRequester && (
+                            {/* Delete (Requester if pending, or Admin) */}
+                            {(canEdit(roleCode) || (isRequester && req.status === 'pending')) && (
                               <button onClick={() => handleDelete(req)}
-                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`} title="Cancel & delete my request">
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`} title="Delete request">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             )}
@@ -688,17 +741,21 @@ export default function LeaveManagement({ onBack, isDark, user, permissions }) {
             )}
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
-              {/* Employee ID — non-EMP only */}
-              {!isEmp && (
+              {/* Employee — non-EMP only */}
+              {(!isEmp && editingItem) && (
                 <div className="sm:col-span-2">
-                  <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee ID *</label>
-                  <input type="number" required name="employee_id"
-                    defaultValue={editingItem ? editingItem.employee_id : ''}
-                    placeholder="e.g. 5"
-                    className={base} />
+                  <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee *</label>
+                  <select required name="employee_id" defaultValue={editingItem ? editingItem.employee_id : ''} className={base}>
+                    <option value="">Select Employee...</option>
+                    {employeesList.map(emp => (
+                      <option key={emp.employee_id} value={emp.employee_id}>
+                        {emp.first_name} {emp.last_name} (ID: #{emp.employee_id})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
-              {isEmp && <input type="hidden" name="employee_id" value={userId} />}
+              {(isEmp || !editingItem) && <input type="hidden" name="employee_id" value={editingItem ? editingItem.employee_id : userId} />}
 
               <div className="sm:col-span-2">
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Leave Type *</label>
