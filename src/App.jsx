@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import apiClient from './services/apiClient';
 import { fetchWorkforcePermissions, hasWorkforceAccess } from './config/workforceConfig';
 
@@ -6,7 +6,7 @@ import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
     ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle,
-    CheckSquare, CalendarDays, Banknote, ShieldOff, Menu, X
+    ShieldOff, Menu, X
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
@@ -73,11 +73,11 @@ const FEATURE_MODULES = [
         icon: Users,
         color: 'bg-purple-500',
         features: [
-            { name: 'Employee Management', roles: ['PA', 'SA', 'CEO', 'HR', 'BM', 'DM'] },
-            { name: 'Role-Based Access Control (RBAC)', roles: ['PA', 'SA'] },
-            { name: 'Attendance Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'EMP'] },
-            { name: 'Leave Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'EMP'] },
-            { name: 'Payroll Management', roles: ['PA', 'SA', 'HR', 'CEO'] }
+            { name: 'Employee Management', roles: ['PA', 'SA', 'CEO', 'HR', 'BM', 'DM', 'MM', 'SM', 'IT', 'EMP'] },
+            { name: 'Role-Based Access Control (RBAC)', roles: ['PA', 'SA', 'IT'] },
+            { name: 'Attendance Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'MM', 'SM', 'EMP', 'SS', 'MS', 'CEO'] },
+            { name: 'Leave Management', roles: ['PA', 'SA', 'HR', 'BM', 'DM', 'MM', 'SM', 'EMP', 'SS', 'MS', 'CEO'] },
+            { name: 'Payroll Management', roles: ['PA', 'SA', 'HR', 'CEO', 'EMP', 'SS', 'MS'] }
         ]
     },
     {
@@ -322,6 +322,28 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
     );
 };
 
+const getFeatureDisplayInfo = (name, roleCode) => {
+    const isEmpOrStaff = ['EMP', 'MS', 'SS'].includes(String(roleCode || '').toUpperCase());
+    if (!isEmpOrStaff) {
+        return {
+            title: name,
+            desc: 'Click to access this functionality in your workspace'
+        };
+    }
+    switch (name) {
+        case 'Employee Management':
+            return { title: 'My Profile', desc: 'View your personal information, designation, and branch assignment' };
+        case 'Attendance Management':
+            return { title: 'My Attendance', desc: 'Check in, check out, and view your daily work hours' };
+        case 'Leave Management':
+            return { title: 'My Leaves', desc: 'Submit new leave requests and check approval status' };
+        case 'Payroll Management':
+            return { title: 'My Payslips', desc: 'View monthly payslips, salary breakdowns, and net payouts' };
+        default:
+            return { title: name, desc: 'Click to access this functionality in your workspace' };
+    }
+};
+
 const ALL_WORKFORCE_TABS = [
     'Employee Management',
     'Role-Based Access Control (RBAC)',
@@ -409,7 +431,7 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
                     <div className="flex flex-wrap gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-hide">
                         {workforceTabs.map(f => (
                             <button key={f} onClick={() => setSelectedFeature(f)} className={`whitespace-nowrap rounded-full px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-semibold transition-colors ${selectedFeature === f ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
-                                {f.replace('Role-Based Access Control (RBAC)', 'RBAC')}
+                                {getFeatureDisplayInfo(f, roleCode).title.replace('Role-Based Access Control (RBAC)', 'RBAC')}
                             </button>
                         ))}
                     </div>
@@ -421,9 +443,38 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
 };
 
 const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
-    const allowedModules = FEATURE_MODULES.map(m => ({ ...m, features: m.features.filter(f => f.roles.includes(user.roleCode)) })).filter(m => m.features.length > 0);
+    const [workforcePermissions, setWorkforcePermissions] = useState([]);
 
-    const [activeModule, setActiveModule]               = useState(allowedModules[0] || null);
+    useEffect(() => {
+        fetchWorkforcePermissions().then(res => {
+            if (Array.isArray(res) && res.length > 0) {
+                setWorkforcePermissions(res);
+            }
+        });
+    }, []);
+
+    const allowedModules = useMemo(() => {
+        return FEATURE_MODULES.map(m => {
+            if (m.id === 'workforce' && workforcePermissions.length > 0) {
+                return {
+                    ...m,
+                    features: m.features.filter(f => hasWorkforceAccess(workforcePermissions, user.roleCode, f.name, 'read'))
+                };
+            }
+            return { ...m, features: m.features.filter(f => f.roles.includes(user.roleCode)) };
+        }).filter(m => m.features.length > 0);
+    }, [user.roleCode, workforcePermissions]);
+
+    const [activeModuleId, setActiveModuleId]           = useState(() => allowedModules[0]?.id || null);
+
+    const activeModule = useMemo(() => {
+        return allowedModules.find(m => m.id === activeModuleId) || allowedModules[0] || null;
+    }, [allowedModules, activeModuleId]);
+
+    const setActiveModule = useCallback((mod) => {
+        setActiveModuleId(mod?.id || null);
+    }, []);
+
     const [activeFeature, setActiveFeature]             = useState(null);
     const [targetOrgIdForBuilding, setTargetOrgIdForBuilding] = useState(null);
     const [showNotifications, setShowNotifications]     = useState(false);
@@ -448,8 +499,9 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             const unread = data.filter(n => !n.is_read).length;
             setUnreadNotifCount(unread);
         } catch { /* silent */ }
-    }, [user?.id, user?.orgId]);
+    }, [user]);
 
+    /* eslint-disable react-hooks/set-state-in-effect */
     useEffect(() => {
         pollNotifCount();
         notifPollRef.current = setInterval(pollNotifCount, 2500);
@@ -636,18 +688,21 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                                     </div>
                                 </div>
                                 <ul className={`divide-y ${isDark ? 'divide-slate-800/50' : 'divide-slate-100'}`}>
-                                    {activeModule.features.map((feature, idx) => (
-                                        <li key={idx} onClick={() => setActiveFeature(feature.name)} className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
-                                            <div className="flex-shrink-0 mr-4 hidden sm:block">
-                                                <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-bold text-xs ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>{idx + 1}</div>
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <p className={`text-sm font-semibold truncate ${isDark ? 'text-slate-200 group-hover:text-white' : 'text-slate-900 group-hover:text-blue-700'}`}>{feature.name}</p>
-                                                <p className="text-xs text-slate-500 mt-0.5 truncate hidden sm:block">Click to access this functionality in your workspace</p>
-                                            </div>
-                                            <ChevronRight className={`h-5 w-5 ml-2 transition-transform ${isDark ? 'text-slate-600 group-hover:text-blue-400 group-hover:translate-x-1' : 'text-slate-300 group-hover:text-blue-600 group-hover:translate-x-1'}`} />
-                                        </li>
-                                    ))}
+                                    {activeModule.features.map((feature, idx) => {
+                                        const info = getFeatureDisplayInfo(feature.name, user.roleCode);
+                                        return (
+                                            <li key={idx} onClick={() => setActiveFeature(feature.name)} className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
+                                                <div className="flex-shrink-0 mr-4 hidden sm:block">
+                                                    <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-bold text-xs ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>{idx + 1}</div>
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className={`text-sm font-semibold truncate ${isDark ? 'text-slate-200 group-hover:text-white' : 'text-slate-900 group-hover:text-blue-700'}`}>{info.title}</p>
+                                                    <p className="text-xs text-slate-500 mt-0.5 truncate hidden sm:block">{info.desc}</p>
+                                                </div>
+                                                <ChevronRight className={`h-5 w-5 ml-2 transition-transform ${isDark ? 'text-slate-600 group-hover:text-blue-400 group-hover:translate-x-1' : 'text-slate-300 group-hover:text-blue-600 group-hover:translate-x-1'}`} />
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             </div>
                         )}

@@ -250,9 +250,9 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                 <Banknote className="h-5 w-5 text-rose-500" />
               </div>
               <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Payroll Management</h1>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Payslips' : 'Payroll Management'}</h1>
                 <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  {canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify.'}
+                  {isEmp ? 'View your monthly payslips, bonuses, and net payouts.' : canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify.'}
                 </p>
               </div>
             </div>

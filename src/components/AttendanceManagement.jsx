@@ -864,8 +864,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                 <CheckSquare className="h-5 w-5 text-emerald-500" />
               </div>
               <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Attendance Management</h1>
-                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Track employee check-in, check-out, and daily attendance status.</p>
+                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Attendance' : 'Attendance Management'}</h1>
+                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{isEmp ? 'View your daily attendance logs and work hours.' : 'Track employee check-in, check-out, and daily attendance status.'}</p>
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0 flex-wrap">
