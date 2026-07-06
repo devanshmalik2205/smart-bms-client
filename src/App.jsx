@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import apiClient from './services/apiClient';
 
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
-    ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle, Menu, X
+    ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle,
+    CheckSquare, CalendarDays, Banknote, ShieldOff, Menu, X
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
@@ -152,19 +154,22 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
         setError('');
         setIsLoading(true);
         try {
-            const response = await fetch(`${API}/api/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
+            const response = await apiClient.post('/api/auth/login', { email, password });
+            const data = response.data;
+            const token = data.token || data.accessToken || data.jwt || `session-token-${data.employeeId || data.id}`;
+            localStorage.setItem('token', token);
+            onLogin({
+                id: data.employeeId || data.id,
+                employeeId: data.employeeId || data.id,
+                name: data.name,
+                roleCode: data.roleCode,
+                roleName: data.roleName,
+                designation: data.designation || '',
+                orgId: data.orgId,
+                branch_id: data.branch_id
             });
-            const data = await response.json();
-            if (response.ok) {
-                onLogin({ id: data.employeeId || data.id, name: data.name, roleCode: data.roleCode, roleName: data.roleName, orgId: data.orgId });
-            } else {
-                setError(data.error || 'Invalid credentials.');
-            }
         } catch (err) {
-            setError('Failed to connect to the server. Is the backend running?');
+            setError(err.response?.data?.error || 'Invalid credentials or server error.');
         } finally {
             setIsLoading(false);
         }
@@ -317,10 +322,62 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
 };
 
 const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
-    const workforceTabs = ['Employee Management', 'Role-Based Access Control (RBAC)', 'Attendance Management', 'Leave Management', 'Payroll Management'];
-    const [selectedFeature, setSelectedFeature] = useState(initialFeature || workforceTabs[0]);
-    useEffect(() => { setSelectedFeature(initialFeature || workforceTabs[0]); }, [initialFeature]);
-    
+    const roleCode = user?.roleCode || 'EMP';
+    const [permissions, setPermissions] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        fetchWorkforcePermissions().then((res) => {
+            setPermissions(res);
+            setIsLoading(false);
+        });
+    }, []);
+
+    const workforceTabs = useMemo(() => {
+        return ALL_WORKFORCE_TABS.filter((tab) => {
+            return hasWorkforceAccess(permissions, roleCode, tab, 'read');
+        });
+    }, [permissions, roleCode]);
+
+    const [selectedFeature, setSelectedFeature] = useState(initialFeature);
+
+    // Once permissions are loaded, resolve the correct tab to show.
+    // If initialFeature is accessible, prefer it. Otherwise fall back to the first allowed tab.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    useEffect(() => {
+        if (workforceTabs.length === 0) return;
+        if (workforceTabs.includes(initialFeature)) {
+            setSelectedFeature(initialFeature);
+        } else if (!workforceTabs.includes(selectedFeature)) {
+            setSelectedFeature(workforceTabs[0]);
+        }
+    }, [initialFeature, workforceTabs]); // eslint-disable-line react-hooks/exhaustive-deps
+    /* eslint-enable react-hooks/set-state-in-effect */
+
+    if (isLoading) {
+        return (
+            <div className={`rounded-2xl border p-12 flex flex-col items-center justify-center text-center ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <Loader2 className={`h-8 w-8 animate-spin mb-3 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
+                <p className={`text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                    Loading workforce permissions...
+                </p>
+            </div>
+        );
+    }
+
+    if (workforceTabs.length === 0) {
+        return (
+            <div className={`rounded-2xl border p-8 text-center ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <ShieldOff className={`mx-auto h-10 w-10 mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
+                <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>No Workforce Access</h3>
+                <p className={`mt-2 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    No workforce features are currently available for your role.
+                </p>
+                <button onClick={onBack} className="mt-4 text-blue-500 hover:underline">Go Back</button>
+            </div>
+        );
+    }
+
     const renderSelectedFeature = () => {
         switch (selectedFeature) {
             case 'Employee Management': return <EmployeeManagement user={user} onBack={onBack} isDark={isDark} />;

@@ -1,22 +1,17 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Banknote, Edit2, Plus, Trash2, X, AlertTriangle, Users, ShieldOff, TrendingUp, TrendingDown, Search, Filter } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Banknote, Edit2, Plus, Trash2, X, AlertTriangle, Users, ShieldOff, TrendingUp, Search, Filter } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { hasWorkforceAccess } from '../config/workforceConfig';
 
-// Permission fallbacks
-const CAN_WRITE = ['SA', 'PA', 'HR'];
-const CAN_VIEW  = ['SA', 'PA', 'HR', 'CEO'];
-const hasWriteFallback = (rc) => CAN_WRITE.includes(rc);
-const canViewFallback  = (rc) => CAN_VIEW.includes(rc);
-
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-export default function PayrollManagement({ onBack, isDark, user, permissions }) {
+export default function PayrollManagement({ isDark, user, permissions }) {
   const roleCode = user?.roleCode || '';
-  const canW = permissions?.length ? hasWorkforceAccess(permissions, roleCode, 'Payroll Management', 'write') : hasWriteFallback(roleCode);
+  const canW = hasWorkforceAccess(permissions, roleCode, 'Payroll Management', 'write');
   const isEmp = roleCode === 'EMP';
 
   const [rows, setRows] = useState([]);
+  const [employeesList, setEmployeesList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -47,7 +42,7 @@ export default function PayrollManagement({ onBack, isDark, user, permissions })
   }, [rows, isEmp, user, searchFilter, monthFilter]);
 
   // Strip formatted strings like "₹72,000" or "+₹2,500" back to numeric string for calculations
-  const stripCurrency = (val) => String(val || '').replace(/[₹+\-,]/g, '').trim();
+  const stripCurrency = (val) => String(val || '').replace(/[₹+,]/g, '').trim();
 
   // Financial KPI Stats
   const kpiStats = useMemo(() => {
@@ -62,7 +57,14 @@ export default function PayrollManagement({ onBack, isDark, user, permissions })
     return { totalCount, totalOutflow, avgPay };
   }, [visibleRows]);
 
-  useEffect(() => { fetchPayrolls(); }, []);
+  const fetchEmployeesList = async () => {
+    try {
+      const res = await apiClient.get('/api/employees');
+      setEmployeesList(Array.isArray(res.data) ? res.data : []);
+    } catch (e) {
+      console.error("Failed to fetch employees list:", e);
+    }
+  };
 
   const fetchPayrolls = async () => {
     setIsLoading(true);
@@ -77,6 +79,15 @@ export default function PayrollManagement({ onBack, isDark, user, permissions })
       setIsLoading(false);
     }
   };
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => { 
+    fetchPayrolls(); 
+    if (!isEmp) {
+      fetchEmployeesList();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleDelete = async (id) => {
     if (!canW) return;
@@ -114,13 +125,28 @@ export default function PayrollManagement({ onBack, isDark, user, permissions })
     setIsLoading(true);
     try {
       const formData = new FormData(e.target);
-      const empId = parseInt(formData.get('employee_id') || '1', 10);
+      const empId = parseInt(formData.get('employee_id'), 10);
+      if (!empId || isNaN(empId)) {
+        setError("Please select a valid Employee.");
+        setIsLoading(false);
+        return;
+      }
       const month = formData.get('month');
       // Send raw numbers — backend formats output with ₹ symbol
       const basic      = parseFloat(formData.get('basic_salary') || '0');
       const bonus      = parseFloat(formData.get('bonus') || '0');
       const deductions = parseFloat(formData.get('deductions') || '0');
+      if (basic < 0 || bonus < 0 || deductions < 0) {
+        setError("Salary components cannot be negative.");
+        setIsLoading(false);
+        return;
+      }
       const net        = basic + bonus - deductions;
+      if (net < 0) {
+        setError("Total deductions cannot exceed total earnings (Basic + Bonus).");
+        setIsLoading(false);
+        return;
+      }
 
       const payload = {
         employee_id:  empId,
@@ -310,10 +336,10 @@ export default function PayrollManagement({ onBack, isDark, user, permissions })
                 isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
               }`}>
                 {isLoading ? (
-                  <tr><td colSpan={canW ? 8 : 7} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading payroll records...</td></tr>
+                  <tr><td colSpan={canW ? 7 : 6} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading payroll records...</td></tr>
                 ) : visibleRows.length === 0 ? (
                   <tr>
-                    <td colSpan={canW ? 8 : 7} className="px-6 py-16 text-center">
+                    <td colSpan={canW ? 7 : 6} className="px-6 py-16 text-center">
                       <div className="mx-auto max-w-sm flex flex-col items-center">
                         <div className={`rounded-full p-3 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}><Users className="h-6 w-6 text-slate-400" /></div>
                         <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -409,11 +435,16 @@ export default function PayrollManagement({ onBack, isDark, user, permissions })
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
               <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee ID *</label>
-                <input type="number" required name="employee_id"
-                  defaultValue={editingItem ? editingItem.employee_id : ''}
-                  placeholder="e.g. 5"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee *</label>
+                <select required name="employee_id" defaultValue={editingItem ? editingItem.employee_id : ''}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
+                  <option value="">Select Employee...</option>
+                  {employeesList.map(emp => (
+                    <option key={emp.employee_id} value={emp.employee_id}>
+                      {emp.first_name} {emp.last_name} (ID: #{emp.employee_id})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Month *</label>
