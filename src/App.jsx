@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import apiClient from './services/apiClient';
+import { fetchWorkforcePermissions, hasWorkforceAccess } from './config/workforceConfig';
 
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
@@ -321,6 +322,14 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
     );
 };
 
+const ALL_WORKFORCE_TABS = [
+    'Employee Management',
+    'Role-Based Access Control (RBAC)',
+    'Attendance Management',
+    'Leave Management',
+    'Payroll Management'
+];
+
 const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
     const roleCode = user?.roleCode || 'EMP';
     const [permissions, setPermissions] = useState([]);
@@ -380,11 +389,11 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
 
     const renderSelectedFeature = () => {
         switch (selectedFeature) {
-            case 'Employee Management': return <EmployeeManagement user={user} onBack={onBack} isDark={isDark} />;
-            case 'Role-Based Access Control (RBAC)': return <RoleBasedAccessControl onBack={onBack} isDark={isDark} />;
-            case 'Attendance Management': return <AttendanceManagement onBack={onBack} isDark={isDark} />;
-            case 'Leave Management': return <LeaveManagement onBack={onBack} isDark={isDark} />;
-            case 'Payroll Management': return <PayrollManagement onBack={onBack} isDark={isDark} />;
+            case 'Employee Management': return <EmployeeManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
+            case 'Role-Based Access Control (RBAC)': return <RoleBasedAccessControl user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
+            case 'Attendance Management': return <AttendanceManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
+            case 'Leave Management': return <LeaveManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
+            case 'Payroll Management': return <PayrollManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             default: return null;
         }
     };
