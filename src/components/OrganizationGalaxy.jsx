@@ -146,6 +146,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const [isMobile, setIsMobile] = useState(false);
     
     const initialCentered = useRef(false);
+    const scaleRef = useRef(1);
 
     const isPA = !user || user?.email === 'admin@smartbms.com' || user?.roleCode === 'PA';
     const isSA = user?.roleCode === 'SA' || user?.roleCode === 'CEO';
@@ -267,7 +268,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
         }
 
         calculateLeafCounts(mainRoot, collapsedNodes);
-        assignRadialPositions(mainRoot, 0, 2 * Math.PI, 0, 350, collapsedNodes);
+        assignRadialPositions(mainRoot, 0, 2 * Math.PI, 0, 250, collapsedNodes); // Reduced from 350 to 250 for tighter grouping & performance
         
         const flattened = flattenNodes(mainRoot, collapsedNodes);
         return { nodes: flattened.nodes, links: flattened.links, mainRoot };
@@ -287,25 +288,62 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const handleMouseMove = (e) => {
         if (!isDragging || !containerRef.current) return;
         e.preventDefault();
-        containerRef.current.scrollLeft = scrollPos.left - ((e.pageX - startPos.x) * 1.5);
-        containerRef.current.scrollTop = scrollPos.top - ((e.pageY - startPos.y) * 1.5);
+        containerRef.current.scrollLeft = scrollPos.left - (e.pageX - startPos.x); // Smooth 1:1 desktop pan
+        containerRef.current.scrollTop = scrollPos.top - (e.pageY - startPos.y);
     };
     const handleMouseUp = () => setIsDragging(false);
 
     useEffect(() => {
+        scaleRef.current = scale;
+    }, [scale]);
+
+    useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
+
         const handleWheel = (e) => {
             e.preventDefault();
-            const zoomSensitivity = 0.0025;
+            const zoomSensitivity = e.ctrlKey ? 0.01 : 0.0025; // Better support for trackpad pinch vs mouse scroll
             const delta = -e.deltaY * zoomSensitivity;
             setScale(s => Math.min(Math.max(s + delta, 0.15), 3)); 
         };
+
+        let initialDist = 0;
+        let initialScale = 1;
+
+        const handleTouchStart = (e) => {
+            if (e.touches.length === 2) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                initialDist = Math.sqrt(dx * dx + dy * dy);
+                initialScale = scaleRef.current;
+            }
+        };
+
+        const handleTouchMove = (e) => {
+            if (e.touches.length === 2) {
+                e.preventDefault(); // Prevent native browser zoom
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const delta = dist / initialDist;
+                setScale(Math.min(Math.max(initialScale * delta, 0.15), 3));
+            }
+            // 1-finger touch is inherently handled by native browser scroll on 'overflow-auto' for absolute zero lag panning.
+        };
+
         container.addEventListener('wheel', handleWheel, { passive: false });
-        return () => container.removeEventListener('wheel', handleWheel);
+        container.addEventListener('touchstart', handleTouchStart, { passive: false });
+        container.addEventListener('touchmove', handleTouchMove, { passive: false });
+
+        return () => {
+            container.removeEventListener('wheel', handleWheel);
+            container.removeEventListener('touchstart', handleTouchStart);
+            container.removeEventListener('touchmove', handleTouchMove);
+        };
     }, []);
 
-    const GALAXY_SIZE = 10000;
+    const GALAXY_SIZE = 4000;
     const CENTER_COORD = GALAXY_SIZE / 2;
 
     const centerTree = () => {
@@ -436,17 +474,22 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                 className={`w-full h-full overflow-auto scrollbar-hide z-10 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
                 onMouseDown={handleMouseDown} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onMouseMove={handleMouseMove}
             >
-                <div style={{ width: GALAXY_SIZE, height: GALAXY_SIZE, transform: `scale(${scale})`, transformOrigin: 'center', transition: isDragging ? 'none' : 'transform 0.15s ease-out' }} className="relative">
+                <div 
+                    style={{ width: GALAXY_SIZE, height: GALAXY_SIZE, transform: `scale(${scale})`, transformOrigin: 'center', willChange: 'transform', transition: isDragging ? 'none' : 'transform 0.1s ease-out' }} 
+                    className="relative"
+                    onClick={() => setSelectedNode(null)}
+                >
                     
-                    {/* Background Orbital Rings */}
-                    <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.08] dark:opacity-[0.04]">
-                        {[350, 700, 1050, 1400, 1750].map((r, i) => (
-                            <div key={i} style={{ width: r*2, height: r*2 }} className="absolute rounded-full border-2 border-indigo-500 border-dashed" />
-                        ))}
-                    </div>
+                    {/* Unified SVG Layer for High Rendering Performance */}
+                    <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
+                        {/* Background Orbital Rings */}
+                        <g opacity={isDark ? "0.05" : "0.08"}>
+                            {[250, 500, 750, 1000, 1250, 1500].map((r, i) => (
+                                <circle key={`ring-${i}`} cx={CENTER_COORD} cy={CENTER_COORD} r={r} fill="none" stroke="#6366f1" strokeWidth="3" strokeDasharray="12 12" />
+                            ))}
+                        </g>
 
-                    {/* SVG Link Layer */}
-                    <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                        {/* Link Layer */}
                         <g transform={`translate(${CENTER_COORD}, ${CENTER_COORD})`}>
                             {galaxyData.links.map((link, idx) => (
                                 <line 
@@ -469,12 +512,12 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                         const isSelected = selectedNode?.id === nodeId || selectedNode?.employee_id === nodeId;
                         const isCollapsed = collapsedNodes.has(nodeId);
                         
-                        // Dynamic sizing based on type/depth
-                        let bubbleSize = 65;
-                        if (isGlobal) bubbleSize = 140; 
-                        else if (isOrgNode) bubbleSize = 100; 
-                        else if (isCenter) bubbleSize = 90; 
-                        else if (node.depth === (isPA ? 2 : 1)) bubbleSize = 75; 
+                        // Dynamic sizing based on type/depth (Adjusted for 4000px canvas)
+                        let bubbleSize = 55;
+                        if (isGlobal) bubbleSize = 110; 
+                        else if (isOrgNode) bubbleSize = 85; 
+                        else if (isCenter) bubbleSize = 75; 
+                        else if (node.depth === (isPA ? 2 : 1)) bubbleSize = 65; 
 
                         return (
                             <div 
@@ -486,7 +529,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                                 {/* Bubble Container */}
                                 <div className="relative">
                                     <div 
-                                        onClick={() => { setSelectedNode(node); focusOnNode(nodeId); }}
+                                        onClick={(e) => { e.stopPropagation(); setSelectedNode(node); focusOnNode(nodeId); }}
                                         style={{ width: bubbleSize, height: bubbleSize }}
                                         className={`rounded-full shadow-lg border-4 flex items-center justify-center transition-all duration-300 cursor-pointer group-hover:scale-110 group-hover:shadow-[0_0_30px_rgba(99,102,241,0.5)]
                                             ${isSelected ? 'ring-[6px] ring-indigo-500/40 scale-110' : ''}
@@ -558,17 +601,15 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
             {/* Slide-out Detail Panel (Responsive Mobile Bottom-Sheet) */}
             <AnimatePresence>
                 {selectedNode && (
-                    <>
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/10 dark:bg-black/40 sm:bg-black/20 z-40 backdrop-blur-[1px] sm:backdrop-blur-[2px]" onClick={() => setSelectedNode(null)} />
-                        
-                        <motion.div 
-                            variants={panelVariants}
-                            initial="hidden" animate="visible" exit="hidden" 
-                            transition={{ type: 'spring', damping: 25, stiffness: 200 }} 
-                            className="absolute bottom-0 w-full h-[60vh] sm:h-full sm:top-0 sm:right-0 sm:w-[420px] bg-white dark:bg-[#0B121E] shadow-2xl border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 z-50 flex flex-col rounded-t-[1.5rem] sm:rounded-none"
-                        >
-                            <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30">
-                                <h2 className="text-sm font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                    <motion.div 
+                        variants={panelVariants}
+                        initial="hidden" animate="visible" exit="hidden" 
+                        transition={{ type: 'spring', damping: 25, stiffness: 200 }} 
+                        className="absolute bottom-0 w-full h-[55vh] sm:h-full sm:top-0 sm:right-0 sm:w-[420px] bg-white/95 dark:bg-[#0B121E]/95 backdrop-blur-md shadow-[0_-10px_40px_rgba(0,0,0,0.2)] sm:shadow-2xl border-t sm:border-t-0 sm:border-l border-slate-200 dark:border-slate-800 z-50 flex flex-col rounded-t-[1.5rem] sm:rounded-none overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30">
+                            <h2 className="text-sm font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
                                     {selectedNode.type === 'global_node' ? 'Platform Command' : selectedNode.type === 'organization' ? 'Organization Details' : 'Personnel Telemetry'}
                                 </h2>
                                 <button onClick={() => setSelectedNode(null)} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors text-slate-500"><X size={20} /></button>
@@ -609,7 +650,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                                     {/* Primary Action: Message Link */}
                                     {selectedNode.type === 'employee' && (
                                         <button 
-                                            onClick={() => onMessageUser && onMessageUser(selectedNode)}
+                                            onClick={(e) => { e.stopPropagation(); onMessageUser && onMessageUser(selectedNode); }}
                                             className="mt-4 sm:mt-5 w-full flex items-center justify-center gap-2.5 px-6 py-2.5 sm:py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-[1rem] shadow-lg shadow-blue-600/20 font-bold transition-all active:scale-[0.98]"
                                         >
                                             <MessageSquare size={18} className="fill-blue-600 text-white" />
@@ -698,8 +739,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                                     </>
                                 )}
                             </div>
-                        </motion.div>
-                    </>
+                    </motion.div>
                 )}
             </AnimatePresence>
         </div>
