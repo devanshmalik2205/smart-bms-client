@@ -3,32 +3,25 @@ import {
     Box, Activity, Wrench, PackageX, Users, 
     Layers, ArrowRight, Download, Plus,
     Loader2, Cpu, Laptop, ShieldCheck, Database,
-    ScanLine, X, Search, UserCircle, QrCode
+    ScanLine, X, Search, UserCircle, QrCode, AlertCircle
 } from 'lucide-react';
 
-// --- Visual SVG Barcode Generator ---
-// Creates a deterministic Code-128 style visual representation based on a string
-const VisualBarcode = ({ value, isDark }) => {
-    let hash = 0;
-    for (let i = 0; i < value.length; i++) { 
-        hash = ((hash << 5) - hash) + value.charCodeAt(i); 
-        hash |= 0; 
-    }
-    const bars = [];
-    let seed = Math.abs(hash) || 12345;
-    for(let i=0; i<45; i++) {
-        bars.push((seed % 3) + 1);
-        seed = Math.floor(seed / 1.5) || Math.abs(hash * (i+1));
-    }
+// --- Genuine Code-128 Barcode Generator ---
+// Uses the reliable bwip-js API to render an actual scannable barcode image.
+const VisualBarcode = ({ value }) => {
+    // We enforce a white background and black text/bars because 
+    // physical cameras require high contrast to read 1D barcodes successfully.
+    const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(value)}&scale=2&height=12&includetext=false`;
     
     return (
-        <div className="flex flex-col items-center">
-            <svg width="100%" height="40" preserveAspectRatio="none" className="rounded-sm overflow-hidden">
-                {bars.map((w, i) => (
-                    <rect key={i} x={i * 3} y="0" width={w} height="40" fill={isDark ? '#e2e8f0' : '#0f172a'} />
-                ))}
-            </svg>
-            <span className={`text-[10px] font-mono mt-1 tracking-[0.2em] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+        <div className="flex flex-col items-center bg-white p-2 rounded-xl shadow-sm border border-slate-200" style={{ width: 'fit-content' }}>
+            <img 
+                src={barcodeUrl} 
+                alt={`Barcode ${value}`} 
+                className="h-10 sm:h-12 w-auto object-contain" 
+                crossOrigin="anonymous" 
+            />
+            <span className="text-[10px] font-mono mt-1.5 tracking-[0.2em] font-bold text-slate-800">
                 {value}
             </span>
         </div>
@@ -116,6 +109,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
     const [showAddModal, setShowAddModal] = useState(false);
     const [showScanner, setShowScanner] = useState(false);
     const [scannerError, setScannerError] = useState(null);
+    const [isCameraLoading, setIsCameraLoading] = useState(false);
 
     // Form State
     const [formData, setFormData] = useState({
@@ -146,61 +140,89 @@ export default function AssetManagement({ user, onBack, isDark }) {
         fetchDashboardData();
     }, [API, user]);
 
-    // Handle HTML5 QR Scanner
+    // Robust HTML5 QR/Barcode Scanner
     useEffect(() => {
         let html5QrCode = null;
         let isComponentMounted = true;
 
-        const initScanner = () => {
+        const initScanner = async () => {
             if (!isComponentMounted || !document.getElementById("qr-reader")) return;
             
             try {
-                // Using the headless API is much more reliable in dynamic React modals
+                setIsCameraLoading(true);
                 html5QrCode = new window.Html5Qrcode("qr-reader");
-                html5QrCode.start(
+                
+                await html5QrCode.start(
                     { facingMode: "environment" },
-                    { fps: 10, qrbox: { width: 250, height: 250 } },
-                    (decodedText) => {
-                        // Reset all other filters when a specific tag is scanned
+                    { 
+                        fps: 10, 
+                        // Wide rectangle box optimized for 1D Barcodes
+                        qrbox: { width: 300, height: 150 }, 
+                        // Explicitly tell it to look for barcodes and QR codes
+                        formatsToSupport: [
+                            window.Html5QrcodeSupportedFormats.CODE_128,
+                            window.Html5QrcodeSupportedFormats.CODE_39,
+                            window.Html5QrcodeSupportedFormats.QR_CODE,
+                            window.Html5QrcodeSupportedFormats.EAN_13
+                        ]
+                    },
+                    async (decodedText) => {
+                        // Scan Success Callback
+                        if (html5QrCode) {
+                            try {
+                                await html5QrCode.stop();
+                                html5QrCode.clear();
+                            } catch (e) { console.error("Scanner stop error:", e); }
+                        }
+                        
+                        if (!isComponentMounted) return;
+                        
+                        // Overwrite search and clear other filters
                         setFilters({ status: 'All', category: 'All', personnel: 'All', search: decodedText });
                         setShowScanner(false);
+                        
+                        // Scroll to see results
                         setTimeout(() => {
                             directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 200);
+                        }, 300);
                     },
-                    (errorMessage) => { /* ignore normal scanning frame errors */ }
-                ).catch((err) => {
-                    setScannerError("Camera access denied or unavailable. Please check permissions.");
-                });
+                    (errorMessage) => { 
+                        // Normal runtime errors (frame didn't contain a barcode) 
+                    }
+                );
+                setIsCameraLoading(false);
             } catch (err) {
-                setScannerError("Failed to initialize camera.");
+                setIsCameraLoading(false);
+                if (isComponentMounted) {
+                    setScannerError("Camera access denied or unavailable. Please check browser permissions.");
+                }
             }
         };
 
         if (showScanner) {
             setScannerError(null);
+            setIsCameraLoading(true);
+            
             if (!window.Html5Qrcode) {
                 const script = document.createElement('script');
                 script.src = "https://unpkg.com/html5-qrcode";
                 script.async = true;
-                script.onload = () => setTimeout(initScanner, 150); // Delay to ensure DOM paint
+                script.onload = () => setTimeout(initScanner, 300); // Give DOM time to paint
                 document.body.appendChild(script);
             } else {
-                setTimeout(initScanner, 150);
+                setTimeout(initScanner, 300);
             }
         }
 
         return () => {
             isComponentMounted = false;
             if (html5QrCode) {
-                try {
-                    html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
-                } catch (err) { /* ignore cleanup errors */ }
+                html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
             }
         };
     }, [showScanner]);
 
-    // Generate a secure, unique Barcode ID
+    // Generate a secure, unique Barcode ID for Code-128
     const generateBarcode = () => {
         const uniqueId = 'AST-' + Math.random().toString(36).substr(2, 6).toUpperCase() + Date.now().toString().slice(-4);
         setFormData(prev => ({ ...prev, serial_number: uniqueId }));
@@ -491,7 +513,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                     <td className="px-6 py-4">
                                         <div className="flex flex-col w-32">
                                             {asset.serial_number ? (
-                                                <VisualBarcode value={asset.serial_number} isDark={isDark} />
+                                                <VisualBarcode value={asset.serial_number} />
                                             ) : (
                                                 <span className={`font-mono text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>#{asset.asset_id}</span>
                                             )}
@@ -541,17 +563,56 @@ export default function AssetManagement({ user, onBack, isDark }) {
             {/* --- Modals --- */}
             {/* 1. Camera Scanner Modal */}
             {showScanner && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                    <div className={`w-full max-w-lg p-6 rounded-3xl shadow-2xl relative ${isDark ? 'bg-[#0f1623] border border-slate-800' : 'bg-white'}`}>
-                        <button onClick={() => setShowScanner(false)} className={`absolute top-4 right-4 p-2 rounded-full ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+                    <div className={`w-full max-w-lg p-6 rounded-3xl shadow-2xl relative flex flex-col items-center ${isDark ? 'bg-[#0f1623] border border-slate-800' : 'bg-white'}`}>
+                        <button onClick={() => setShowScanner(false)} className={`absolute top-4 right-4 p-2 rounded-full z-20 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
                             <X className="w-5 h-5" />
                         </button>
-                        <h2 className="text-xl font-black mb-2 flex items-center"><ScanLine className="mr-2" /> Scan Barcode</h2>
-                        <p className={`text-sm mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Point your camera at the physical asset tag to locate it instantly.</p>
                         
-                        <div className="w-full aspect-square bg-black rounded-2xl overflow-hidden relative">
-                            <div id="qr-reader" className="w-full h-full"></div>
-                            {scannerError && <div className="absolute inset-0 flex items-center justify-center bg-black/80 text-red-500 font-bold p-4 text-center">{scannerError}</div>}
+                        <div className={`p-3 rounded-full mb-3 ${isDark ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-100 text-indigo-600'}`}>
+                            <ScanLine className="w-6 h-6" />
+                        </div>
+                        
+                        <h2 className="text-xl font-black mb-2 text-center text-white dark:text-white w-full" style={{ color: isDark ? 'white' : 'black' }}>
+                            Scan Asset Tag
+                        </h2>
+                        <p className={`text-sm mb-6 text-center px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            Align the physical barcode horizontally within the frame below to instantly retrieve the asset profile.
+                        </p>
+                        
+                        <div className="w-full relative rounded-2xl overflow-hidden bg-black flex items-center justify-center min-h-[300px] border-4 border-slate-800 shadow-inner">
+                            
+                            {/* Camera feed mounts here */}
+                            <div id="qr-reader" className="w-full h-full flex items-center justify-center"></div>
+
+                            {/* Loading Overlay */}
+                            {isCameraLoading && !scannerError && (
+                                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm text-white">
+                                    <Loader2 className="w-8 h-8 mb-3 animate-spin text-indigo-500" />
+                                    <span className="text-sm font-bold tracking-widest uppercase">Initializing Optics...</span>
+                                </div>
+                            )}
+
+                            {/* Scanner Targeting Reticle */}
+                            {!isCameraLoading && !scannerError && (
+                                <div className="absolute inset-0 pointer-events-none z-10 flex flex-col items-center justify-center">
+                                    <div className="w-[300px] h-[150px] border-2 border-indigo-500/80 rounded-lg relative bg-indigo-500/5">
+                                        <div className="absolute top-0 left-0 w-6 h-6 border-t-4 border-l-4 border-white -mt-1 -ml-1 rounded-tl-sm"></div>
+                                        <div className="absolute top-0 right-0 w-6 h-6 border-t-4 border-r-4 border-white -mt-1 -mr-1 rounded-tr-sm"></div>
+                                        <div className="absolute bottom-0 left-0 w-6 h-6 border-b-4 border-l-4 border-white -mb-1 -ml-1 rounded-bl-sm"></div>
+                                        <div className="absolute bottom-0 right-0 w-6 h-6 border-b-4 border-r-4 border-white -mb-1 -mr-1 rounded-br-sm"></div>
+                                        <div className="w-full h-0.5 bg-red-500 shadow-[0_0_15px_red] absolute top-1/2 -translate-y-1/2 animate-[scan_2s_ease-in-out_infinite]" />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Error Overlay */}
+                            {scannerError && (
+                                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/90 p-6 text-center">
+                                    <AlertCircle className="w-10 h-10 mb-3 text-red-500" />
+                                    <span className="text-red-500 text-sm font-bold leading-relaxed">{scannerError}</span>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -618,9 +679,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                     </div>
                                     <button type="button" onClick={generateBarcode} className="text-xs font-bold text-blue-500 hover:underline">Regenerate</button>
                                 </div>
-                                <div className="flex flex-col items-center justify-center p-6 bg-white dark:bg-[#0f172a] rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
+                                <div className={`flex flex-col items-center justify-center p-6 rounded-xl border border-dashed ${isDark ? 'bg-[#0f172a] border-slate-700' : 'bg-white border-slate-300'}`}>
                                     {formData.serial_number ? (
-                                        <div className="w-full max-w-sm"><VisualBarcode value={formData.serial_number} isDark={isDark} /></div>
+                                        <div className="w-full flex justify-center"><VisualBarcode value={formData.serial_number} /></div>
                                     ) : (
                                         <span className="text-sm font-bold text-slate-400">Click Regenerate to create ID</span>
                                     )}
@@ -636,9 +697,13 @@ export default function AssetManagement({ user, onBack, isDark }) {
             )}
 
             <style dangerouslySetInnerHTML={{__html: `
+                @keyframes scan {
+                    0%, 100% { transform: translateY(-70px); }
+                    50% { transform: translateY(70px); }
+                }
                 /* html5-qrcode library UI overrides */
                 #qr-reader { border: none !important; }
-                #qr-reader video { object-fit: cover; border-radius: 1rem; width: 100% !important; height: 100% !important; }
+                #qr-reader video { object-fit: cover; width: 100% !important; height: 100% !important; border-radius: 1rem; }
             `}} />
         </div>
     );
