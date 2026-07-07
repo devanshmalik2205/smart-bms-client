@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Edit2, Plus, ShieldCheck, Trash2, X, Lock, Users, User, Briefcase, Banknote, AlertTriangle, ShieldOff, Search } from 'lucide-react';
 import apiClient from '../services/apiClient';
 
-import { hasWorkforceAccess, fetchWorkforcePermissions, getDefaultWorkforceAccess } from '../config/workforceConfig';
+import { hasWorkforceAccess } from '../config/workforceConfig';
 
 // All 12 live role codes mapped to distinct colours
 const roleBadgeClasses = {
@@ -23,10 +23,10 @@ const roleBadgeClasses = {
 const getRoleIcon = (roleName = '') => {
   const lower = String(roleName || '').toLowerCase();
   if (lower.includes('admin') || lower.includes('super') || lower.includes('platform')) return ShieldCheck;
-  if (lower.includes('security')) return Lock;
-  if (lower.includes('hr')) return User;
-  if (lower.includes('finance') || lower.includes('pay')) return Banknote;
   if (lower.includes('manager') || lower.includes('director') || lower.includes('ceo') || lower.includes('head')) return Users;
+  if (lower.includes('hr') || lower.includes('human') || lower.includes('talent')) return User;
+  if (lower.includes('finance') || lower.includes('account') || lower.includes('pay')) return Banknote;
+  if (lower.includes('tech') || lower.includes('it') || lower.includes('dev') || lower.includes('eng')) return Lock;
   return Briefcase;
 };
 
@@ -37,63 +37,11 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
   const canWrite = hasWorkforceAccess(permissions, roleCode, 'Role-Based Access Control (RBAC)', 'write');
 
   const [rules, setRules] = useState([]);
-  const [permMatrix, setPermMatrix] = useState([]);
-  const [matrixLoading, setMatrixLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [search, setSearch] = useState('');
-
-  const fetchPermissionsMatrix = async () => {
-    setMatrixLoading(true);
-    try {
-      const res = await apiClient.get('/api/roles/permissions');
-      setPermMatrix(Array.isArray(res.data) ? res.data : []);
-    } catch (e) {
-      console.error("Failed to load permissions matrix:", e);
-    } finally {
-      setMatrixLoading(false);
-    }
-  };
-
-  const handlePermissionToggle = async (roleCode, featureName, field, currentValue) => {
-    if (!canWrite) return;
-    if (SYSTEM_ROLES.includes(String(roleCode || '').toUpperCase())) {
-      setError("Modifying permissions for core system roles is disabled. Please contact the DB engineers.");
-      return;
-    }
-    setError(null);
-    const existing = permMatrix.find(p => p.role_code === roleCode && p.feature_name === featureName) || {
-      role_code: roleCode,
-      feature_name: featureName,
-      can_read: getDefaultWorkforceAccess(roleCode, featureName, 'read'),
-      can_write: getDefaultWorkforceAccess(roleCode, featureName, 'write')
-    };
-
-    const updated = {
-      ...existing,
-      [field]: !currentValue
-    };
-    if (field === 'can_write' && !currentValue) {
-      updated.can_read = true;
-    }
-    if (field === 'can_read' && currentValue) {
-      updated.can_write = false;
-    }
-
-    try {
-      const res = await apiClient.put('/api/roles/permissions', updated);
-      setPermMatrix(prev => {
-        const filtered = prev.filter(p => !(p.role_code === roleCode && p.feature_name === featureName));
-        return [...filtered, res.data || updated];
-      });
-      await fetchWorkforcePermissions(true);
-    } catch (err) {
-      setError("Failed to update permission: " + (err.message || "Unknown error"));
-      fetchPermissionsMatrix();
-    }
-  };
 
   const fetchRules = async () => {
     setIsLoading(true);
@@ -112,7 +60,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => { 
     fetchRules(); 
-    fetchPermissionsMatrix();
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -387,95 +334,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
               </tbody>
             </table>
           </div>
-        </div>
-      </div>
-
-      {/* ── Interactive Workforce Permissions Matrix — Glassmorphism ───────── */}
-      <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
-        <div className="px-6 pt-5 pb-4 sm:px-8 border-b border-slate-200/50 dark:border-slate-700/50">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className={`text-lg font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Workforce Permissions Matrix</h2>
-              <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                {canWrite ? 'Click R (Read) or W (Write) checkboxes to dynamically manage feature access across all roles.' : 'View feature permissions by role.'}
-              </p>
-            </div>
-            <span className={`text-xs px-3 py-1 rounded-full font-semibold border ${isDark ? 'bg-violet-950/50 border-violet-700 text-violet-300' : 'bg-violet-50 border-violet-200 text-violet-700'}`}>
-              Live RBAC Engine
-            </span>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto p-4 sm:p-6">
-          {matrixLoading ? (
-            <div className={`py-12 text-center text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading permissions matrix...</div>
-          ) : (
-            <table className="min-w-full divide-y text-left text-sm border-collapse">
-              <thead>
-                <tr className={isDark ? 'border-b border-slate-700/60' : 'border-b border-slate-200/80'}>
-                  <th className={`py-3 px-4 font-bold text-xs uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Feature Module</th>
-                  {visibleRules.map(r => (
-                    <th key={r.role_code} className={`py-3 px-3 text-center font-bold text-xs uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                      <span className="font-mono bg-violet-500/10 text-violet-500 dark:text-violet-400 px-2 py-1 rounded border border-violet-500/20">
-                        {r.role_code}
-                      </span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
-                {[
-                  'Employee Management',
-                  'Role-Based Access Control (RBAC)',
-                  'Attendance Management',
-                  'Leave Management',
-                  'Payroll Management'
-                ].map(feature => (
-                  <tr key={feature} className={isDark ? 'hover:bg-slate-800/30' : 'hover:bg-slate-50/60'}>
-                    <td className={`py-3.5 px-4 font-semibold text-sm ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                      {feature}
-                    </td>
-                    {visibleRules.map(r => {
-                      const rCode = r.role_code;
-                      const perm = permMatrix.find(p => p.role_code === rCode && p.feature_name === feature) || {
-                        role_code: rCode,
-                        feature_name: feature,
-                        can_read: getDefaultWorkforceAccess(rCode, feature, 'read'),
-                        can_write: getDefaultWorkforceAccess(rCode, feature, 'write')
-                      };
-                      return (
-                        <td key={rCode} className="py-3.5 px-3 text-center">
-                          <div className="inline-flex items-center gap-2 bg-slate-500/5 dark:bg-slate-800/40 px-2.5 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50">
-                            <label className="flex items-center gap-1 cursor-pointer text-xs font-medium" title="Read Access">
-                              <input
-                                type="checkbox"
-                                disabled={!canWrite}
-                                checked={!!perm.can_read}
-                                onChange={() => handlePermissionToggle(rCode, feature, 'can_read', !!perm.can_read)}
-                                className="rounded border-slate-300 text-violet-600 focus:ring-violet-500 w-3.5 h-3.5 cursor-pointer disabled:cursor-not-allowed"
-                              />
-                              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>R</span>
-                            </label>
-                            <span className="text-slate-300 dark:text-slate-600">|</span>
-                            <label className="flex items-center gap-1 cursor-pointer text-xs font-medium" title="Write Access">
-                              <input
-                                type="checkbox"
-                                disabled={!canWrite}
-                                checked={!!perm.can_write}
-                                onChange={() => handlePermissionToggle(rCode, feature, 'can_write', !!perm.can_write)}
-                                className="rounded border-slate-300 text-violet-600 focus:ring-violet-500 w-3.5 h-3.5 cursor-pointer disabled:cursor-not-allowed"
-                              />
-                              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>W</span>
-                            </label>
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
         </div>
       </div>
 
