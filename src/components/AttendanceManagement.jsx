@@ -8,6 +8,8 @@ import {
 import apiClient from '../services/apiClient';
 import { getDistanceMeters, hasWorkforceAccess } from '../config/workforceConfig';
 import { useBranches } from '../context/BranchContext';
+import GlassDatePicker from './common/GlassDatePicker';
+import GlassTimePicker from './common/GlassTimePicker';
 
 // ─── Status colour map ────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -1137,15 +1139,15 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Date *</label>
-                <input type="date" required name="attendance_date" defaultValue={editingItem?.attendance_date || new Date().toISOString().slice(0, 10)} className={inp} />
+                <GlassDatePicker required name="attendance_date" defaultValue={editingItem?.attendance_date || new Date().toISOString().slice(0, 10)} isDark={isDark} placeholder="Select Date..." />
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check In</label>
-                <input type="time" name="check_in_time" defaultValue={editingItem?.check_in_time ? String(editingItem.check_in_time).slice(0, 5) : ''} className={inp} />
+                <GlassTimePicker name="check_in_time" defaultValue={editingItem?.check_in_time ? String(editingItem.check_in_time).slice(0, 5) : ''} isDark={isDark} placeholder="Check In Time..." />
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check Out</label>
-                <input type="time" name="check_out_time" defaultValue={editingItem?.check_out_time ? String(editingItem.check_out_time).slice(0, 5) : ''} className={inp} />
+                <GlassTimePicker name="check_out_time" defaultValue={editingItem?.check_out_time ? String(editingItem.check_out_time).slice(0, 5) : ''} isDark={isDark} placeholder="Check Out Time..." />
               </div>
               <div className="sm:col-span-2">
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Status</label>

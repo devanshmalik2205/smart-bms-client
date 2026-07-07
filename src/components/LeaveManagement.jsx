@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { fetchLeaveTypes, hasWorkforceAccess } from '../config/workforceConfig';
+import GlassDatePicker from './common/GlassDatePicker';
+import GlassTimePicker from './common/GlassTimePicker';
 
 // ─── Status styles ────────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -438,11 +440,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   Approved Checkout Time <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="time"
+                <GlassTimePicker
                   value={approveModal.checkoutTime}
-                  onChange={(e) => setApproveModal((m) => ({ ...m, checkoutTime: e.target.value }))}
-                  className={base}
+                  onChange={(val) => setApproveModal((m) => ({ ...m, checkoutTime: val }))}
+                  isDark={isDark}
+                  placeholder="Select Checkout Time..."
                 />
               </div>
               <div className="flex items-center justify-end gap-3 pt-1">
@@ -766,11 +768,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
 
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Start Date *</label>
-                <input type="date" required name="start_date" defaultValue={editingItem?.start_date || ''} className={base} />
+                <GlassDatePicker required name="start_date" defaultValue={editingItem?.start_date || ''} isDark={isDark} placeholder="Select Start Date..." />
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>End Date *</label>
-                <input type="date" required name="end_date" defaultValue={editingItem?.end_date || ''} className={base} />
+                <GlassDatePicker required name="end_date" defaultValue={editingItem?.end_date || ''} isDark={isDark} placeholder="Select End Date..." />
               </div>
 
               {/* Status control — HR/admin editing only */}

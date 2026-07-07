@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { AlertTriangle, Edit2, Plus, Trash2, X, Users, Search, User, Filter, LayoutGrid, List, Briefcase, Mail, Phone, Building2, QrCode, Award, Calendar, CheckCircle2 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { hasWorkforceAccess } from '../config/workforceConfig';
+import GlassDatePicker from './common/GlassDatePicker';
 
 const emptyForm = {
   first_name: '',
@@ -739,8 +740,13 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
               {/* Joining Date */}
               <div>
                 <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Joining Date</label>
-                <input type="date" name="joining_date" value={formData.joining_date} onChange={handleInputChange}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+                <GlassDatePicker
+                  name="joining_date"
+                  value={formData.joining_date}
+                  onChange={(val) => setFormData(prev => ({ ...prev, joining_date: val }))}
+                  isDark={isDark}
+                  placeholder="Select Joining Date..."
+                />
               </div>
               {/* Department */}
               <div>
