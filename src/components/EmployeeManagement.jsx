@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
-import { AlertTriangle, Edit2, Plus, Trash2, X, Users, Search, User, Filter, LayoutGrid, List, Briefcase, Mail, Phone, Building2, QrCode, Award, Calendar, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, Edit2, Plus, Trash2, X, Users, Search, User, Filter, LayoutGrid, List, Briefcase, Mail, Phone, Building2, QrCode, Award, Calendar, CheckCircle2, XCircle, ShieldAlert, Ban } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { hasWorkforceAccess } from '../config/workforceConfig';
 import GlassDatePicker from './common/GlassDatePicker';
@@ -18,10 +18,10 @@ const emptyForm = {
 };
 
 const statusBadgeClasses = {
-  active: 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  inactive: 'bg-rose-500/15    text-rose-400    border border-rose-500/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
-  on_leave: 'bg-amber-500/15   text-amber-400   border border-amber-500/30   px-2.5 py-0.5 rounded-full text-xs font-medium',
-  terminated: 'bg-rose-700/15    text-rose-500    border border-rose-700/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
+  active: 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-medium inline-flex items-center gap-1',
+  inactive: 'bg-rose-500/15    text-rose-400    border border-rose-500/30    px-2.5 py-0.5 rounded-full text-xs font-medium inline-flex items-center gap-1',
+  on_leave: 'bg-amber-500/15   text-amber-400   border border-amber-500/30   px-2.5 py-0.5 rounded-full text-xs font-medium inline-flex items-center gap-1',
+  terminated: 'bg-rose-600 text-white border border-rose-500 px-2.5 py-0.5 rounded-full text-xs font-bold inline-flex items-center gap-1 shadow-sm shadow-rose-600/30',
 };
 
 const formatStatusLabel = (s) => String(s || 'active').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -427,135 +427,213 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                     </p>
                   </div>
                 </div>
-              ) : isEmployee || visibleData.length === 1 ? (
-                /* ── Deluxe VIP Digital Employee ID Pass Card ──────────────────── */
-                <div className="py-6 px-4 flex justify-center">
-                  <div className={`w-full max-w-md rounded-3xl border overflow-hidden relative shadow-2xl transition-all duration-500 hover:scale-[1.02] ${isDark
-                      ? 'bg-gradient-to-b from-slate-800/80 to-slate-900/90 border-slate-700/80 shadow-blue-500/10'
-                      : 'bg-gradient-to-b from-white/95 to-slate-50/90 border-slate-200 shadow-blue-500/20'
-                    }`} style={{ backdropFilter: 'blur(24px)' }}>
-                    {/* Top Security Banner */}
-                    <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 px-6 py-4 flex items-center justify-between text-white relative overflow-hidden">
-                      <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                      <div className="flex items-center gap-2.5 z-10">
-                        <Award className="h-5 w-5 text-blue-200" />
-                        <span className="text-xs font-black tracking-widest uppercase">Smart BMS • Official ID</span>
-                      </div>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Active Pass
-                      </span>
-                    </div>
-
-                    {/* Card Body */}
-                    <div className="p-8 flex flex-col items-center text-center relative">
-                      {/* Avatar Circle with Verified Ring */}
-                      <div className="relative mb-5">
-                        <div className="h-28 w-28 rounded-3xl bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-500 p-1 shadow-xl shadow-blue-500/30">
-                          <div className={`h-full w-full rounded-[22px] flex items-center justify-center text-3xl font-black text-white ${isDark ? 'bg-slate-900' : 'bg-slate-800'}`}>
-                            {String(visibleData[0].first_name || '?')[0]}{String(visibleData[0].last_name || '')[0] || ''}
-                          </div>
+              ) : isEmployee || visibleData.length === 1 ? (() => {
+                const emp = visibleData[0];
+                const stNorm = String(emp.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
+                const isTerminated = stNorm === 'terminated' || stNorm === 'inactive';
+                return (
+                  /* ── Deluxe VIP Digital Employee ID Pass Card ──────────────────── */
+                  <div className="py-6 px-4 flex justify-center">
+                    <div className={`w-full max-w-md rounded-3xl border overflow-hidden relative shadow-2xl transition-all duration-500 hover:scale-[1.02] ${isTerminated
+                        ? (isDark ? 'bg-gradient-to-b from-rose-950/90 via-slate-900/95 to-slate-950/95 border-rose-600/60 shadow-rose-900/30' : 'bg-gradient-to-b from-rose-50/95 via-white to-slate-50 border-rose-400 shadow-rose-500/20')
+                        : (isDark ? 'bg-gradient-to-b from-slate-800/80 to-slate-900/90 border-slate-700/80 shadow-blue-500/10' : 'bg-gradient-to-b from-white/95 to-slate-50/90 border-slate-200 shadow-blue-500/20')
+                      }`} style={{ backdropFilter: 'blur(24px)' }}>
+                      {/* Top Security Banner */}
+                      <div className={`px-6 py-4 flex items-center justify-between text-white relative overflow-hidden ${isTerminated ? 'bg-gradient-to-r from-rose-700 via-red-800 to-rose-950' : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700'}`}>
+                        <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
+                        <div className="flex items-center gap-2.5 z-10">
+                          {isTerminated ? <ShieldAlert className="h-5 w-5 text-rose-200 animate-pulse" /> : <Award className="h-5 w-5 text-blue-200" />}
+                          <span className="text-xs font-black tracking-widest uppercase">Smart BMS • Official ID</span>
                         </div>
-                        <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-white p-1.5 rounded-xl shadow-md border-2 border-white dark:border-slate-900">
-                          <CheckCircle2 className="h-4 w-4 stroke-[3]" />
-                        </div>
-                      </div>
-
-                      {/* Name & Title */}
-                      <h2 className={`text-2xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        {visibleData[0].first_name} {visibleData[0].last_name}
-                      </h2>
-                      <div className="mt-2 flex items-center gap-2 flex-wrap justify-center">
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                          {visibleData[0].designation || 'Staff Member'}
-                        </span>
-                        {visibleData[0].role_name && (
-                          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-300 border border-slate-700' : 'bg-slate-100 text-slate-700 border border-slate-200'}`}>
-                            {visibleData[0].role_name}
+                        {isTerminated ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-rose-950/50 border border-rose-400/50 z-10">
+                            <XCircle className="h-3.5 w-3.5 stroke-[3]" /> TERMINATED
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md z-10">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Active Pass
                           </span>
                         )}
                       </div>
 
-                      {/* Details Grid */}
-                      <div className={`w-full mt-8 p-5 rounded-2xl border text-left space-y-3.5 text-xs ${isDark ? 'bg-slate-800/40 border-slate-700/60 text-slate-300' : 'bg-slate-100/60 border-slate-200/80 text-slate-600'
-                        }`}>
-                        <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
-                          <span className="text-slate-400 font-medium">Employee ID</span>
-                          <span className={`font-mono font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>#{visibleData[0].employee_id}</span>
-                        </div>
-                        <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
-                          <span className="text-slate-400 font-medium flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Email</span>
-                          <span className="font-medium truncate max-w-[180px]">{visibleData[0].email || 'N/A'}</span>
-                        </div>
-                        {visibleData[0].phone && (
-                          <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
-                            <span className="text-slate-400 font-medium flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> Phone</span>
-                            <span className="font-medium">{visibleData[0].phone}</span>
+                      {/* Card Body */}
+                      <div className="p-8 flex flex-col items-center text-center relative">
+                        {/* REVOKED ACCESS Stamp for Terminated */}
+                        {isTerminated && (
+                          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 z-20 pointer-events-none select-none">
+                            <div className="border-[4px] border-rose-500 text-rose-500 dark:text-rose-400 font-black text-2xl sm:text-3xl tracking-[0.2em] uppercase py-2 px-6 rounded-2xl bg-rose-950/80 dark:bg-rose-950/90 backdrop-blur-md shadow-2xl shadow-rose-900/70 whitespace-nowrap">
+                              REVOKED ACCESS
+                            </div>
                           </div>
                         )}
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-400 font-medium flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Joined</span>
-                          <span className="font-medium">{visibleData[0].joining_date ? new Date(visibleData[0].joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}</span>
-                        </div>
-                      </div>
 
-                      {/* Barcode Footer Sim */}
-                      <div className="w-full mt-6 pt-5 border-t border-slate-500/10 flex items-center justify-between text-[11px] text-slate-400">
-                        <div className="flex items-center gap-2">
-                          <QrCode className="h-8 w-8 opacity-80 text-blue-500" />
-                          <div className="text-left leading-tight">
-                            <div className="font-mono uppercase tracking-widest font-bold text-slate-500 dark:text-slate-400">AUTH-PASS-ID</div>
-                            <div className="text-[9px] opacity-70">Verified at terminal</div>
+                        {/* Avatar Circle with Verified / Terminated Ring */}
+                        <div className="relative mb-5">
+                          <div className={`h-28 w-28 rounded-3xl p-1 shadow-xl ${isTerminated ? 'bg-gradient-to-br from-rose-600 via-red-600 to-amber-600 shadow-rose-500/40' : 'bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-500 shadow-blue-500/30'}`}>
+                            <div className={`h-full w-full rounded-[22px] flex items-center justify-center text-3xl font-black text-white ${isDark ? 'bg-slate-900' : 'bg-slate-800'}`}>
+                              {String(emp.first_name || '?')[0]}{String(emp.last_name || '')[0] || ''}
+                            </div>
+                          </div>
+                          {isTerminated ? (
+                            <div className="absolute -bottom-2 -right-2 bg-rose-600 text-white p-1.5 rounded-xl shadow-md border-2 border-white dark:border-slate-900">
+                              <XCircle className="h-4 w-4 stroke-[3]" />
+                            </div>
+                          ) : (
+                            <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-white p-1.5 rounded-xl shadow-md border-2 border-white dark:border-slate-900">
+                              <CheckCircle2 className="h-4 w-4 stroke-[3]" />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Name & Title */}
+                        <h2 className={`text-2xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          {emp.first_name} {emp.last_name}
+                        </h2>
+                        <div className="mt-2 flex items-center gap-2 flex-wrap justify-center">
+                          <span className={`px-3 py-1 rounded-full text-xs font-bold border ${isTerminated ? 'bg-rose-500/10 text-rose-500 border-rose-500/20' : 'bg-blue-500/10 text-blue-500 border-blue-500/20'}`}>
+                            {emp.designation || 'Staff Member'}
+                          </span>
+                          {emp.role_name && (
+                            <span className={`px-3 py-1 rounded-full text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-300 border border-slate-700' : 'bg-slate-100 text-slate-700 border border-slate-200'}`}>
+                              {emp.role_name}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Details Grid */}
+                        <div className={`w-full mt-8 p-5 rounded-2xl border text-left space-y-3.5 text-xs ${isTerminated
+                            ? (isDark ? 'bg-rose-950/25 border-rose-600/50 text-slate-300' : 'bg-rose-50/80 border-rose-300 text-slate-600')
+                            : (isDark ? 'bg-slate-800/40 border-slate-700/60 text-slate-300' : 'bg-slate-100/60 border-slate-200/80 text-slate-600')
+                          }`}>
+                          <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
+                            <span className="text-slate-400 font-medium">Employee ID</span>
+                            <span className={`font-mono font-bold text-sm flex items-center gap-1.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              #{emp.employee_id} {isTerminated && <XCircle className="h-3.5 w-3.5 text-rose-500" />}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
+                            <span className="text-slate-400 font-medium flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Email</span>
+                            <span className="font-medium truncate max-w-[180px] flex items-center gap-1.5">
+                              {emp.email || 'N/A'} {isTerminated && <XCircle className="h-3.5 w-3.5 text-rose-500 shrink-0" />}
+                            </span>
+                          </div>
+                          {emp.phone && (
+                            <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
+                              <span className="text-slate-400 font-medium flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> Phone</span>
+                              <span className="font-medium flex items-center gap-1.5">
+                                {emp.phone} {isTerminated && <XCircle className="h-3.5 w-3.5 text-rose-500" />}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-400 font-medium flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> {isTerminated ? 'Termination Status' : 'Joined'}</span>
+                            <span className={`font-medium flex items-center gap-1.5 ${isTerminated ? 'text-rose-500 font-bold' : ''}`}>
+                              {isTerminated ? 'Access Revoked' : (emp.joining_date ? new Date(emp.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A')}
+                              {isTerminated && <XCircle className="h-3.5 w-3.5 text-rose-500" />}
+                            </span>
                           </div>
                         </div>
-                        <div className="font-mono tracking-widest text-lg opacity-30 select-none">|||||||||||||||</div>
+
+                        {/* Barcode Footer Sim */}
+                        <div className="w-full mt-6 pt-5 border-t border-slate-500/10 flex items-center justify-between text-[11px] text-slate-400">
+                          {isTerminated ? (
+                            <div className="w-full flex flex-col items-center justify-center space-y-2">
+                              <div className="text-rose-500 font-mono font-bold tracking-wider uppercase text-[10px] text-center">
+                                SYSTEM ERROR • ACCESS DENIED • SECURITY PROTOCOL 7.4 ACTIVATED
+                              </div>
+                              <div className="font-mono tracking-widest text-lg opacity-40 select-none text-rose-500">|||||||||||||||||||||||||||||||||</div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-2">
+                                <QrCode className="h-8 w-8 opacity-80 text-blue-500" />
+                                <div className="text-left leading-tight">
+                                  <div className="font-mono uppercase tracking-widest font-bold text-slate-500 dark:text-slate-400">AUTH-PASS-ID</div>
+                                  <div className="text-[9px] opacity-70">Verified at terminal</div>
+                                </div>
+                              </div>
+                              <div className="font-mono tracking-widest text-lg opacity-30 select-none">|||||||||||||||</div>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ) : (
+                );
+              })() : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                   {visibleData.map((emp) => {
                     const stNorm = String(emp.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
+                    const isTerminatedEmp = stNorm === 'terminated' || stNorm === 'inactive';
                     const dotColor = stNorm === 'active' ? 'bg-emerald-500 shadow-emerald-500/50' : stNorm === 'onleave' ? 'bg-amber-400 shadow-amber-400/50' : 'bg-rose-500 shadow-rose-500/50';
                     return (
-                      <div key={emp.employee_id} className={`group relative rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl ${isDark ? 'bg-slate-800/40 border-slate-700/60 hover:border-blue-500/40 hover:shadow-blue-500/10' : 'bg-white/80 border-slate-200/80 hover:border-blue-300 hover:shadow-blue-500/15'
+                      <div key={emp.employee_id} className={`group relative rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl overflow-hidden ${isTerminatedEmp
+                          ? (isDark ? 'bg-gradient-to-b from-rose-950/40 to-slate-900/80 border-rose-500/50 hover:border-rose-500 shadow-lg shadow-rose-950/30' : 'bg-gradient-to-b from-rose-50/90 to-white border-rose-300 hover:border-rose-500 shadow-md shadow-rose-100')
+                          : (isDark ? 'bg-slate-800/40 border-slate-700/60 hover:border-blue-500/40 hover:shadow-blue-500/10' : 'bg-white/80 border-slate-200/80 hover:border-blue-300 hover:shadow-blue-500/15')
                         }`} style={{ backdropFilter: 'blur(16px)' }}>
-                        <div className="flex items-start justify-between gap-3">
+                        {/* Watermark stamp for terminated mini cards */}
+                        {isTerminatedEmp && (
+                          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 z-10 pointer-events-none select-none">
+                            <div className="border-[3px] border-rose-500/80 text-rose-500 font-black text-xs sm:text-sm tracking-widest uppercase py-1 px-3 rounded-xl bg-rose-950/80 backdrop-blur-xs shadow-lg whitespace-nowrap opacity-90">
+                              REVOKED ACCESS
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex items-start justify-between gap-3 relative z-10">
                           <div className="relative">
-                            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
+                            <div className={`h-12 w-12 rounded-2xl flex items-center justify-center text-white font-bold text-lg shadow-lg group-hover:scale-105 transition-transform ${isTerminatedEmp ? 'bg-gradient-to-br from-rose-600 via-red-600 to-amber-600 shadow-rose-500/30' : 'bg-gradient-to-br from-blue-500 to-indigo-600 shadow-blue-500/25'}`}>
                               {String(emp.first_name || '?')[0]}{String(emp.last_name || '')[0] || ''}
                             </div>
-                            <span className={`absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${dotColor} shadow-sm animate-pulse`} />
+                            {isTerminatedEmp ? (
+                              <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-rose-600 text-white flex items-center justify-center shadow border border-white dark:border-slate-900">
+                                <X className="h-2.5 w-2.5 stroke-[3]" />
+                              </span>
+                            ) : (
+                              <span className={`absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${dotColor} shadow-sm animate-pulse`} />
+                            )}
                           </div>
-                          <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
-                            {formatStatusLabel(emp.status)}
-                          </span>
+                          {isTerminatedEmp ? (
+                            <span className="bg-rose-600 text-white font-bold px-2.5 py-0.5 rounded-full text-xs flex items-center gap-1 shadow-sm shadow-rose-600/30">
+                              <XCircle className="h-3 w-3" /> Terminated
+                            </span>
+                          ) : (
+                            <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
+                              {formatStatusLabel(emp.status)}
+                            </span>
+                          )}
                         </div>
 
-                        <div className="mt-4">
-                          <h3 className={`font-bold text-base tracking-tight leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            {emp.first_name} {emp.last_name}
+                        <div className="mt-4 relative z-10">
+                          <h3 className={`font-bold text-base tracking-tight leading-tight flex items-center gap-1.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {emp.first_name} {emp.last_name} {isTerminatedEmp && <Ban className="h-3.5 w-3.5 text-rose-500 shrink-0" />}
                           </h3>
-                          <p className={`text-xs font-medium mt-0.5 ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
+                          <p className={`text-xs font-medium mt-0.5 ${isTerminatedEmp ? 'text-rose-400' : (isDark ? 'text-blue-400' : 'text-blue-600')}`}>
                             {emp.designation || 'Staff Member'}
                           </p>
                         </div>
 
-                        <div className={`mt-4 pt-3 border-t space-y-1.5 text-xs ${isDark ? 'border-slate-700/50 text-slate-400' : 'border-slate-100 text-slate-500'}`}>
-                          <div className="flex items-center gap-2 truncate">
-                            <Mail className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                            <span className="truncate">{emp.email || 'No email provided'}</span>
+                        <div className={`mt-4 pt-3 border-t space-y-1.5 text-xs relative z-10 ${isTerminatedEmp ? (isDark ? 'border-rose-500/20 text-slate-300' : 'border-rose-200 text-slate-600') : (isDark ? 'border-slate-700/50 text-slate-400' : 'border-slate-100 text-slate-500')}`}>
+                          <div className="flex items-center justify-between gap-2 truncate">
+                            <div className="flex items-center gap-2 truncate">
+                              <Mail className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                              <span className="truncate">{emp.email || 'No email provided'}</span>
+                            </div>
+                            {isTerminatedEmp && <XCircle className="h-3.5 w-3.5 text-rose-500 shrink-0" />}
                           </div>
                           {emp.phone && (
-                            <div className="flex items-center gap-2 truncate">
-                              <Phone className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                              <span>{emp.phone}</span>
+                            <div className="flex items-center justify-between gap-2 truncate">
+                              <div className="flex items-center gap-2 truncate">
+                                <Phone className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                                <span>{emp.phone}</span>
+                              </div>
+                              {isTerminatedEmp && <XCircle className="h-3.5 w-3.5 text-rose-500 shrink-0" />}
                             </div>
                           )}
                         </div>
 
                         {canWrite && (
-                          <div className={`mt-4 pt-3 border-t flex items-center justify-end gap-2 ${isDark ? 'border-slate-700/50' : 'border-slate-100'}`}>
+                          <div className={`mt-4 pt-3 border-t flex items-center justify-end gap-2 relative z-10 ${isTerminatedEmp ? (isDark ? 'border-rose-500/20' : 'border-rose-200') : (isDark ? 'border-slate-700/50' : 'border-slate-100')}`}>
                             <button onClick={() => openModal(emp)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${isDark ? 'bg-slate-700/50 hover:bg-blue-600 text-slate-300 hover:text-white' : 'bg-slate-100 hover:bg-blue-600 text-slate-700 hover:text-white'}`}>
                               <Edit2 className="h-3.5 w-3.5" /> Edit
                             </button>
@@ -641,9 +719,15 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                             {emp.joining_date ? new Date(emp.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                           </td>
                           <td className="px-6 py-3.5">
-                            <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
-                              {formatStatusLabel(emp.status)}
-                            </span>
+                            {stNorm === 'terminated' || stNorm === 'inactive' ? (
+                              <span className="bg-rose-600 text-white font-bold px-2.5 py-0.5 rounded-full text-xs inline-flex items-center gap-1 shadow-sm shadow-rose-600/30">
+                                <XCircle className="h-3 w-3" /> Terminated
+                              </span>
+                            ) : (
+                              <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
+                                {formatStatusLabel(emp.status)}
+                              </span>
+                            )}
                           </td>
                           {canWrite && (
                             <td className="px-6 py-3.5">
