@@ -24,6 +24,7 @@ import ParkingUtilizationAnalytics from './components/ParkingUtilizationAnalytic
 import AssetManagement from './components/AssetManagement';
 import OrganizationGalaxy from './components/OrganizationGalaxy';
 import UtilityConsumptionMonitoring from './components/UtilityConsumption';
+import TicketManagement from './components/TicketManagement';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
@@ -536,6 +537,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
             case 'Asset Management':                 return <AssetManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Organization Galaxy':              return <OrganizationGalaxy user={user} onBack={handleBackFromFeature} isDark={isDark} onMessageUser={(targetUser) => { window.messagingTargetUser = targetUser; setActiveFeature('Messaging System'); }} />;
             case 'Utility Consumption Monitoring':     return <UtilityConsumptionMonitoring user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Ticket Management System':         return <TicketManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
             default: return (
                 <div className="text-center py-20 animate-in fade-in duration-500">
                     <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
