@@ -3,7 +3,7 @@ import { Banknote, Edit2, Plus, Trash2, X, AlertTriangle, Users, ShieldOff, Tren
 import apiClient from '../services/apiClient';
 import { hasWorkforceAccess } from '../config/workforceConfig';
 
-const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export default function PayrollManagement({ isDark, user, permissions }) {
   const roleCode = user?.roleCode || '';
@@ -20,6 +20,8 @@ export default function PayrollManagement({ isDark, user, permissions }) {
   // Filters
   const [searchFilter, setSearchFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('all');
+  const [departmentFilter, setDepartmentFilter] = useState('all');
+  const [departmentsList, setDepartmentsList] = useState([]);
 
   // EMP sees only their own record, with filters applied
   const visibleRows = useMemo(() => {
@@ -38,8 +40,30 @@ export default function PayrollManagement({ isDark, user, permissions }) {
       const target = String(monthFilter).trim().toLowerCase().slice(0, 3);
       filtered = filtered.filter((r) => String(r.month || '').trim().toLowerCase().startsWith(target));
     }
+    if (departmentFilter !== 'all') {
+      filtered = filtered.filter((r) => {
+        const emp = employeesList.find((e) => String(e.employee_id) === String(r.employee_id));
+        const deptId = String(r.department_id || emp?.department_id || '');
+        const deptName = String(r.department_name || emp?.department_name || '').toLowerCase();
+        const filterVal = String(departmentFilter).toLowerCase();
+        return deptId === String(departmentFilter) || deptName === filterVal;
+      });
+    }
     return filtered;
-  }, [rows, isEmp, user, searchFilter, monthFilter]);
+  }, [rows, isEmp, user, searchFilter, monthFilter, departmentFilter, employeesList]);
+
+  const availableDepartments = useMemo(() => {
+    if (departmentsList.length > 0) return departmentsList;
+    const map = new Map();
+    employeesList.forEach((e) => {
+      if (e.department_id && e.department_name) {
+        map.set(String(e.department_id), { department_id: e.department_id, department_name: e.department_name });
+      } else if (e.department_name) {
+        map.set(e.department_name, { department_id: e.department_name, department_name: e.department_name });
+      }
+    });
+    return Array.from(map.values());
+  }, [departmentsList, employeesList]);
 
   // Strip formatted strings like "₹72,000" or "+₹2,500" back to numeric string for calculations
   const stripCurrency = (val) => String(val || '').replace(/[₹+,]/g, '').trim();
@@ -81,10 +105,15 @@ export default function PayrollManagement({ isDark, user, permissions }) {
   };
 
   /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => { 
-    fetchPayrolls(); 
+  useEffect(() => {
+    fetchPayrolls();
     if (!isEmp) {
       fetchEmployeesList();
+      apiClient.get('/api/employees/departments').catch(() => apiClient.get('/api/departments'))
+        .then(res => {
+          if (Array.isArray(res?.data)) setDepartmentsList(res.data);
+          else if (Array.isArray(res?.data?.data)) setDepartmentsList(res.data.data);
+        }).catch(() => {});
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -133,15 +162,15 @@ export default function PayrollManagement({ isDark, user, permissions }) {
       }
       const month = formData.get('month');
       // Send raw numbers — backend formats output with ₹ symbol
-      const basic      = parseFloat(formData.get('basic_salary') || '0');
-      const bonus      = parseFloat(formData.get('bonus') || '0');
+      const basic = parseFloat(formData.get('basic_salary') || '0');
+      const bonus = parseFloat(formData.get('bonus') || '0');
       const deductions = parseFloat(formData.get('deductions') || '0');
       if (basic < 0 || bonus < 0 || deductions < 0) {
         setError("Salary components cannot be negative.");
         setIsLoading(false);
         return;
       }
-      const net        = basic + bonus - deductions;
+      const net = basic + bonus - deductions;
       if (net < 0) {
         setError("Total deductions cannot exceed total earnings (Basic + Bonus).");
         setIsLoading(false);
@@ -149,13 +178,13 @@ export default function PayrollManagement({ isDark, user, permissions }) {
       }
 
       const payload = {
-        employee_id:  empId,
+        employee_id: empId,
         month,
         basic_salary: basic,
         bonus,
         deductions,
-        net_salary:   net,
-        net_pay:      net,
+        net_salary: net,
+        net_pay: net,
       };
 
       const url = editingItem
@@ -246,7 +275,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
               <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
                 ? 'bg-gradient-to-br from-rose-500/20 to-pink-500/10 border border-rose-500/20 shadow-lg shadow-rose-500/10'
                 : 'bg-gradient-to-br from-rose-100/80 to-pink-100/50 border border-rose-200/50 shadow-lg shadow-rose-200/30'
-              }`}>
+                }`}>
                 <Banknote className="h-5 w-5 text-rose-500" />
               </div>
               <div>
@@ -256,17 +285,17 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
               {/* Search filter */}
               {!isEmp && (
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search employee…"
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
-                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-44 backdrop-blur-sm ${glassInput}`}
+                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-44 backdrop-blur-sm ${glassInput}`}
                   />
                 </div>
               )}
@@ -285,6 +314,27 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                   <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </div>
+              {/* Department filter */}
+              {!isEmp && (
+                <div className="relative">
+                  <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                  <select
+                    value={departmentFilter}
+                    onChange={(e) => setDepartmentFilter(e.target.value)}
+                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  >
+                    <option value="all">All Departments</option>
+                    {availableDepartments.map((d) => (
+                      <option key={d.department_id || d.department_name} value={d.department_id || d.department_name}>
+                        {d.department_name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                    <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                  </div>
+                </div>
+              )}
               {canW && (
                 <button onClick={handleAdd}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white px-4 py-2 text-sm font-semibold shadow-lg shadow-rose-500/25 transition-all hover:shadow-rose-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
@@ -299,7 +349,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             <div className={`mt-4 flex items-center gap-2 text-sm rounded-xl px-4 py-2.5 backdrop-blur-sm ${isDark
               ? 'text-amber-400 bg-amber-900/15 border border-amber-700/30'
               : 'text-amber-600 bg-amber-50/80 border border-amber-200/60'
-            }`}>
+              }`}>
               <ShieldOff className="h-4 w-4 shrink-0" />
               <span>View-only access. Contact HR to process or modify payroll records.</span>
             </div>
@@ -311,17 +361,16 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             <div className={`m-6 rounded-xl p-4 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
               ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
               : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-            }`}>
+              }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y text-left text-sm">
-              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
-                isDark
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${isDark
                   ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
                   : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
-              }`} style={{ backdropFilter: 'blur(10px)' }}>
+                }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   <th className="px-6 py-3.5">Employee</th>
                   <th className="px-6 py-3.5">Month</th>
@@ -332,9 +381,8 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                   {canW && <th className="px-6 py-3.5">Actions</th>}
                 </tr>
               </thead>
-              <tbody className={`divide-y ${
-                isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
-              }`}>
+              <tbody className={`divide-y ${isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+                }`}>
                 {isLoading ? (
                   <tr><td colSpan={canW ? 7 : 6} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading payroll records...</td></tr>
                 ) : visibleRows.length === 0 ? (
@@ -349,13 +397,12 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                     </td>
                   </tr>
                 ) : (
-                   visibleRows.map((row) => {
+                  visibleRows.map((row) => {
                     const rId = row.payroll_id;
                     const empName = row.employee_name || `Employee #${row.employee_id}`;
                     return (
-                      <tr key={rId} className={`transition-all duration-200 ${
-                        isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
-                      }`}>
+                      <tr key={rId} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
+                        }`}>
                         <td className="px-6 py-3.5">
                           <div className="flex items-center gap-3">
                             <div className="h-9 w-9 rounded-full bg-gradient-to-br from-rose-400 to-pink-600 flex items-center justify-center text-white text-xs font-bold uppercase shrink-0 shadow-md shadow-rose-500/20">
@@ -376,9 +423,8 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                         <td className="px-6 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400">{row.bonus}</td>
                         <td className="px-6 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400">{row.deductions}</td>
                         <td className="px-6 py-3.5">
-                          <span className={`inline-flex items-center px-3 py-1 rounded-xl font-mono text-sm font-bold border shadow-sm ${
-                            isDark ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                          }`}>
+                          <span className={`inline-flex items-center px-3 py-1 rounded-xl font-mono text-sm font-bold border shadow-sm ${isDark ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            }`}>
                             {row.net_pay || row.net_salary}
                           </span>
                         </td>
@@ -412,7 +458,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
           <div className={`w-full max-w-xl rounded-3xl border shadow-2xl ${isDark
             ? 'bg-slate-900/80 border-slate-700/50 shadow-rose-950/20'
             : 'bg-white/90 border-white/60 shadow-rose-200/30'
-          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
             <div className={`flex items-center justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
                 <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingItem ? 'Edit Payroll Run' : 'Process Payroll'}</h2>
@@ -428,7 +474,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
               <div className={`mx-6 mt-4 rounded-xl p-3 text-sm font-medium flex items-center gap-3 ${isDark
                 ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                 : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-              }`}>
+                }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
@@ -482,7 +528,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                   className={`rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
                     : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                  }`}>
+                    }`}>
                   Cancel
                 </button>
                 <button type="submit" disabled={isLoading}

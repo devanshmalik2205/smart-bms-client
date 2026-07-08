@@ -18,9 +18,9 @@ const emptyForm = {
 };
 
 const statusBadgeClasses = {
-  active:     'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-medium',
-  inactive:   'bg-rose-500/15    text-rose-400    border border-rose-500/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
-  on_leave:   'bg-amber-500/15   text-amber-400   border border-amber-500/30   px-2.5 py-0.5 rounded-full text-xs font-medium',
+  active: 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs font-medium',
+  inactive: 'bg-rose-500/15    text-rose-400    border border-rose-500/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
+  on_leave: 'bg-amber-500/15   text-amber-400   border border-amber-500/30   px-2.5 py-0.5 rounded-full text-xs font-medium',
   terminated: 'bg-rose-700/15    text-rose-500    border border-rose-700/30    px-2.5 py-0.5 rounded-full text-xs font-medium',
 };
 
@@ -41,7 +41,8 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
   const [formData, setFormData] = useState(emptyForm);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [viewMode, setViewMode] = useState(isEmployee ? 'grid' : 'table');
+  const [departmentFilter, setDepartmentFilter] = useState('all');
+  const [viewMode, setViewMode] = useState(() => (isEmployee || (typeof window !== 'undefined' && window.innerWidth < 768)) ? 'grid' : 'table');
 
   // KPI Calculations
   const kpiStats = useMemo(() => {
@@ -86,8 +87,8 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
   };
 
   /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => { 
-    fetchEmployees(); 
+  useEffect(() => {
+    fetchEmployees();
     fetchRolesAndDepts();
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -116,8 +117,16 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
         return st === target;
       });
     }
+    if (departmentFilter !== 'all') {
+      filtered = filtered.filter((emp) => {
+        const empDeptId = String(emp.department_id || '');
+        const empDeptName = String(emp.department_name || '').toLowerCase();
+        const filterVal = String(departmentFilter).toLowerCase();
+        return empDeptId === String(departmentFilter) || empDeptName === filterVal;
+      });
+    }
     return filtered;
-  }, [data, search, statusFilter, isEmployee, user]);
+  }, [data, search, statusFilter, departmentFilter, isEmployee, user]);
 
   const openModal = (employee = null) => {
     if (!canWrite) return;
@@ -223,7 +232,7 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
     <div className="space-y-6">
       {/* ── Bento KPI Dashboard — Glassmorphism (Admin / HR only) ────────── */}
       {!isEmployee && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Total Workforce Card */}
           <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
             <div className="flex items-center justify-between">
@@ -292,7 +301,7 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
               <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
                 ? 'bg-gradient-to-br from-blue-500/20 to-cyan-500/10 border border-blue-500/20 shadow-lg shadow-blue-500/10'
                 : 'bg-gradient-to-br from-blue-100/80 to-cyan-100/50 border border-blue-200/50 shadow-lg shadow-blue-200/30'
-              }`}>
+                }`}>
                 <Users className="h-5 w-5 text-blue-500" />
               </div>
               <div>
@@ -302,18 +311,18 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
               {!isEmployee && (
                 <>
                   {/* Search — frosted */}
-                  <div className="relative">
+                  <div className="relative w-full sm:w-auto">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
                       placeholder="Search employees…"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-48 backdrop-blur-sm ${glassInput}`}
+                      className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-48 backdrop-blur-sm ${glassInput}`}
                     />
                   </div>
                   {/* Status filter — frosted */}
@@ -329,6 +338,25 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                       <option value="inactive">Inactive</option>
                       <option value="on_leave">On Leave</option>
                       <option value="terminated">Terminated</option>
+                    </select>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                      <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                    </div>
+                  </div>
+                  {/* Department filter — frosted */}
+                  <div className="relative">
+                    <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                    <select
+                      value={departmentFilter}
+                      onChange={(e) => setDepartmentFilter(e.target.value)}
+                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                    >
+                      <option value="all">All Departments</option>
+                      {departmentsList.map((d) => (
+                        <option key={d.department_id} value={d.department_id}>
+                          {d.department_name}
+                        </option>
+                      ))}
                     </select>
                     <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                       <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
@@ -374,7 +402,7 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
             <div className={`m-5 rounded-xl p-3.5 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
               ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
               : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-            }`}>
+              }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
@@ -402,11 +430,10 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
               ) : isEmployee || visibleData.length === 1 ? (
                 /* ── Deluxe VIP Digital Employee ID Pass Card ──────────────────── */
                 <div className="py-6 px-4 flex justify-center">
-                  <div className={`w-full max-w-md rounded-3xl border overflow-hidden relative shadow-2xl transition-all duration-500 hover:scale-[1.02] ${
-                    isDark
+                  <div className={`w-full max-w-md rounded-3xl border overflow-hidden relative shadow-2xl transition-all duration-500 hover:scale-[1.02] ${isDark
                       ? 'bg-gradient-to-b from-slate-800/80 to-slate-900/90 border-slate-700/80 shadow-blue-500/10'
                       : 'bg-gradient-to-b from-white/95 to-slate-50/90 border-slate-200 shadow-blue-500/20'
-                  }`} style={{ backdropFilter: 'blur(24px)' }}>
+                    }`} style={{ backdropFilter: 'blur(24px)' }}>
                     {/* Top Security Banner */}
                     <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 px-6 py-4 flex items-center justify-between text-white relative overflow-hidden">
                       <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
@@ -449,9 +476,8 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                       </div>
 
                       {/* Details Grid */}
-                      <div className={`w-full mt-8 p-5 rounded-2xl border text-left space-y-3.5 text-xs ${
-                        isDark ? 'bg-slate-800/40 border-slate-700/60 text-slate-300' : 'bg-slate-100/60 border-slate-200/80 text-slate-600'
-                      }`}>
+                      <div className={`w-full mt-8 p-5 rounded-2xl border text-left space-y-3.5 text-xs ${isDark ? 'bg-slate-800/40 border-slate-700/60 text-slate-300' : 'bg-slate-100/60 border-slate-200/80 text-slate-600'
+                        }`}>
                         <div className="flex items-center justify-between pb-2.5 border-b border-slate-500/10">
                           <span className="text-slate-400 font-medium">Employee ID</span>
                           <span className={`font-mono font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>#{visibleData[0].employee_id}</span>
@@ -492,9 +518,8 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                     const stNorm = String(emp.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
                     const dotColor = stNorm === 'active' ? 'bg-emerald-500 shadow-emerald-500/50' : stNorm === 'onleave' ? 'bg-amber-400 shadow-amber-400/50' : 'bg-rose-500 shadow-rose-500/50';
                     return (
-                      <div key={emp.employee_id} className={`group relative rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl ${
-                        isDark ? 'bg-slate-800/40 border-slate-700/60 hover:border-blue-500/40 hover:shadow-blue-500/10' : 'bg-white/80 border-slate-200/80 hover:border-blue-300 hover:shadow-blue-500/15'
-                      }`} style={{ backdropFilter: 'blur(16px)' }}>
+                      <div key={emp.employee_id} className={`group relative rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl ${isDark ? 'bg-slate-800/40 border-slate-700/60 hover:border-blue-500/40 hover:shadow-blue-500/10' : 'bg-white/80 border-slate-200/80 hover:border-blue-300 hover:shadow-blue-500/15'
+                        }`} style={{ backdropFilter: 'blur(16px)' }}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="relative">
                             <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
@@ -549,11 +574,10 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
             /* ── Standard Table View with Avatar Rings ──────────────────────── */
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
-                  isDark
+                <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${isDark
                     ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
                     : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
-                }`} style={{ backdropFilter: 'blur(10px)' }}>
+                  }`} style={{ backdropFilter: 'blur(10px)' }}>
                   <tr>
                     <th className="px-6 py-3.5">Employee</th>
                     <th className="px-6 py-3.5">Email</th>
@@ -564,9 +588,8 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                     {canWrite && <th className="px-6 py-3.5">Actions</th>}
                   </tr>
                 </thead>
-                <tbody className={`divide-y ${
-                  isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
-                }`}>
+                <tbody className={`divide-y ${isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+                  }`}>
                   {isLoading ? (
                     Array.from({ length: 4 }).map((_, idx) => (
                       <tr key={idx}>
@@ -593,9 +616,8 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                       const stNorm = String(emp.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
                       const dotColor = stNorm === 'active' ? 'bg-emerald-500' : stNorm === 'onleave' ? 'bg-amber-400' : 'bg-rose-500';
                       return (
-                        <tr key={emp.employee_id} className={`transition-all duration-200 ${
-                          isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
-                        }`} style={{ backdropFilter: 'blur(4px)' }}>
+                        <tr key={emp.employee_id} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
+                          }`} style={{ backdropFilter: 'blur(4px)' }}>
                           <td className="px-6 py-3.5">
                             <div className="flex items-center gap-3">
                               <div className="relative">
@@ -628,18 +650,16 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                               <div className="flex items-center gap-1">
                                 <button
                                   onClick={() => openModal(emp)}
-                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${
-                                    isDark ? 'text-slate-500 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'
-                                  }`}
+                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-500 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'
+                                    }`}
                                   title="Edit"
                                 >
                                   <Edit2 className="h-4 w-4" />
                                 </button>
                                 <button
                                   onClick={() => handleDelete(emp.employee_id)}
-                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${
-                                    isDark ? 'text-slate-500 hover:text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50'
-                                  }`}
+                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-500 hover:text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50'
+                                    }`}
                                   title="Delete"
                                 >
                                   <Trash2 className="h-4 w-4" />
@@ -664,11 +684,11 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
           <div className={`w-full max-w-2xl rounded-3xl border shadow-2xl max-h-[90vh] overflow-y-auto ${isDark
             ? 'bg-slate-900/80 border-slate-700/50 shadow-purple-950/20'
             : 'bg-white/90 border-white/60 shadow-blue-200/30'
-          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
             <div className={`flex items-center justify-between border-b px-6 py-5 sticky top-0 z-10 ${isDark
               ? 'border-slate-700/50 bg-slate-900/90'
               : 'border-slate-200/60 bg-white/90'
-            }`} style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}>
+              }`} style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}>
               <div>
                 <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingEmployee ? 'Edit Employee' : 'Add New Employee'}</h2>
                 <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Fill in the employee profile details below.</p>
@@ -682,7 +702,7 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
               <div className={`mx-6 mt-4 rounded-xl p-3 text-sm font-medium flex items-center gap-3 ${isDark
                 ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                 : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-              }`}>
+                }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
@@ -791,7 +811,7 @@ export default function EmployeeManagement({ isDark, user, permissions }) {
                   className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
                     : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                  }`}>
+                    }`}>
                   Cancel
                 </button>
                 <button type="submit" disabled={isLoading}
