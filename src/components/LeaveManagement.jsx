@@ -6,12 +6,14 @@ import {
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { fetchLeaveTypes, hasWorkforceAccess } from '../config/workforceConfig';
+import GlassDatePicker from './common/GlassDatePicker';
+import GlassTimePicker from './common/GlassTimePicker';
 
 // ─── Status styles ────────────────────────────────────────────────────────────
 const STATUS_STYLES = {
-  approved:  'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300',
-  rejected:  'border-rose-200    bg-rose-50    text-rose-700    dark:border-rose-800/60    dark:bg-rose-950/40    dark:text-rose-300',
-  pending:   'border-amber-200   bg-amber-50   text-amber-700   dark:border-amber-800/60   dark:bg-amber-950/40   dark:text-amber-300',
+  approved: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300',
+  rejected: 'border-rose-200    bg-rose-50    text-rose-700    dark:border-rose-800/60    dark:bg-rose-950/40    dark:text-rose-300',
+  pending: 'border-amber-200   bg-amber-50   text-amber-700   dark:border-amber-800/60   dark:bg-amber-950/40   dark:text-amber-300',
   cancelled: 'border-slate-200   bg-slate-50   text-slate-600   dark:border-slate-700      dark:bg-slate-800      dark:text-slate-300',
 };
 
@@ -43,8 +45,8 @@ const fmt12 = (val) => {
 
 export default function LeaveManagement({ isDark, user, permissions }) {
   const roleCode = user?.roleCode || 'EMP';
-  const userId   = Number(user?.id || user?.employeeId || 0);
-  const isEmp    = roleCode === 'EMP';
+  const userId = Number(user?.id || user?.employeeId || 0);
+  const isEmp = roleCode === 'EMP';
 
   const canEdit = (rc) => !['EMP', 'MS', 'SS'].includes(String(rc || '').toUpperCase()) && hasWorkforceAccess(permissions, rc, 'Leave Management', 'write');
   const canApprove = (rc) => !['EMP', 'MS', 'SS'].includes(String(rc || '').toUpperCase()) && hasWorkforceAccess(permissions, rc, 'Leave Management', 'write');
@@ -60,7 +62,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
   const [requests, setRequests] = useState([]);
   const [employeesList, setEmployeesList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError]         = useState(null);
+  const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
@@ -99,8 +101,8 @@ export default function LeaveManagement({ isDark, user, permissions }) {
   };
 
   /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => { 
-    fetchLeaves(); 
+  useEffect(() => {
+    fetchLeaves();
     if (!isEmp) {
       fetchEmployeesList();
     }
@@ -242,11 +244,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
       }
       const payload = {
         employee_id: empId,
-        leave_type:  fd.get('leave_type'),
-        start_date:  sDate,
-        end_date:    eDate,
-        reason:      fd.get('reason'),
-        status:      editingItem ? (fd.get('status') || editingItem.status) : 'pending',
+        leave_type: fd.get('leave_type'),
+        start_date: sDate,
+        end_date: eDate,
+        reason: fd.get('reason'),
+        status: editingItem ? (fd.get('status') || editingItem.status) : 'pending',
       };
       if (editingItem) {
         const res = await apiClient.put(`/api/leaves/${editingItem.leave_id}`, payload);
@@ -277,7 +279,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
   return (
     <div className="space-y-6">
       {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Pending Approvals Card */}
         <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
@@ -350,7 +352,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
           <div className={`w-full max-w-md rounded-3xl border shadow-2xl ${isDark
             ? 'bg-slate-900/80 border-rose-700/30 shadow-rose-950/20'
             : 'bg-white/90 border-rose-200/60 shadow-rose-200/30'
-          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
             <div className={`flex items-start justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
                 <h3 className={`text-lg font-bold flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -389,7 +391,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                   className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
                     : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                  }`}>
+                    }`}>
                   Cancel
                 </button>
                 <button
@@ -410,7 +412,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
           <div className={`w-full max-w-md rounded-3xl border shadow-2xl ${isDark
             ? 'bg-slate-900/80 border-emerald-700/30 shadow-emerald-950/20'
             : 'bg-white/90 border-emerald-200/60 shadow-emerald-200/30'
-          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
             <div className={`flex items-start justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
                 <h3 className={`text-lg font-bold flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -431,18 +433,18 @@ export default function LeaveManagement({ isDark, user, permissions }) {
               <div className={`rounded-xl p-3 text-sm backdrop-blur-sm ${isDark
                 ? 'bg-amber-900/15 border border-amber-700/30 text-amber-300'
                 : 'bg-amber-50/80 border border-amber-200/60 text-amber-700'
-              }`}>
+                }`}>
                 This is a Half Day request. Set the checkout time the employee is permitted to leave.
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   Approved Checkout Time <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="time"
+                <GlassTimePicker
                   value={approveModal.checkoutTime}
-                  onChange={(e) => setApproveModal((m) => ({ ...m, checkoutTime: e.target.value }))}
-                  className={base}
+                  onChange={(val) => setApproveModal((m) => ({ ...m, checkoutTime: val }))}
+                  isDark={isDark}
+                  placeholder="Select Checkout Time..."
                 />
               </div>
               <div className="flex items-center justify-end gap-3 pt-1">
@@ -450,7 +452,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                   className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
                     : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                  }`}>
+                    }`}>
                   Cancel
                 </button>
                 <button
@@ -474,7 +476,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
               <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
                 ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20 shadow-lg shadow-amber-500/10'
                 : 'bg-gradient-to-br from-amber-100/80 to-orange-100/50 border border-amber-200/50 shadow-lg shadow-amber-200/30'
-              }`}>
+                }`}>
                 <CalendarDays className="h-5 w-5 text-amber-500" />
               </div>
               <div>
@@ -484,17 +486,17 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
               {/* Search filter */}
               {!isEmp && (
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search employee…"
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
-                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-40 backdrop-blur-sm ${glassInput}`}
+                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-40 backdrop-blur-sm ${glassInput}`}
                   />
                 </div>
               )}
@@ -543,7 +545,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
             <div className={`mt-4 flex items-center gap-2 text-sm rounded-xl px-4 py-2.5 backdrop-blur-sm ${isDark
               ? 'text-amber-400 bg-amber-900/15 border border-amber-700/30'
               : 'text-amber-600 bg-amber-50/80 border border-amber-200/60'
-            }`}>
+              }`}>
               <ShieldOff className="h-4 w-4 shrink-0" />
               You can view and manage only your own leave requests.
             </div>
@@ -556,26 +558,24 @@ export default function LeaveManagement({ isDark, user, permissions }) {
             <div className={`m-5 rounded-xl p-3.5 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
               ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
               : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-            }`}>
+              }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
-                isDark
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${isDark
                   ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
                   : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
-              }`} style={{ backdropFilter: 'blur(10px)' }}>
+                }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['#', 'Employee', 'Type', 'From', 'To', 'Reason', 'Status', 'Actions'].map((h) => (
                     <th key={h} className="px-5 py-3.5">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className={`divide-y ${
-                isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
-              }`}>
+              <tbody className={`divide-y ${isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+                }`}>
                 {isLoading ? (
                   <tr><td colSpan={8} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading…</td></tr>
                 ) : visibleRequests.length === 0 ? (
@@ -621,7 +621,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                           <span className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold border shadow-sm ${isHalfDay
                             ? `${isDark ? 'border-orange-700/40 bg-orange-950/30 text-orange-300' : 'border-orange-200/60 bg-orange-50/80 text-orange-700'}`
                             : `${isDark ? 'border-slate-600/40 bg-slate-800/30 text-slate-300' : 'border-slate-200/60 bg-slate-50/80 text-slate-700'}`
-                          }`}>
+                            }`}>
                             <CalendarDays className="h-3 w-3" /> {req.leave_type}
                           </span>
                         </td>
@@ -668,14 +668,14 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all hover:scale-105 ${isDark
                                     ? 'text-emerald-300 bg-emerald-950/30 border border-emerald-800/40 hover:bg-emerald-900/40'
                                     : 'text-emerald-700 bg-emerald-50/80 border border-emerald-200/60 hover:bg-emerald-100'
-                                  }`}>
+                                    }`}>
                                   <CheckCircle className="h-3.5 w-3.5" /> Approve
                                 </button>
                                 <button onClick={() => handleRejectClick(req)}
                                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all hover:scale-105 ${isDark
                                     ? 'text-rose-300 bg-rose-950/30 border border-rose-800/40 hover:bg-rose-900/40'
                                     : 'text-rose-700 bg-rose-50/80 border border-rose-200/60 hover:bg-rose-100'
-                                  }`}>
+                                    }`}>
                                   <XCircle className="h-3.5 w-3.5" /> Reject
                                 </button>
                               </>
@@ -714,11 +714,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
           <div className={`w-full max-w-xl rounded-3xl border shadow-2xl max-h-[90vh] overflow-y-auto ${isDark
             ? 'bg-slate-900/80 border-slate-700/50 shadow-amber-950/20'
             : 'bg-white/90 border-white/60 shadow-amber-200/30'
-          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
             <div className={`flex items-center justify-between border-b px-6 py-5 sticky top-0 z-10 ${isDark
               ? 'border-slate-700/50 bg-slate-900/90'
               : 'border-slate-200/60 bg-white/90'
-            }`} style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}>
+              }`} style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}>
               <div>
                 <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   {editingItem ? 'Edit Leave Request' : 'Submit Leave Request'}
@@ -735,7 +735,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
               <div className={`mx-6 mt-4 rounded-xl p-3 text-sm flex items-center gap-3 ${isDark
                 ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                 : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-              }`}>
+                }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
@@ -766,11 +766,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
 
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Start Date *</label>
-                <input type="date" required name="start_date" defaultValue={editingItem?.start_date || ''} className={base} />
+                <GlassDatePicker required name="start_date" defaultValue={editingItem?.start_date || ''} isDark={isDark} placeholder="Select Start Date..." />
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>End Date *</label>
-                <input type="date" required name="end_date" defaultValue={editingItem?.end_date || ''} className={base} />
+                <GlassDatePicker required name="end_date" defaultValue={editingItem?.end_date || ''} isDark={isDark} placeholder="Select End Date..." />
               </div>
 
               {/* Status control — HR/admin editing only */}
@@ -799,7 +799,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                   className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
                     : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                  }`}>
+                    }`}>
                   Cancel
                 </button>
                 <button type="submit" disabled={isLoading}

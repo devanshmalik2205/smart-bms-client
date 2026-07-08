@@ -8,6 +8,8 @@ import {
 import apiClient from '../services/apiClient';
 import { getDistanceMeters, hasWorkforceAccess } from '../config/workforceConfig';
 import { useBranches } from '../context/BranchContext';
+import GlassDatePicker from './common/GlassDatePicker';
+import GlassTimePicker from './common/GlassTimePicker';
 
 // ─── Status colour map ────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -31,6 +33,19 @@ const formatStatusDisplay = (val) => {
   if (st === 'holiday') return 'Holiday';
   if (st === 'remote' || st === 'wfh') return 'Remote';
   return val;
+};
+
+const toDbStatus = (val) => {
+  if (!val) return 'present';
+  const st = String(val).trim().toLowerCase().replace(/[\s_]+/g, '');
+  if (st === 'present') return 'present';
+  if (st === 'absent') return 'absent';
+  if (st === 'halfday' || st === 'half') return 'half_day';
+  if (st === 'onleave' || st === 'leave') return 'on_leave';
+  if (st === 'late') return 'late';
+  if (st === 'holiday') return 'holiday';
+  if (st === 'remote' || st === 'wfh') return 'remote';
+  return String(val).trim().toLowerCase();
 };
 
 const getStyle = (status) => {
@@ -405,7 +420,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
       const payload = {
         employee_id: empId,
         attendance_date: fd.get('attendance_date'),
-        attendance_status: fd.get('attendance_status'),
+        attendance_status: toDbStatus(fd.get('attendance_status')),
         check_in_time: checkIn,
         check_out_time: checkOut,
         total_hours: hrs,
@@ -575,10 +590,10 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
 
     return (
       <div className={`rounded-2xl border px-5 py-4 flex items-center justify-between backdrop-blur-sm ${!todayRecord
-          ? `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-slate-50/40'}`
-          : checkedOut
-            ? `${isDark ? 'border-blue-700/40 bg-blue-950/15' : 'border-blue-200/60 bg-blue-50/50'}`
-            : `${isDark ? 'border-emerald-700/40 bg-emerald-950/15' : 'border-emerald-200/60 bg-emerald-50/50'}`
+        ? `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-slate-50/40'}`
+        : checkedOut
+          ? `${isDark ? 'border-blue-700/40 bg-blue-950/15' : 'border-blue-200/60 bg-blue-50/50'}`
+          : `${isDark ? 'border-emerald-700/40 bg-emerald-950/15' : 'border-emerald-200/60 bg-emerald-50/50'}`
         }`}>
         <div className="flex items-center gap-3">
           <span className={`h-3 w-3 rounded-full ${statusDot} ${!checkedOut && checkedIn ? 'animate-pulse' : ''}`} />
@@ -596,7 +611,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
           <span className={`text-xs px-2.5 py-1 rounded-full border font-medium backdrop-blur-sm ${isDark
             ? 'border-orange-700/40 bg-orange-950/30 text-orange-300'
             : 'border-orange-200/60 bg-orange-50/80 text-orange-700'
-          }`}>
+            }`}>
             Half Day Approved · Out by {fmt12(halfDay.approved_checkout_time)}
           </span>
         )}
@@ -619,7 +634,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     return (
       <div className="space-y-6">
         {/* ── Bento KPI Dashboard for Employee ──────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
             <div className="flex items-center justify-between">
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>My Days Present</span>
@@ -672,7 +687,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
                 ? 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/10'
                 : 'bg-gradient-to-br from-emerald-100/80 to-teal-100/50 border border-emerald-200/50 shadow-lg shadow-emerald-200/30'
-              }`}>
+                }`}>
                 <CheckSquare className="h-5 w-5 text-emerald-500" />
               </div>
               <div>
@@ -687,7 +702,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <div className={`rounded-xl p-3 text-sm flex items-center gap-3 backdrop-blur-sm ${isDark
                 ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                 : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-              }`}>
+                }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
@@ -709,7 +724,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${isDark
                     ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                     : 'bg-amber-50 text-amber-600 border border-amber-200'
-                  }`}>GPS-Only Mode</span>
+                    }`}>GPS-Only Mode</span>
                 )}
               </div>
             </div>
@@ -719,7 +734,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <div className={`rounded-xl p-3 text-xs flex items-start gap-3 backdrop-blur-sm ${isDark
                 ? 'bg-amber-500/5 text-amber-300/80 border border-amber-500/15'
                 : 'bg-amber-50/60 text-amber-700 border border-amber-200/50'
-              }`}>
+                }`}>
                 <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
                   <span className="font-semibold">Operating in GPS-only mode.</span>{' '}
@@ -736,8 +751,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             <div className="grid grid-cols-2 gap-4">
               {/* CHECK IN */}
               <div className={`rounded-2xl border p-5 flex flex-col gap-3 transition-all duration-200 backdrop-blur-sm ${alreadyCheckedIn
-                  ? `${isDark ? 'border-emerald-700/40 bg-emerald-950/15' : 'border-emerald-200/60 bg-emerald-50/50'}`
-                  : `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-white/40'}`
+                ? `${isDark ? 'border-emerald-700/40 bg-emerald-950/15' : 'border-emerald-200/60 bg-emerald-50/50'}`
+                : `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-white/40'}`
                 }`}>
                 <div className="flex items-center gap-2">
                   <LogIn className={`h-5 w-5 ${alreadyCheckedIn ? 'text-emerald-500' : 'text-slate-400'}`} />
@@ -758,10 +773,10 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                   onClick={handleCheckIn}
                   disabled={!checkInBtnEnabled || alreadyCheckedIn}
                   className={`w-full py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${alreadyCheckedIn
-                      ? `${isDark ? 'bg-emerald-900/20 text-emerald-400' : 'bg-emerald-100/80 text-emerald-600'} cursor-default`
-                      : checkInBtnEnabled
-                        ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5'
-                        : `${isDark ? 'bg-slate-800/40 text-slate-500' : 'bg-slate-100/60 text-slate-400'} cursor-not-allowed`
+                    ? `${isDark ? 'bg-emerald-900/20 text-emerald-400' : 'bg-emerald-100/80 text-emerald-600'} cursor-default`
+                    : checkInBtnEnabled
+                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5'
+                      : `${isDark ? 'bg-slate-800/40 text-slate-500' : 'bg-slate-100/60 text-slate-400'} cursor-not-allowed`
                     }`}
                 >
                   {checkingIn ? (
@@ -780,8 +795,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
 
               {/* CHECK OUT */}
               <div className={`rounded-2xl border p-5 flex flex-col gap-3 transition-all duration-200 backdrop-blur-sm ${alreadyCheckedOut
-                  ? `${isDark ? 'border-blue-700/40 bg-blue-950/15' : 'border-blue-200/60 bg-blue-50/50'}`
-                  : `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-white/40'}`
+                ? `${isDark ? 'border-blue-700/40 bg-blue-950/15' : 'border-blue-200/60 bg-blue-50/50'}`
+                : `${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-white/40'}`
                 }`}>
                 <div className="flex items-center gap-2">
                   <LogOut className={`h-5 w-5 ${alreadyCheckedOut ? 'text-blue-500' : 'text-slate-400'}`} />
@@ -806,10 +821,10 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                   onClick={handleCheckOut}
                   disabled={!checkOutBtnEnabled || alreadyCheckedOut || !alreadyCheckedIn}
                   className={`w-full py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${alreadyCheckedOut
-                      ? `${isDark ? 'bg-blue-900/20 text-blue-400' : 'bg-blue-100/80 text-blue-600'} cursor-default`
-                      : checkOutBtnEnabled
-                        ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5'
-                        : `${isDark ? 'bg-slate-800/40 text-slate-500' : 'bg-slate-100/60 text-slate-400'} cursor-not-allowed`
+                    ? `${isDark ? 'bg-blue-900/20 text-blue-400' : 'bg-blue-100/80 text-blue-600'} cursor-default`
+                    : checkOutBtnEnabled
+                      ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5'
+                      : `${isDark ? 'bg-slate-800/40 text-slate-500' : 'bg-slate-100/60 text-slate-400'} cursor-not-allowed`
                     }`}
                 >
                   {checkingOut ? (
@@ -834,7 +849,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm backdrop-blur-sm ${isDark
                 ? 'border-amber-700/30 bg-amber-900/15 text-amber-300'
                 : 'border-amber-200/60 bg-amber-50/80 text-amber-700'
-              }`}>
+                }`}>
                 <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold">Location verification required</p>
@@ -852,9 +867,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
           </div>
           <div className="overflow-x-auto relative z-10">
             <table className="min-w-full text-sm text-left">
-              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
-                isDark ? 'bg-slate-800/30 border-slate-700/40 text-slate-400' : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
-              }`} style={{ backdropFilter: 'blur(10px)' }}>
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${isDark ? 'bg-slate-800/30 border-slate-700/40 text-slate-400' : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+                }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['Date', 'Check In', 'Check Out', 'Hours', 'Status'].map((h) => (
                     <th key={h} className="px-5 py-3 text-xs font-semibold uppercase tracking-wide">{h}</th>
@@ -895,7 +909,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
   return (
     <div className="space-y-6">
       {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Present Today Card */}
         <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
@@ -960,7 +974,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
                 ? 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/10'
                 : 'bg-gradient-to-br from-emerald-100/80 to-teal-100/50 border border-emerald-200/50 shadow-lg shadow-emerald-200/30'
-              }`}>
+                }`}>
                 <CheckSquare className="h-5 w-5 text-emerald-500" />
               </div>
               <div>
@@ -968,16 +982,16 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                 <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{isEmp ? 'View your daily attendance logs and work hours.' : 'Track employee check-in, check-out, and daily attendance status.'}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
               {/* Search filter */}
-              <div className="relative">
+              <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Search employee…"
                   value={adminSearch}
                   onChange={(e) => setAdminSearch(e.target.value)}
-                  className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-44 backdrop-blur-sm ${glassInput}`}
+                  className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-44 backdrop-blur-sm ${glassInput}`}
                 />
               </div>
               {/* Status filter */}
@@ -1015,15 +1029,14 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             <div className={`m-5 rounded-xl p-3.5 text-sm flex items-center gap-3 backdrop-blur-sm ${isDark
               ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
               : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-            }`}>
+              }`}>
               <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
             </div>
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
-                isDark ? 'bg-slate-800/30 border-slate-700/40 text-slate-400' : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
-              }`} style={{ backdropFilter: 'blur(10px)' }}>
+              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${isDark ? 'bg-slate-800/30 border-slate-700/40 text-slate-400' : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+                }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['Employee', 'Date', 'Check In', 'Check Out', 'Hours', 'Status', ...(canWrite ? ['Actions'] : [])].map((h) => (
                     <th key={h} className="px-5 py-3.5">{h}</th>
@@ -1107,7 +1120,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
           <div className={`w-full max-w-xl rounded-3xl border shadow-2xl ${isDark
             ? 'bg-slate-900/80 border-slate-700/50 shadow-emerald-950/20'
             : 'bg-white/90 border-white/60 shadow-emerald-200/30'
-          }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
             <div className={`flex items-center justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
               <div>
                 <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingItem ? 'Edit Attendance' : 'Mark Attendance'}</h2>
@@ -1119,7 +1132,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <div className={`mx-6 mt-4 rounded-xl p-3 text-sm flex items-center gap-3 ${isDark
                 ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                 : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
-              }`}>
+                }`}>
                 <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
               </div>
             )}
@@ -1137,20 +1150,27 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Date *</label>
-                <input type="date" required name="attendance_date" defaultValue={editingItem?.attendance_date || new Date().toISOString().slice(0, 10)} className={inp} />
+                <GlassDatePicker required name="attendance_date" defaultValue={editingItem?.attendance_date || new Date().toISOString().slice(0, 10)} isDark={isDark} placeholder="Select Date..." />
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check In</label>
-                <input type="time" name="check_in_time" defaultValue={editingItem?.check_in_time ? String(editingItem.check_in_time).slice(0, 5) : ''} className={inp} />
+                <GlassTimePicker name="check_in_time" defaultValue={editingItem?.check_in_time ? String(editingItem.check_in_time).slice(0, 5) : ''} isDark={isDark} placeholder="Check In Time..." />
               </div>
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Check Out</label>
-                <input type="time" name="check_out_time" defaultValue={editingItem?.check_out_time ? String(editingItem.check_out_time).slice(0, 5) : ''} className={inp} />
+                <GlassTimePicker name="check_out_time" defaultValue={editingItem?.check_out_time ? String(editingItem.check_out_time).slice(0, 5) : ''} isDark={isDark} placeholder="Check Out Time..." />
               </div>
               <div className="sm:col-span-2">
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Status</label>
-                <select name="attendance_status" defaultValue={formatStatusDisplay(editingItem?.attendance_status || 'Present')} className={inp}>
-                  {['Present', 'Absent', 'Late', 'Half Day', 'On Leave', 'Holiday'].map((s) => <option key={s} value={s}>{s}</option>)}
+                <select name="attendance_status" defaultValue={toDbStatus(editingItem?.attendance_status || 'present')} className={inp}>
+                  {[
+                    { val: 'present', label: 'Present' },
+                    { val: 'absent', label: 'Absent' },
+                    { val: 'late', label: 'Late' },
+                    { val: 'half_day', label: 'Half Day' },
+                    { val: 'on_leave', label: 'On Leave' },
+                    { val: 'holiday', label: 'Holiday' },
+                  ].map((s) => <option key={s.val} value={s.val}>{s.label}</option>)}
                 </select>
               </div>
               <div className={`sm:col-span-2 flex justify-end gap-3 pt-2 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
@@ -1158,7 +1178,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                   className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
                     : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                  }`}>Cancel</button>
+                    }`}>Cancel</button>
                 <button type="submit" disabled={isLoading}
                   className="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.02]">
                   {isLoading ? 'Saving…' : editingItem ? 'Save Changes' : 'Save Record'}
