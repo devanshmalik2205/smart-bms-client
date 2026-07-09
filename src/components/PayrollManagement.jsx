@@ -17,11 +17,27 @@ export default function PayrollManagement({ isDark, user, permissions }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
-  // Filters
+  // Filters and UI state
   const [searchFilter, setSearchFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('all');
   const [departmentFilter, setDepartmentFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [departmentsList, setDepartmentsList] = useState([]);
+  const [previewItem, setPreviewItem] = useState(null);
+  const [isPrinting, setIsPrinting] = useState(false);
+  const [selectedModalMonth, setSelectedModalMonth] = useState('');
+
+  // Strip formatted strings like "₹72,000", "+₹2,500", or "-₹6,200" back to numeric string for calculations
+  const stripCurrency = (val) => String(val || '').replace(/[₹+,\-]/g, '').trim();
+
+  // Safe currency formatter preventing ₹NaN and double negatives (`Bug #84`)
+  const fmtCurr = (val, prefix = '₹') => {
+    const stripped = stripCurrency(val);
+    const num = parseFloat(stripped);
+    if (isNaN(num)) return `${prefix}0`;
+    const absNum = Math.abs(num);
+    return `${prefix}${absNum.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  };
 
   // EMP sees only their own record, with filters applied
   const visibleRows = useMemo(() => {
@@ -41,44 +57,65 @@ export default function PayrollManagement({ isDark, user, permissions }) {
       filtered = filtered.filter((r) => String(r.month || '').trim().toLowerCase().startsWith(target));
     }
     if (departmentFilter !== 'all') {
+      const filterVal = String(departmentFilter).trim().toLowerCase();
       filtered = filtered.filter((r) => {
-        const emp = employeesList.find((e) => String(e.employee_id) === String(r.employee_id));
-        const deptId = String(r.department_id || emp?.department_id || '');
-        const deptName = String(r.department_name || emp?.department_name || '').toLowerCase();
-        const filterVal = String(departmentFilter).toLowerCase();
-        return deptId === String(departmentFilter) || deptName === filterVal;
+        const emp = employeesList.find((e) => String(e.employee_id || e.id) === String(r.employee_id));
+        const deptId = String(r.department_id || emp?.department_id || emp?.id || '');
+        const deptName = String(r.department_name || r.department || emp?.department_name || emp?.department || '').trim().toLowerCase();
+        return deptId.toLowerCase() === filterVal || deptName === filterVal;
+      });
+    }
+    if (statusFilter !== 'all') {
+      const targetSt = String(statusFilter).trim().toLowerCase();
+      filtered = filtered.filter((r) => {
+        const rowSt = String(r.status || 'pending').trim().toLowerCase();
+        if (targetSt === 'disbursed') {
+          return rowSt === 'paid' || rowSt === 'disbursed' || rowSt === 'pending disbursed';
+        }
+        return rowSt === targetSt;
       });
     }
     return filtered;
-  }, [rows, isEmp, user, searchFilter, monthFilter, departmentFilter, employeesList]);
+  }, [rows, isEmp, user, searchFilter, monthFilter, departmentFilter, statusFilter, employeesList]);
 
   const availableDepartments = useMemo(() => {
-    if (departmentsList.length > 0) return departmentsList;
     const map = new Map();
-    employeesList.forEach((e) => {
-      if (e.department_id && e.department_name) {
-        map.set(String(e.department_id), { department_id: e.department_id, department_name: e.department_name });
-      } else if (e.department_name) {
-        map.set(e.department_name, { department_id: e.department_name, department_name: e.department_name });
+    const addDept = (id, name) => {
+      if (name) map.set(String(name).toLowerCase(), { id: String(id || name), name: String(name) });
+    };
+    if (Array.isArray(departmentsList)) {
+      departmentsList.forEach(d => {
+        if (typeof d === 'string') addDept(d, d);
+        else if (d) addDept(d.department_id || d.id || d.department_name || d.name, d.department_name || d.name || d.department_id || d.id);
+      });
+    }
+    employeesList.forEach(e => {
+      if (e.department_name || e.department) {
+        addDept(e.department_id || e.id || e.department_name || e.department, e.department_name || e.department);
       }
     });
-    return Array.from(map.values());
-  }, [departmentsList, employeesList]);
+    rows.forEach(r => {
+      if (r.department_name || r.department) {
+        addDept(r.department_id || r.department_name || r.department, r.department_name || r.department);
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [departmentsList, employeesList, rows]);
 
-  // Strip formatted strings like "₹72,000" or "+₹2,500" back to numeric string for calculations
-  const stripCurrency = (val) => String(val || '').replace(/[₹+,]/g, '').trim();
-
-  // Financial KPI Stats
+  // Financial KPI Stats (`Bug #90`)
   const kpiStats = useMemo(() => {
     const list = Array.isArray(visibleRows) ? visibleRows : [];
     const totalCount = list.length;
     let totalOutflow = 0;
+    let totalDeductions = 0;
     list.forEach(r => {
-      const num = Number(stripCurrency(r.net_pay || r.net_salary || 0));
-      if (!isNaN(num)) totalOutflow += num;
+      const netVal = parseFloat(stripCurrency(r.net_pay || r.net_salary || 0)) || 0;
+      const dedVal = parseFloat(stripCurrency(r.deductions || 0)) || 0;
+      totalOutflow += netVal;
+      totalDeductions += dedVal;
     });
     const avgPay = totalCount > 0 ? Math.round(totalOutflow / totalCount) : 0;
-    return { totalCount, totalOutflow, avgPay };
+    return { totalCount, totalOutflow, totalDeductions, avgPay };
   }, [visibleRows]);
 
   const fetchEmployeesList = async () => {
@@ -137,6 +174,8 @@ export default function PayrollManagement({ isDark, user, permissions }) {
     if (!canW) return;
     setError(null);
     setEditingItem(item);
+    const idx = MONTHS.indexOf(item?.month);
+    setSelectedModalMonth(idx !== -1 ? String(idx + 1) : String(item?.month || ''));
     setIsModalOpen(true);
   };
 
@@ -144,6 +183,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
     if (!canW) return;
     setError(null);
     setEditingItem(null);
+    setSelectedModalMonth('');
     setIsModalOpen(true);
   };
 
@@ -161,21 +201,29 @@ export default function PayrollManagement({ isDark, user, permissions }) {
         return;
       }
       const month = formData.get('month');
-      // Send raw numbers — backend formats output with ₹ symbol
-      const basic = parseFloat(formData.get('basic_salary') || '0');
-      const bonus = parseFloat(formData.get('bonus') || '0');
-      const deductions = parseFloat(formData.get('deductions') || '0');
+      const selMNum = parseInt(month, 10);
+      const nowMNum = new Date().getMonth() + 1;
+      if (!isNaN(selMNum) && selMNum > nowMNum) {
+        if (!window.confirm(`Warning: You are processing payroll for a future month (${MONTHS[selMNum - 1] || month}). Proceed?`)) {
+          setIsLoading(false);
+          return;
+        }
+      }
+      // Send raw numbers — backend formats output with ₹ symbol (`Bug #83`)
+      const basic = parseFloat(formData.get('basic_salary') || '0') || 0;
+      const bonus = parseFloat(formData.get('bonus') || '0') || 0;
+      const deductions = parseFloat(formData.get('deductions') || '0') || 0;
       if (basic < 0 || bonus < 0 || deductions < 0) {
         setError("Salary components cannot be negative.");
         setIsLoading(false);
         return;
       }
-      const net = basic + bonus - deductions;
-      if (net < 0) {
+      if (deductions > basic + bonus) {
         setError("Total deductions cannot exceed total earnings (Basic + Bonus).");
         setIsLoading(false);
         return;
       }
+      const net = basic + bonus - deductions;
 
       const payload = {
         employee_id: empId,
@@ -218,7 +266,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
   return (
     <div className="space-y-6">
       {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Outflow Card */}
         <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
@@ -228,7 +276,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             <div className={`p-2 rounded-xl ${isDark ? 'bg-rose-500/10 text-rose-400' : 'bg-rose-50 text-rose-600'}`}><Banknote className="h-4 w-4" /></div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>₹{kpiStats.totalOutflow.toLocaleString('en-IN')}</span>
+            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.totalOutflow)}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
               {isEmp ? 'Cumulative earnings' : 'Total net'}
             </span>
@@ -236,7 +284,11 @@ export default function PayrollManagement({ isDark, user, permissions }) {
         </div>
 
         {/* Disbursed Records Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div
+          onClick={() => setStatusFilter(statusFilter === 'disbursed' ? 'all' : 'disbursed')}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'disbursed' ? 'ring-2 ring-emerald-500 border-emerald-500/50' : ''}`}
+          style={{ backdropFilter: 'blur(20px)' }}
+        >
           <div className="flex items-center justify-between">
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'Slips Received' : 'Processed slips'}
@@ -260,9 +312,25 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><Users className="h-4 w-4" /></div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>₹{kpiStats.avgPay.toLocaleString('en-IN')}</span>
+            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.avgPay)}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'Monthly average' : 'Per employee'}
+            </span>
+          </div>
+        </div>
+
+        {/* Total Deductions Card (`Bug #90`) */}
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${isDark ? 'bg-rose-950/20 border-rose-500/30 shadow-lg shadow-rose-950/30' : 'bg-rose-50/70 border-rose-200/80 shadow-sm'}`} style={{ backdropFilter: 'blur(20px)' }}>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+              {isEmp ? 'Total Deducted' : 'Total Deductions'}
+            </span>
+            <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20"><AlertTriangle className="h-4 w-4" /></div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className="text-3xl font-extrabold tracking-tight font-mono text-rose-600 dark:text-rose-400">{fmtCurr(kpiStats.totalDeductions, '-₹')}</span>
+            <span className="text-xs font-semibold text-rose-500/90 dark:text-rose-400/90">
+              {isEmp ? 'Taxes & withholdings' : 'Total deductions'}
             </span>
           </div>
         </div>
@@ -314,7 +382,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                   <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </div>
-              {/* Department filter */}
+              {/* Department filter (`Bug #81`) */}
               {!isEmp && (
                 <div className="relative">
                   <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
@@ -325,8 +393,8 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                   >
                     <option value="all">All Departments</option>
                     {availableDepartments.map((d) => (
-                      <option key={d.department_id || d.department_name} value={d.department_id || d.department_name}>
-                        {d.department_name}
+                      <option key={d.id} value={d.id}>
+                        {d.name}
                       </option>
                     ))}
                   </select>
@@ -334,6 +402,31 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                     <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                   </div>
                 </div>
+              )}
+              {/* Status filter (`Bug #86`) */}
+              <div className="relative">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                >
+                  <option value="all">All Status</option>
+                  <option value="pending">Pending</option>
+                  <option value="disbursed">Disbursed / Paid</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                </div>
+              </div>
+              {(searchFilter || monthFilter !== 'all' || departmentFilter !== 'all' || statusFilter !== 'all') && (
+                <button
+                  onClick={() => { setSearchFilter(''); setMonthFilter('all'); setDepartmentFilter('all'); setStatusFilter('all'); }}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                >
+                  Reset Filters
+                </button>
               )}
               {canW && (
                 <button onClick={handleAdd}
@@ -378,16 +471,16 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                   <th className="px-6 py-3.5">Bonus</th>
                   <th className="px-6 py-3.5">Deductions</th>
                   <th className="px-6 py-3.5">Net Pay</th>
-                  {canW && <th className="px-6 py-3.5">Actions</th>}
+                  <th className="px-6 py-3.5">Actions</th>
                 </tr>
               </thead>
               <tbody className={`divide-y ${isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
                 }`}>
                 {isLoading ? (
-                  <tr><td colSpan={canW ? 7 : 6} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading payroll records...</td></tr>
+                  <tr><td colSpan={7} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading payroll records...</td></tr>
                 ) : visibleRows.length === 0 ? (
                   <tr>
-                    <td colSpan={canW ? 7 : 6} className="px-6 py-16 text-center">
+                    <td colSpan={7} className="px-6 py-16 text-center">
                       <div className="mx-auto max-w-sm flex flex-col items-center">
                         <div className={`rounded-full p-3 mb-3 ${isDark ? 'bg-slate-800/60' : 'bg-slate-100/80'}`}><Users className="h-6 w-6 text-slate-400" /></div>
                         <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -419,29 +512,35 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                             {row.month}
                           </span>
                         </td>
-                        <td className={`px-6 py-3.5 text-sm font-mono font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.basic_salary}</td>
-                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400">{row.bonus}</td>
-                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400">{row.deductions}</td>
+                        <td className={`px-6 py-3.5 text-sm font-mono font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{fmtCurr(row.basic_salary)}</td>
+                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400">{fmtCurr(row.bonus, '+₹')}</td>
+                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400">{fmtCurr(row.deductions, '-₹')}</td>
                         <td className="px-6 py-3.5">
                           <span className={`inline-flex items-center px-3 py-1 rounded-xl font-mono text-sm font-bold border shadow-sm ${isDark ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
                             }`}>
-                            {row.net_pay || row.net_salary}
+                            {fmtCurr(row.net_pay || row.net_salary)}
                           </span>
                         </td>
-                        {canW && (
-                          <td className="px-6 py-4">
-                            <div className="flex items-center gap-2">
-                              <button onClick={() => handleEdit(row)}
-                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'}`} title="Edit">
-                                <Edit2 className="h-4 w-4" />
-                              </button>
-                              <button onClick={() => handleDelete(rId)}
-                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`} title="Delete">
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        )}
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-2">
+                            <button onClick={() => setPreviewItem(row)}
+                              className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10' : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'}`} title="View Payslip">
+                              <Banknote className="h-4 w-4" />
+                            </button>
+                            {canW && (
+                              <>
+                                <button onClick={() => handleEdit(row)}
+                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'}`} title="Edit">
+                                  <Edit2 className="h-4 w-4" />
+                                </button>
+                                <button onClick={() => handleDelete(rId)}
+                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-red-400 hover:bg-red-500/10' : 'text-slate-400 hover:text-red-500 hover:bg-red-50'}`} title="Delete">
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     );
                   })
@@ -494,13 +593,28 @@ export default function PayrollManagement({ isDark, user, permissions }) {
               </div>
               <div>
                 <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Month *</label>
-                <select required name="month" defaultValue={editingItem ? editingItem.month : ''}
+                <select required name="month"
+                  value={selectedModalMonth}
+                  onChange={(e) => setSelectedModalMonth(e.target.value)}
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
                   <option value="" disabled>Select Month</option>
-                  {MONTHS.map(m => (
-                    <option key={m} value={m}>{m}</option>
+                  {MONTHS.map((m, idx) => (
+                    <option key={m} value={idx + 1}>{m}</option>
                   ))}
                 </select>
+                {(() => {
+                  const nowM = new Date().getMonth() + 1;
+                  const selM = parseInt(selectedModalMonth, 10);
+                  if (!isNaN(selM) && selM > nowM) {
+                    return (
+                      <div className={`mt-2 rounded-xl p-3 text-xs flex items-center gap-2 border ${isDark ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
+                        <span><strong>Future Month Warning:</strong> Generating/editing advance payroll for {MONTHS[selM - 1]}. Confirmation required on submit.</span>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
               <div>
                 <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Basic Salary (₹) *</label>
@@ -537,6 +651,93 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Payslip Preview Card Modal (`Bug #87, #88`) — Glassmorphism ────── */}
+      {previewItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
+          <div className={`w-full max-w-2xl max-w-[95vw] overflow-x-auto rounded-3xl border shadow-2xl p-6 sm:p-8 ${isDark
+            ? 'bg-slate-900/95 border-slate-700/60 text-white shadow-rose-950/20'
+            : 'bg-white/95 border-white/80 text-slate-900 shadow-rose-200/30'
+            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)' }}>
+            <div className="flex items-center justify-between border-b pb-4 border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-3">
+                <div className={`p-2.5 rounded-xl ${isDark ? 'bg-rose-500/20 text-rose-400' : 'bg-rose-50 text-rose-600'}`}>
+                  <Banknote className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight">Official Payslip Voucher</h2>
+                  <p className="text-xs text-slate-400">Smart Workforce Management System</p>
+                </div>
+              </div>
+              <button onClick={() => setPreviewItem(null)}
+                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-400 hover:bg-slate-100'}`}>
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="my-6 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl p-4 bg-slate-500/5 border border-slate-500/10 text-sm">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Employee Details</span>
+                <span className="font-bold text-base mt-1 block">{previewItem.employee_name || `Employee #${previewItem.employee_id}`}</span>
+                <span className="text-xs text-slate-400 font-mono">ID: #{previewItem.employee_id}</span>
+              </div>
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Payroll Period & Status</span>
+                <span className="font-bold text-base mt-1 block">{previewItem.month}</span>
+                <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase">
+                  {previewItem.status || 'Disbursed'}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-3 font-mono text-sm border-t border-b py-4 border-slate-200 dark:border-slate-700">
+              <div className="flex justify-between items-center py-1">
+                <span className="font-sans font-medium text-slate-500 dark:text-slate-400">Basic Salary Earnings</span>
+                <span className="font-semibold">{fmtCurr(previewItem.basic_salary)}</span>
+              </div>
+              <div className="flex justify-between items-center py-1 text-emerald-600 dark:text-emerald-400">
+                <span className="font-sans font-medium">Performance Bonus & Allowances</span>
+                <span className="font-semibold">{fmtCurr(previewItem.bonus, '+₹')}</span>
+              </div>
+              <div className="flex justify-between items-center py-1 text-rose-600 dark:text-rose-400">
+                <span className="font-sans font-medium">Applicable Deductions & Taxes</span>
+                <span className="font-semibold">{fmtCurr(previewItem.deductions, '-₹')}</span>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center pt-4 text-lg font-bold">
+              <span className="font-sans tracking-tight">Net Disbursed Payout</span>
+              <span className="font-mono text-2xl text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-4 py-1.5 rounded-2xl border border-emerald-500/20">
+                {fmtCurr(previewItem.net_pay || previewItem.net_salary)}
+              </span>
+            </div>
+
+            <div className="mt-8 flex justify-end gap-3">
+              <button onClick={() => setPreviewItem(null)}
+                className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark ? 'border-slate-700 text-slate-300 hover:bg-slate-800' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}`}>
+                Close Preview
+              </button>
+              <button
+                type="button"
+                disabled={isPrinting}
+                onClick={() => {
+                  setIsPrinting(true);
+                  // Ensure DOM render completion before print trigger (`Bug #88`)
+                  requestAnimationFrame(() => {
+                    setTimeout(() => {
+                      window.print();
+                      setIsPrinting(false);
+                    }, 150);
+                  });
+                }}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold shadow-lg shadow-blue-500/25 transition-all hover:scale-[1.02] disabled:opacity-50"
+              >
+                {isPrinting ? 'Preparing Print...' : 'Print Payslip'}
+              </button>
+            </div>
           </div>
         </div>
       )}

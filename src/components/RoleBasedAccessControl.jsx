@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Edit2, Plus, ShieldCheck, Trash2, X, Lock, Users, User, Briefcase, Banknote, AlertTriangle, ShieldOff, Search } from 'lucide-react';
 import apiClient from '../services/apiClient';
 
-import { hasWorkforceAccess } from '../config/workforceConfig';
+import { hasWorkforceAccess, fetchWorkforcePermissions } from '../config/workforceConfig';
 
 // All 12 live role codes mapped to distinct colours
 const roleBadgeClasses = {
@@ -31,25 +31,37 @@ const getRoleIcon = (roleName = '') => {
 };
 
 const SYSTEM_ROLES = ['SA', 'PA', 'CEO', 'HR', 'BM', 'DM', 'MM', 'SM', 'IT', 'EMP', 'SS', 'MS'];
+const WORKFORCE_MODULES = [
+  'Role-Based Access Control (RBAC)',
+  'Attendance Management',
+  'Leave Management',
+  'Payroll Management',
+];
 
-export default function RoleBasedAccessControl({ isDark, user, permissions }) {
+export default function RoleBasedAccessControl({ isDark, user, permissions, onPermissionsChange }) {
   const roleCode = user?.roleCode || '';
   const canWrite = hasWorkforceAccess(permissions, roleCode, 'Role-Based Access Control (RBAC)', 'write');
 
   const [rules, setRules] = useState([]);
+  const [allPermissions, setAllPermissions] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [search, setSearch] = useState('');
+  const [roleCodeInput, setRoleCodeInput] = useState('');
+  const [permissionMatrix, setPermissionMatrix] = useState({});
 
   const fetchRules = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await apiClient.get('/api/roles');
-      const data = response.data;
-      setRules(Array.isArray(data) ? data : []);
+      const [rolesRes, permsRes] = await Promise.all([
+        apiClient.get('/api/roles'),
+        fetchWorkforcePermissions(true),
+      ]);
+      setRules(Array.isArray(rolesRes.data) ? rolesRes.data : []);
+      setAllPermissions(Array.isArray(permsRes) ? permsRes : []);
     } catch (err) {
       setError(err.message || 'Failed to fetch roles');
     } finally {
@@ -108,6 +120,18 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
     if (!canWrite) return;
     setError(null);
     setEditingItem(item);
+    const rc = String(item.role_code || '').trim().toUpperCase();
+    setRoleCodeInput(rc);
+
+    const initMatrix = {};
+    WORKFORCE_MODULES.forEach((mod) => {
+      const found = allPermissions.find(p => String(p.role_code || '').toUpperCase() === rc && p.feature_name === mod);
+      initMatrix[mod] = {
+        can_read: found ? !!found.can_read : false,
+        can_write: found ? !!found.can_write : false,
+      };
+    });
+    setPermissionMatrix(initMatrix);
     setIsModalOpen(true);
   };
 
@@ -115,7 +139,25 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
     if (!canWrite) return;
     setError(null);
     setEditingItem(null);
+    setRoleCodeInput('');
+    const initMatrix = {};
+    WORKFORCE_MODULES.forEach((mod) => {
+      initMatrix[mod] = { can_read: false, can_write: false };
+    });
+    setPermissionMatrix(initMatrix);
     setIsModalOpen(true);
+  };
+
+  const handleToggleModuleAll = (mod, isProtected) => {
+    if (isProtected) return;
+    setPermissionMatrix(prev => {
+      const current = prev[mod] || { can_read: false, can_write: false };
+      const nextVal = !(current.can_read && current.can_write);
+      return {
+        ...prev,
+        [mod]: { can_read: nextVal, can_write: nextVal }
+      };
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -125,18 +167,35 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
     setIsLoading(true);
     try {
       const formData = new FormData(e.target);
+      const targetCode = roleCodeInput.trim().toUpperCase() || formData.get('role_code').toString().trim().toUpperCase();
       const payload = {
         role_name: formData.get('role_name'),
-        role_code: formData.get('role_code'),
+        role_code: targetCode,
         description: formData.get('description'),
       };
 
+      let savedRole;
       if (editingItem) {
-        await apiClient.put(`/api/roles/${editingItem.role_id}`, payload);
+        const res = await apiClient.put(`/api/roles/${editingItem.role_id}`, payload);
+        savedRole = res.data;
       } else {
-        await apiClient.post('/api/roles', payload);
+        const res = await apiClient.post('/api/roles', payload);
+        savedRole = res.data;
       }
 
+      // Save permissions matrix (`Bugs #43, #49, #94`)
+      if (!SYSTEM_ROLES.includes(targetCode) && targetCode !== 'EMP') {
+        const matrixPayload = WORKFORCE_MODULES.map(mod => ({
+          role_code: targetCode,
+          feature_name: mod,
+          can_read: !!permissionMatrix[mod]?.can_read,
+          can_write: !!permissionMatrix[mod]?.can_write,
+        }));
+        await apiClient.put('/api/roles/permissions', { permissions: matrixPayload });
+      }
+
+      const updatedPerms = await fetchWorkforcePermissions(true);
+      if (onPermissionsChange) onPermissionsChange(updatedPerms);
       await fetchRules();
       setIsModalOpen(false);
     } catch (err) {
@@ -270,6 +329,7 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
                   <th className="px-6 py-3.5">Role</th>
                   <th className="px-6 py-3.5">Code</th>
                   <th className="px-6 py-3.5">Description</th>
+                  <th className="px-6 py-3.5">Module Permissions</th>
                   {canWrite && <th className="px-6 py-3.5">Actions</th>}
                 </tr>
               </thead>
@@ -295,6 +355,8 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
                     const rCode = rule.role_code || 'SYS';
                     const rId = rule.role_id;
                     const RoleIcon = getRoleIcon(rName);
+                    const isProtectedRole = SYSTEM_ROLES.includes(String(rCode).toUpperCase()) || rCode === 'EMP';
+
                     return (
                       <tr key={rId} className={`transition-all duration-200 ${
                         isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
@@ -311,7 +373,25 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
                           </span>
                         </td>
                         <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                          <div className="max-w-md truncate">{rule.description || '—'}</div>
+                          <div className="max-w-xs truncate">{rule.description || '—'}</div>
+                        </td>
+                        <td className="px-6 py-3.5">
+                          {isProtectedRole ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border bg-amber-500/10 border-amber-500/20 text-amber-500 dark:text-amber-400">
+                              <Lock className="h-3 w-3" /> System Enforced (All Access)
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5 max-w-sm">
+                              {WORKFORCE_MODULES.map((mod) => {
+                                const shortMod = mod.replace('Role-Based Access Control (RBAC)', 'RBAC').replace(' Management', '');
+                                return (
+                                  <span key={mod} className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${isDark ? 'bg-purple-950/40 border-purple-800/60 text-purple-300' : 'bg-purple-50 border-purple-200 text-purple-700'}`}>
+                                    {shortMod}: R/W
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
                         </td>
                         {canWrite && (
                           <td className="px-6 py-4">
@@ -371,16 +451,99 @@ export default function RoleBasedAccessControl({ isDark, user, permissions }) {
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
               <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Role Code *</label>
-                <input required name="role_code" defaultValue={editingItem?.role_code || ''} placeholder="e.g. AUD"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+                <label className={`mb-1.5 block text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Role Code *</label>
+                <input required name="role_code"
+                  value={roleCodeInput}
+                  onChange={(e) => setRoleCodeInput(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
+                  disabled={!!editingItem}
+                  placeholder="e.g. AUD"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput} ${editingItem ? 'opacity-60 cursor-not-allowed font-mono' : ''}`} />
               </div>
               <div className="sm:col-span-2">
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Description *</label>
+                <label className={`mb-1.5 block text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Description *</label>
                 <input required name="description" defaultValue={editingItem?.description || ''} placeholder="e.g. Read-only access to compliance logs"
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
-              <div className={`sm:col-span-2 flex items-center justify-end gap-3 pt-2 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
+
+              {/* ── Permission Matrix Block (`Bugs #91, #93`) ────────────────── */}
+              <div className="sm:col-span-2 pt-3">
+                <div className="flex items-center justify-between mb-2.5">
+                  <label className={`text-xs font-extrabold uppercase tracking-wider ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>Workforce Module Permissions</label>
+                  {(() => {
+                    const isProtected = editingItem && (SYSTEM_ROLES.includes(String(editingItem.role_code).toUpperCase()) || editingItem.role_code === 'EMP');
+                    if (isProtected) {
+                      return <span className="text-xs font-bold text-amber-400 flex items-center gap-1.5 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20"><Lock className="h-3.5 w-3.5" /> System Enforced (Read-Only)</span>;
+                    }
+                    return null;
+                  })()}
+                </div>
+
+                {(() => {
+                  const isProtected = editingItem && (SYSTEM_ROLES.includes(String(editingItem.role_code).toUpperCase()) || editingItem.role_code === 'EMP');
+                  return (
+                    <div className={`rounded-2xl border divide-y overflow-hidden shadow-inner ${isDark ? 'border-slate-700 divide-slate-700/80 bg-slate-800/80' : 'border-slate-200 divide-slate-200 bg-slate-50'}`}>
+                      {WORKFORCE_MODULES.map((mod) => {
+                        const cell = permissionMatrix[mod] || { can_read: false, can_write: false };
+                        return (
+                          <div key={mod} className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3.5 transition-colors ${isDark ? 'hover:bg-slate-750/50' : 'hover:bg-white/60'}`}>
+                            <div>
+                              <div className={`text-sm font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                {mod.replace('Role-Based Access Control (RBAC)', 'RBAC Management')}
+                              </div>
+                              <div className={`text-xs font-medium mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-500'}`}>
+                                {isProtected ? 'Protected core system role permissions' : 'Toggle module access level'}
+                              </div>
+                            </div>
+                            <div className="flex items-center flex-wrap gap-4 sm:gap-5">
+                              <label className={`flex items-center gap-2 text-xs sm:text-sm font-bold cursor-pointer select-none transition-colors ${isDark ? 'text-slate-200 hover:text-white' : 'text-slate-700 hover:text-slate-900'}`}>
+                                <input
+                                  type="checkbox"
+                                  disabled={isProtected}
+                                  checked={cell.can_read}
+                                  onChange={(e) => {
+                                    setPermissionMatrix(prev => ({
+                                      ...prev,
+                                      [mod]: { ...prev[mod], can_read: e.target.checked }
+                                    }));
+                                  }}
+                                  className={`rounded w-4 h-4 cursor-pointer transition-all ${isDark ? 'border-slate-500 bg-slate-900 text-purple-500 focus:ring-purple-400' : 'border-slate-300 text-purple-600 focus:ring-purple-500'} disabled:opacity-50`}
+                                />
+                                View (Read)
+                              </label>
+                              <label className={`flex items-center gap-2 text-xs sm:text-sm font-bold cursor-pointer select-none transition-colors ${isDark ? 'text-slate-200 hover:text-white' : 'text-slate-700 hover:text-slate-900'}`}>
+                                <input
+                                  type="checkbox"
+                                  disabled={isProtected}
+                                  checked={cell.can_write}
+                                  onChange={(e) => {
+                                    setPermissionMatrix(prev => ({
+                                      ...prev,
+                                      [mod]: { ...prev[mod], can_write: e.target.checked }
+                                    }));
+                                  }}
+                                  className={`rounded w-4 h-4 cursor-pointer transition-all ${isDark ? 'border-slate-500 bg-slate-900 text-purple-500 focus:ring-purple-400' : 'border-slate-300 text-purple-600 focus:ring-purple-500'} disabled:opacity-50`}
+                                />
+                                Manage (Write)
+                              </label>
+                              {!isProtected && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleModuleAll(mod, isProtected)}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold tracking-wide border shadow-sm transition-all active:scale-95 ${cell.can_read && cell.can_write ? (isDark ? 'bg-purple-600 border-purple-500 text-white shadow-purple-500/20' : 'bg-purple-600 border-purple-500 text-white shadow-purple-500/20') : (isDark ? 'border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700')}`}
+                                >
+                                  {cell.can_read && cell.can_write ? 'All Access' : 'Toggle All'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className={`sm:col-span-2 flex items-center justify-end gap-3 pt-4 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
                 <button type="button" onClick={() => { setError(null); setIsModalOpen(false); }}
                   className={`rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import apiClient from './services/apiClient';
-import { fetchWorkforcePermissions, hasWorkforceAccess } from './config/workforceConfig';
+import { fetchWorkforcePermissions, hasWorkforceAccess, subscribeToWorkforcePermissions } from './config/workforceConfig';
 
 import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
@@ -339,10 +339,13 @@ const ALL_WORKFORCE_TABS = [
     'Payroll Management'
 ];
 
-const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
+const WorkforceManagementView = ({ initialFeature, user, onBack, isDark, onUpdateUser }) => {
     const roleCode = user?.roleCode || 'EMP';
     const [permissions, setPermissions] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+
+    const stNormUser = String(user?.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
+    const isTerminatedUser = stNormUser === 'terminated' || stNormUser === 'inactive';
 
     useEffect(() => {
         fetchWorkforcePermissions().then((res) => {
@@ -352,22 +355,38 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
     }, []);
 
     const workforceTabs = useMemo(() => {
+        if (isTerminatedUser) {
+            return ['Employee Management'];
+        }
         return ALL_WORKFORCE_TABS.filter((tab) => {
             return hasWorkforceAccess(permissions, roleCode, tab, 'read');
         });
-    }, [permissions, roleCode]);
+    }, [permissions, roleCode, isTerminatedUser]);
 
-    const [selectedFeature, setSelectedFeature] = useState(initialFeature);
+    const [selectedFeature, setSelectedFeature] = useState(() => {
+        return localStorage.getItem('last_workforce_tab') || initialFeature || 'Employee Management';
+    });
+
+    const handleSelectTab = (tab) => {
+        setSelectedFeature(tab);
+        try {
+            localStorage.setItem('last_workforce_tab', tab);
+        } catch (e) {
+            console.warn('Failed to save last_workforce_tab to localStorage', e);
+        }
+    };
 
     /* eslint-disable react-hooks/set-state-in-effect */
     useEffect(() => {
         if (workforceTabs.length === 0) return;
-        if (workforceTabs.includes(initialFeature)) {
-            setSelectedFeature(initialFeature);
-        } else if (!workforceTabs.includes(selectedFeature)) {
-            setSelectedFeature(workforceTabs[0]);
+        if (workforceTabs.includes(selectedFeature)) {
+            // keep current
+        } else if (workforceTabs.includes(initialFeature)) {
+            handleSelectTab(initialFeature);
+        } else {
+            handleSelectTab(workforceTabs[0]);
         }
-    }, [initialFeature, workforceTabs]);
+    }, [initialFeature, workforceTabs, selectedFeature]); // eslint-disable-line react-hooks/exhaustive-deps
     /* eslint-enable react-hooks/set-state-in-effect */
 
     if (isLoading) {
@@ -396,8 +415,8 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
 
     const renderSelectedFeature = () => {
         switch (selectedFeature) {
-            case 'Employee Management': return <EmployeeManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
-            case 'Role-Based Access Control (RBAC)': return <RoleBasedAccessControl user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
+            case 'Employee Management': return <EmployeeManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} onUpdateUser={onUpdateUser} />;
+            case 'Role-Based Access Control (RBAC)': return <RoleBasedAccessControl user={user} permissions={permissions} onBack={onBack} isDark={isDark} onPermissionsChange={(newPerms) => setPermissions(newPerms)} />;
             case 'Attendance Management': return <AttendanceManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             case 'Leave Management': return <LeaveManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
             case 'Payroll Management': return <PayrollManagement user={user} permissions={permissions} onBack={onBack} isDark={isDark} />;
@@ -407,15 +426,17 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark }) => {
 
     return (
         <div className="space-y-4 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className={`rounded-2xl md:rounded-3xl border p-2 ${isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
+            <div className={`rounded-2xl md:rounded-3xl border p-2 ${isTerminatedUser ? 'border-rose-600/80 bg-gradient-to-r from-rose-950/80 via-slate-900 to-rose-950/80 shadow-lg shadow-rose-950/50' : (isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white')}`}>
                 <div className="flex flex-col gap-3 p-3 md:p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <button onClick={onBack} className={`text-sm font-medium transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>Back to Modules</button>
-                        <h2 className={`mt-1 md:mt-2 text-xl md:text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Workforce Management</h2>
+                        <button onClick={onBack} className={`text-sm font-medium transition-colors ${isTerminatedUser ? 'text-rose-400 hover:text-rose-200' : (isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900')}`}>Back to Modules</button>
+                        <h2 className={`mt-1 md:mt-2 text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2 ${isTerminatedUser ? 'text-rose-400' : (isDark ? 'text-white' : 'text-slate-900')}`}>
+                            Workforce Management {isTerminatedUser && <span className="text-xs bg-rose-600 text-white font-mono px-2 py-0.5 rounded-full">REVOKED</span>}
+                        </h2>
                     </div>
                     <div className="flex flex-wrap gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-hide">
                         {workforceTabs.map(f => (
-                            <button key={f} onClick={() => setSelectedFeature(f)} className={`whitespace-nowrap rounded-full px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-semibold transition-colors ${selectedFeature === f ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
+                            <button key={f} onClick={() => handleSelectTab(f)} className={`whitespace-nowrap rounded-full px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-semibold transition-colors ${selectedFeature === f ? (isTerminatedUser ? 'bg-rose-600 text-white shadow-md shadow-rose-600/40' : 'bg-blue-600 text-white') : (isTerminatedUser ? 'bg-rose-950/60 text-rose-300 hover:bg-rose-900/60 border border-rose-500/40' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600')}`}>
                                 {getFeatureDisplayInfo(f, roleCode).title.replace('Role-Based Access Control (RBAC)', 'RBAC')}
                             </button>
                         ))}
@@ -1191,28 +1212,78 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     );
 };
 
-const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
+const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
     const [workforcePermissions, setWorkforcePermissions] = useState([]);
+    const [liveStatus, setLiveStatus] = useState(() => user?.status || 'active');
+
+    const pollStatus = useCallback(() => {
+        if (!user) return;
+        apiClient.get('/api/employees').then(res => {
+            if (Array.isArray(res.data)) {
+                const myEmp = res.data.find(e => String(e.employee_id) === String(user.employeeId || user.id));
+                if (myEmp && myEmp.status) {
+                    setLiveStatus(myEmp.status);
+                    if (String(myEmp.status).trim().toLowerCase() !== String(user.status).trim().toLowerCase()) {
+                        const updatedUser = { ...user, status: myEmp.status };
+                        sessionStorage.setItem('authUser', JSON.stringify(updatedUser));
+                        if (onUpdateUser) onUpdateUser(updatedUser);
+                        window.dispatchEvent(new Event('authUserUpdated'));
+                    }
+                }
+            }
+        }).catch(() => {});
+    }, [user, onUpdateUser]);
 
     useEffect(() => {
+        pollStatus();
+        const intervalId = setInterval(pollStatus, 2500);
+        return () => clearInterval(intervalId);
+    }, [pollStatus]);
+
+    const effectiveUser = useMemo(() => ({
+        ...user,
+        status: liveStatus || user?.status || 'active'
+    }), [user, liveStatus]);
+
+    useEffect(() => {
+        const unsubscribe = subscribeToWorkforcePermissions(res => {
+            if (Array.isArray(res) && res.length > 0) {
+                setWorkforcePermissions(res);
+            }
+        });
         fetchWorkforcePermissions().then(res => {
             if (Array.isArray(res) && res.length > 0) {
                 setWorkforcePermissions(res);
             }
         });
+        return () => unsubscribe();
     }, []);
 
+    const stNormUser = String(effectiveUser.status || 'active').trim().toLowerCase().replace(/[\s_]+/g, '');
+    const isTerminatedUser = stNormUser === 'terminated' || stNormUser === 'inactive';
+
     const allowedModules = useMemo(() => {
+        if (isTerminatedUser) {
+            return FEATURE_MODULES.map(m => {
+                if (m.id === 'workforce') {
+                    return {
+                        ...m,
+                        features: m.features.filter(f => f.name === 'Employee Management')
+                    };
+                }
+                return { ...m, features: [] };
+            }).filter(m => m.features.length > 0);
+        }
         return FEATURE_MODULES.map(m => {
             if (m.id === 'workforce' && workforcePermissions.length > 0) {
                 return {
                     ...m,
-                    features: m.features.filter(f => hasWorkforceAccess(workforcePermissions, user.roleCode, f.name, 'read'))
+                    features: m.features.filter(f => hasWorkforceAccess(workforcePermissions, effectiveUser.roleCode, f.name, 'read'))
                 };
             }
-            return { ...m, features: m.features.filter(f => f.roles.includes(user.roleCode)) };
+            return { ...m, features: m.features.filter(f => f.roles.includes(effectiveUser.roleCode)) };
         }).filter(m => m.features.length > 0);
-    }, [user.roleCode, workforcePermissions]);
+    }, [effectiveUser.roleCode, workforcePermissions, isTerminatedUser]);
 
     const [activeModuleId, setActiveModuleId]           = useState(() => allowedModules[0]?.id || null);
 
@@ -1269,22 +1340,22 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
 
     const renderFeature = () => {
         switch (activeFeature) {
-            case 'Organization Management':          return <OrganizationManagement user={user} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
-            case 'Building Management':              return <BuildingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
+            case 'Organization Management':          return <OrganizationManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
+            case 'Building Management':              return <BuildingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
             case 'Employee Management':
             case 'Role-Based Access Control (RBAC)':
             case 'Attendance Management':
             case 'Leave Management':
-            case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature} user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Smart Parking Management':         return <SmartParkingManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature} user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onUpdateUser={onUpdateUser} />;
+            case 'Smart Parking Management':         return <SmartParkingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Parking Utilization Analytics':    return <ParkingUtilizationAnalytics onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Messaging System':                 return <MessagingSystem user={user} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
-            case 'Notification Center':              return <NotificationCenter user={user} isDark={isDark} onClose={handleBackFromFeature} onUnreadCountChange={setUnreadNotifCount} fullPage={true} />;
-            case 'Knowledge Base':                   return <KnowledgeBase user={user} isDark={isDark} />;
-            case 'Asset Management':                 return <AssetManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Organization Galaxy':              return <OrganizationGalaxy user={user} onBack={handleBackFromFeature} isDark={isDark} onMessageUser={(targetUser) => { window.messagingTargetUser = targetUser; setActiveFeature('Messaging System'); }} />;
-            case 'Utility Consumption Monitoring':     return <UtilityConsumptionMonitoring user={user} onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Ticket Management System':         return <TicketManagement user={user} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Messaging System':                 return <MessagingSystem user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
+            case 'Notification Center':              return <NotificationCenter user={effectiveUser} isDark={isDark} onClose={handleBackFromFeature} onUnreadCountChange={setUnreadNotifCount} fullPage={true} />;
+            case 'Knowledge Base':                   return <KnowledgeBase user={effectiveUser} isDark={isDark} />;
+            case 'Asset Management':                 return <AssetManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Organization Galaxy':              return <OrganizationGalaxy user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onMessageUser={(targetUser) => { window.messagingTargetUser = targetUser; setActiveFeature('Messaging System'); }} />;
+            case 'Utility Consumption Monitoring':   return <UtilityConsumptionMonitoring user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Ticket Management System':         return <TicketManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
             default: return (
                 <div className="text-center py-20 animate-in fade-in duration-500">
                     <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
@@ -1319,49 +1390,61 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                 />
             )}
 
-            <aside className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-64 md:w-64 transform ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-300 ease-in-out border-r ${isDark ? 'bg-[#0f172a] border-slate-800 text-white' : 'bg-slate-900 border-slate-900 text-white shadow-2xl md:shadow-none'}`}>
-                <div className={`h-16 flex items-center justify-between px-6 border-b shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
-                    <div>
-                        <span className="text-xl font-bold tracking-wide">
-                            Smart BMS
-                        </span>
+            <aside className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-64 md:w-64 transform ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-300 ease-in-out border-r ${isTerminatedUser ? 'bg-gradient-to-b from-rose-950 via-slate-950 to-black border-rose-600/60 text-white' : (isDark ? 'bg-[#0f172a] border-slate-800 text-white' : 'bg-slate-900 border-slate-900 text-white shadow-2xl md:shadow-none')}`}>
+                <div className={`h-16 flex items-center justify-between px-6 border-b shrink-0 ${isTerminatedUser ? 'border-rose-600/60 bg-rose-950/40' : (isDark ? 'border-slate-800' : 'border-slate-800')}`}>
+                    <div className="flex items-center">
+                        <Building2 className={`h-6 w-6 mr-3 ${isTerminatedUser ? 'text-rose-500' : 'text-blue-400'}`} />
+                        <span className="text-xl font-bold tracking-wide">Smart BMS</span>
                     </div>
                     {/* Close button for mobile */}
                     <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden p-1 text-slate-400 hover:text-white">
                         <X className="h-5 w-5" />
                     </button>
                 </div>
-                <div className={`p-4 border-b ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
+                <div className={`p-4 border-b ${isTerminatedUser ? 'border-rose-600/60 bg-rose-950/20' : (isDark ? 'border-slate-800' : 'border-slate-800')}`}>
                     <div className="flex items-center space-x-3">
-                        <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold uppercase shrink-0 shadow-inner">{user.name.charAt(0)}</div>
+                        <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-bold uppercase shrink-0 shadow-inner ${isTerminatedUser ? 'bg-rose-600 border border-rose-400 shadow-rose-600/50' : 'bg-blue-500'}`}>{effectiveUser.name?.charAt(0) || 'U'}</div>
                         <div className="overflow-hidden">
-                            <p className="text-sm font-medium truncate">{user.name}</p>
-                            <p className="text-xs text-slate-400 truncate">{user.roleName}</p>
+                            <p className="text-sm font-medium truncate flex items-center gap-1.5">{effectiveUser.name}</p>
+                            <p className={`text-xs truncate font-semibold ${isTerminatedUser ? 'text-rose-400' : 'text-slate-400'}`}>
+                                {isTerminatedUser ? 'TERMINATED EMPLOYEE' : effectiveUser.roleName}
+                            </p>
                         </div>
                     </div>
                 </div>
                 <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1 scrollbar-hide">
-                    <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Authorized Modules</p>
+                    <p className={`px-3 text-xs font-semibold uppercase tracking-wider mb-3 ${isTerminatedUser ? 'text-rose-400' : 'text-slate-500'}`}>Authorized Modules</p>
                     {allowedModules.map(module => {
                         const Icon = module.icon;
                         const isActive = activeModule.id === module.id;
                         return (
-                            <button key={module.id} onClick={() => handleModuleChange(module)} className={`w-full flex items-center px-3 py-3 text-sm font-medium rounded-xl transition-all ${isActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'text-slate-300 hover:text-white hover:bg-slate-800'}`}>
+                            <button key={module.id} onClick={() => handleModuleChange(module)} className={`w-full flex items-center px-3 py-3 text-sm font-medium rounded-xl transition-all ${isActive ? (isTerminatedUser ? 'bg-rose-600 text-white shadow-lg shadow-rose-900/40 font-bold' : 'bg-blue-600 text-white shadow-lg shadow-blue-900/20') : 'text-slate-300 hover:text-white hover:bg-slate-800'}`}>
                                 <Icon className={`mr-3 h-5 w-5 shrink-0 transition-colors ${isActive ? 'text-white' : 'text-slate-400'}`} />
                                 {module.title}
                             </button>
                         );
                     })}
                 </nav>
-                <div className={`p-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
-                    <button onClick={onLogout} className="flex items-center w-full px-3 py-2 text-sm font-medium text-slate-300 rounded-xl hover:text-white hover:bg-slate-800 transition-colors">
-                        <LogOut className="mr-3 h-5 w-5 shrink-0 text-slate-400" /> Sign out
+                <div className={`p-4 border-t ${isTerminatedUser ? 'border-rose-600/60' : (isDark ? 'border-slate-800' : 'border-slate-800')}`}>
+                    <button onClick={onLogout} className={`flex items-center w-full px-3 py-2 text-sm font-medium rounded-xl transition-colors ${isTerminatedUser ? 'text-rose-300 hover:text-white hover:bg-rose-900/60' : 'text-slate-300 hover:text-white hover:bg-slate-800'}`}>
+                        <LogOut className={`mr-3 h-5 w-5 shrink-0 ${isTerminatedUser ? 'text-rose-400' : 'text-slate-400'}`} /> Sign out
                     </button>
                 </div>
             </aside>
 
             {}
             <main className="flex-1 flex flex-col h-screen w-full overflow-hidden">
+                {isTerminatedUser && (
+                    <div className="bg-gradient-to-r from-rose-700 via-red-800 to-rose-950 border-b-2 border-rose-500 px-4 sm:px-6 py-3 text-white shadow-xl flex items-center justify-between z-50 shrink-0">
+                        <div className="flex items-center gap-2.5 text-xs sm:text-sm font-extrabold tracking-wide">
+                            <AlertTriangle className="h-5 w-5 text-rose-200 shrink-0 animate-pulse" />
+                            <span>SECURITY LOCKDOWN: YOUR EMPLOYEE STATUS IS TERMINATED / REVOKED. ALL OTHER MODULES AND WORKSPACE FEATURES HAVE BEEN FROZEN.</span>
+                        </div>
+                        <span className="bg-rose-950/90 text-rose-300 border border-rose-500/60 px-3 py-1 rounded-full text-[10px] font-mono font-black uppercase tracking-widest hidden lg:inline-flex items-center gap-1.5 shrink-0">
+                            <ShieldOff className="h-3 w-3 text-rose-400" /> ACCESS REVOKED
+                        </span>
+                    </div>
+                )}
                 <header className={`h-16 border-b flex items-center justify-between px-4 sm:px-6 shrink-0 transition-colors duration-300 z-10 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                     <div className="flex items-center gap-3">
                         <button onClick={() => setIsMobileMenuOpen(true)} className={`md:hidden p-2 -ml-2 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
@@ -1371,7 +1454,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                             <LayoutDashboard className={`hidden sm:block mr-2 h-5 w-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                             <span className="truncate">
                                 {!activeFeature
-                                    ? `Welcome back, ${user.name}`
+                                    ? `Welcome back, ${effectiveUser.name}`
                                     : activeFeature}
                             </span>
                         </h1>
@@ -1403,7 +1486,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                             {showNotifications && (
                                 <div className="absolute right-0 top-12 z-50 w-[90vw] sm:w-[400px]">
                                     <NotificationCenter
-                                        user={user}
+                                        user={effectiveUser}
                                         isDark={isDark}
                                         onClose={() => setShowNotifications(false)}
                                         onUnreadCountChange={setUnreadNotifCount}
@@ -1420,7 +1503,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
 
                         {!activeFeature && activeModule.id === 'analytics' && (
                             <AdvancedWidgetDashboard 
-                                user={user} 
+                                user={effectiveUser} 
                                 isDark={isDark} 
                                 onNavigate={(featureName) => setActiveFeature(featureName)} 
                             />
@@ -1444,7 +1527,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                                     /* Custom Creative Grid for Building & Facility */
                                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                         {activeModule.features.map((feature, idx) => {
-                                            const info = getFeatureDisplayInfo(feature.name, user.roleCode);
+                                            const info = getFeatureDisplayInfo(feature.name, effectiveUser.roleCode);
                                             // Assign unique gradients and layout styles to cards
                                             const cardStyles = [
                                                 'from-blue-600 to-indigo-600',
@@ -1496,7 +1579,7 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                                     <div className={`rounded-2xl shadow-sm border overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
                                         <ul className={`grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-[1px] bg-slate-200 dark:bg-slate-800`}>
                                             {activeModule.features.map((feature, idx) => {
-                                                const info = getFeatureDisplayInfo(feature.name, user.roleCode);
+                                                const info = getFeatureDisplayInfo(feature.name, effectiveUser.roleCode);
                                                 return (
                                                     <li key={idx} onClick={() => setActiveFeature(feature.name)} className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'bg-slate-900 hover:bg-slate-800/80' : 'bg-white hover:bg-slate-50'}`}>
                                                         <div className="flex-shrink-0 mr-4 hidden sm:block">

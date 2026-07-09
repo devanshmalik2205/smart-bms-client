@@ -59,6 +59,8 @@ export default function GlassDatePicker({
 
   const handleSelectDay = (year, month, day) => {
     const formatted = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (minDate && new Date(formatted) < new Date(minDate)) return;
+    if (maxDate && new Date(formatted) > new Date(maxDate)) return;
     setSelectedDate(formatted);
     setIsOpen(false);
     if (onChange) onChange(formatted);
@@ -278,14 +280,18 @@ export default function GlassDatePicker({
                   const isSelected = selectedDate === cellDateStr;
                   const isToday = todayStr === cellDateStr;
                   const isWeekend = idx % 7 === 0 || idx % 7 === 6;
+                  const isDisabled = (minDate && new Date(cellDateStr) < new Date(minDate)) || (maxDate && new Date(cellDateStr) > new Date(maxDate));
 
                   return (
                     <button
                       key={idx}
                       type="button"
+                      disabled={isDisabled}
                       onClick={() => handleSelectDay(cell.year, cell.month, cell.day)}
                       className={`h-9 w-9 mx-auto rounded-xl flex items-center justify-center text-xs font-semibold transition-all duration-150 relative ${
-                        isSelected
+                        isDisabled
+                          ? 'opacity-25 cursor-not-allowed text-slate-500'
+                          : isSelected
                           ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-lg shadow-violet-500/40 scale-105 font-bold z-10'
                           : !cell.isCurrentMonth
                           ? isDark ? 'text-slate-600 hover:text-slate-400 hover:bg-slate-800/40' : 'text-slate-300 hover:text-slate-500 hover:bg-slate-100/60'
