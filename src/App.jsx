@@ -26,6 +26,11 @@ import OrganizationGalaxy from './components/OrganizationGalaxy';
 import UtilityConsumptionMonitoring from './components/UtilityConsumption';
 import TicketManagement from './components/TicketManagement';
 
+import orgSvg from './assets/organization.svg';
+import bldgSvg from './assets/building.svg';
+import assetSvg from './assets/asset.svg';
+import utilSvg from './assets/utility.svg';
+
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
 const FEATURE_MODULES = [
@@ -1316,10 +1321,12 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
 
             <aside className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-64 md:w-64 transform ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-300 ease-in-out border-r ${isDark ? 'bg-[#0f172a] border-slate-800 text-white' : 'bg-slate-900 border-slate-900 text-white shadow-2xl md:shadow-none'}`}>
                 <div className={`h-16 flex items-center justify-between px-6 border-b shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-800'}`}>
-                    <div className="flex items-center">
-                        <Building2 className="h-6 w-6 text-blue-400 mr-3" />
-                        <span className="text-lg font-bold tracking-wide">Smart BMS</span>
+                    <div>
+                        <span className="text-xl font-bold tracking-wide">
+                            Smart BMS
+                        </span>
                     </div>
+                    {/* Close button for mobile */}
                     <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden p-1 text-slate-400 hover:text-white">
                         <X className="h-5 w-5" />
                     </button>
@@ -1434,9 +1441,11 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                                 </div>
 
                                 {activeModule.id === 'facility' ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                    /* Custom Creative Grid for Building & Facility */
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                         {activeModule.features.map((feature, idx) => {
                                             const info = getFeatureDisplayInfo(feature.name, user.roleCode);
+                                            // Assign unique gradients and layout styles to cards
                                             const cardStyles = [
                                                 'from-blue-600 to-indigo-600',
                                                 'from-emerald-500 to-teal-600',
@@ -1444,33 +1453,40 @@ const Dashboard = ({ user, onLogout, isDark, toggleTheme }) => {
                                                 'from-purple-500 to-pink-600'
                                             ];
                                             const bgGradient = cardStyles[idx % cardStyles.length];
+                                            const featureImgMap = {
+                                                'Organization Management': orgSvg,
+                                                'Building Management': bldgSvg,
+                                                'Asset Management': assetSvg,
+                                                'Utility Consumption Monitoring': utilSvg
+                                            };
+                                            const featureImg = featureImgMap[feature.name] || bldgSvg;
 
                                             return (
                                                 <div 
                                                     key={idx} 
                                                     onClick={() => setActiveFeature(feature.name)}
-                                                    className={`group relative overflow-hidden rounded-3xl cursor-pointer transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white border border-slate-200 shadow-xl shadow-slate-200/50'}`}
+                                                    className={`group relative overflow-hidden rounded-3xl cursor-pointer transition-all duration-500 hover:-translate-y-1 hover:shadow-2xl flex flex-row items-stretch ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white border border-slate-200 shadow-xl shadow-slate-200/50'}`}
                                                 >
-                                                    <div className={`absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 rounded-full bg-gradient-to-br ${bgGradient} opacity-10 group-hover:opacity-20 group-hover:scale-150 transition-all duration-700 blur-2xl`}></div>
+                                                    {/* Background Graphic Pattern */}
+                                                    <div className={`absolute top-0 right-0 -mt-12 -mr-12 w-48 h-48 rounded-full bg-gradient-to-br ${bgGradient} opacity-10 group-hover:opacity-20 group-hover:scale-110 transition-all duration-700 blur-3xl`}></div>
                                                     
-                                                    <div className="p-6 h-full flex flex-col justify-between relative z-10">
+                                                    <div className="p-5 sm:p-8 flex flex-col justify-between relative z-10 flex-1">
                                                         <div>
-                                                            <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${bgGradient} p-0.5 mb-6 shadow-lg transform group-hover:rotate-12 transition-transform duration-300`}>
-                                                                <div className={`w-full h-full rounded-[14px] flex items-center justify-center ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
-                                                                    <span className={`text-xl font-bold bg-gradient-to-br ${bgGradient} bg-clip-text text-transparent`}>{idx + 1}</span>
-                                                                </div>
-                                                            </div>
-                                                            <h4 className={`text-lg font-bold mb-2 leading-tight ${isDark ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'} transition-colors`}>
+                                                            <h4 className={`text-lg sm:text-xl font-bold mb-2 leading-tight ${isDark ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'} transition-colors`}>
                                                                 {info.title}
                                                             </h4>
-                                                            <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                            <p className={`text-xs sm:text-sm leading-relaxed line-clamp-2 sm:line-clamp-none ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                                                 {info.desc}
                                                             </p>
                                                         </div>
                                                         
-                                                        <div className="mt-8 flex items-center text-sm font-semibold text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 transform translate-y-2 group-hover:translate-y-0">
+                                                        <div className="mt-4 sm:mt-8 flex items-center text-xs sm:text-sm font-semibold text-blue-500 opacity-90 group-hover:opacity-100 transition-opacity duration-300 transform group-hover:translate-x-2">
                                                             Launch Module <ChevronRight size={16} className="ml-1" />
                                                         </div>
+                                                    </div>
+
+                                                    <div className="w-[100px] sm:w-[160px] shrink-0 flex items-center justify-center relative z-10 p-4 sm:p-6 bg-gradient-to-bl from-slate-100 to-transparent dark:from-slate-800/50 dark:to-transparent">
+                                                        <img src={featureImg} alt={info.title} className="w-full h-auto drop-shadow-xl group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-500" />
                                                     </div>
                                                 </div>
                                             );
