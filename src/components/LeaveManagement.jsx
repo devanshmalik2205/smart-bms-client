@@ -20,6 +20,17 @@ const STATUS_STYLES = {
 const normalizeStatus = (value) => String(value || 'pending').trim().toLowerCase();
 const isHalfDayType = (value) => String(value || '').trim().toLowerCase().includes('half');
 
+const calculateDays = (start, end, isHalfDay) => {
+  if (!start) return '—';
+  if (isHalfDay || String(start) === String(end)) return '0.5 Day (Half Day)';
+  const s = new Date(start);
+  const e = end ? new Date(end) : new Date(start);
+  if (isNaN(s.getTime()) || isNaN(e.getTime())) return '—';
+  const diffTime = Math.abs(e - s);
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+  return diffDays <= 0 ? '1 Day' : `${diffDays} ${diffDays === 1 ? 'Day' : 'Days'}`;
+};
+
 const emptyRejectModal = { isOpen: false, leaveId: null, info: null, reason: '' };
 const emptyApproveModal = { isOpen: false, leaveId: null, info: null, isHalfDay: false, checkoutTime: '13:00' };
 
@@ -65,11 +76,14 @@ export default function LeaveManagement({ isDark, user, permissions }) {
   const [error, setError] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [modalLeaveType, setModalLeaveType] = useState('Annual Leave');
+  const [modalStartDate, setModalStartDate] = useState('');
 
   // Filters
   const [searchFilter, setSearchFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [departmentFilter, setDepartmentFilter] = useState('all');
 
   // Reject modal — for mandatory rejection reason
   const [rejectModal, setRejectModal] = useState(emptyRejectModal);
@@ -109,10 +123,62 @@ export default function LeaveManagement({ isDark, user, permissions }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // EMP sees own requests only, with filters applied
-  const visibleRequests = useMemo(() => {
+  // Bug #76: Alphabetically sorted employee dropdown list
+  const sortedEmployeesList = useMemo(() => {
+    return [...employeesList].sort((a, b) => {
+      const nameA = `${a.first_name || ''} ${a.last_name || ''}`.trim().toLowerCase();
+      const nameB = `${b.first_name || ''} ${b.last_name || ''}`.trim().toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  }, [employeesList]);
+
+  // Bug #72: Unique department list for filtering
+  const departmentsList = useMemo(() => {
+    const set = new Set();
+    employeesList.forEach(e => { if (e.department) set.add(e.department); });
+    requests.forEach(r => { if (r.department) set.add(r.department); });
+    return Array.from(set).filter(Boolean).sort();
+  }, [employeesList, requests]);
+
+  // Bug #80: Check if employee has exhausted 15+ days of Annual Leave
+  const exhaustedAnnualLeaveWarning = useMemo(() => {
+    const targetEmpId = editingItem ? Number(editingItem.employee_id) : userId;
+    if (!targetEmpId) return false;
+    const currentYear = new Date().getFullYear();
+    const approvedAnnualLeaves = requests.filter(r => 
+      Number(r.employee_id) === targetEmpId &&
+      normalizeStatus(r.status) === 'approved' &&
+      String(r.leave_type || '').trim().toLowerCase() === 'annual leave' &&
+      r.start_date && new Date(r.start_date).getFullYear() === currentYear
+    );
+    let totalDaysTaken = 0;
+    approvedAnnualLeaves.forEach(r => {
+      if (r.start_date && r.end_date) {
+        const diff = Math.ceil(Math.abs(new Date(r.end_date) - new Date(r.start_date)) / (1000 * 60 * 60 * 24)) + 1;
+        totalDaysTaken += (diff > 0 ? diff : 1);
+      }
+    });
+    return totalDaysTaken >= 15;
+  }, [requests, editingItem, userId]);
+
+  // Base accessible requests for counts and filtering
+  const baseRequests = useMemo(() => {
     const base = Array.isArray(requests) ? requests : [];
     let filtered = isEmp ? base.filter((r) => Number(r.employee_id) === userId) : base;
+    if (departmentFilter !== 'all') {
+      const target = String(departmentFilter).trim().toLowerCase();
+      filtered = filtered.filter((r) => {
+        const emp = employeesList.find((e) => Number(e.employee_id || e.id) === Number(r.employee_id));
+        const dept = String(r.department || emp?.department || '').trim().toLowerCase();
+        return dept === target;
+      });
+    }
+    return filtered;
+  }, [requests, isEmp, userId, departmentFilter, employeesList]);
+
+  // EMP sees own requests only, with filters applied
+  const visibleRequests = useMemo(() => {
+    let filtered = baseRequests;
     if (searchFilter.trim()) {
       const q = searchFilter.trim().toLowerCase();
       filtered = filtered.filter(
@@ -135,23 +201,27 @@ export default function LeaveManagement({ isDark, user, permissions }) {
       filtered = filtered.filter((r) => String(r.leave_type || '').trim().toLowerCase() === target);
     }
     return filtered;
-  }, [requests, isEmp, userId, searchFilter, statusFilter, typeFilter]);
+  }, [baseRequests, searchFilter, statusFilter, typeFilter]);
 
-  // Leave KPI Stats
+  // Bug #78: Leave KPI Stats computed from base accessible requests
   const kpiStats = useMemo(() => {
-    const list = Array.isArray(visibleRequests) ? visibleRequests : [];
-    const pending = list.filter(r => String(r.status || 'pending').trim().toLowerCase() === 'pending').length;
-    const approved = list.filter(r => String(r.status || '').trim().toLowerCase() === 'approved').length;
-    const halfDay = list.filter(r => String(r.leave_type || '').trim().toLowerCase() === 'half day').length;
-    const rejected = list.filter(r => String(r.status || '').trim().toLowerCase() === 'rejected').length;
+    const list = baseRequests;
+    const pending = list.filter(r => normalizeStatus(r.status) === 'pending').length;
+    const approved = list.filter(r => normalizeStatus(r.status) === 'approved').length;
+    const halfDay = list.filter(r => isHalfDayType(r.leave_type)).length;
+    const rejected = list.filter(r => normalizeStatus(r.status) === 'rejected').length;
     return { pending, approved, halfDay, rejected };
-  }, [visibleRequests]);
+  }, [baseRequests]);
 
-  // ─── Delete: only the requester can delete ────────────────────────────────
+  // Bug #77: Delete/Cancel confirmation prompt with status warning
   const handleDelete = async (req) => {
     const isRequester = Number(req.employee_id) === userId;
     if (!isRequester && !canEdit(roleCode)) return;
-    if (!window.confirm('Cancel and delete this leave request?')) return;
+    const st = normalizeStatus(req.status);
+    const confirmMsg = st === 'approved'
+      ? `WARNING: This leave request (${req.leave_type} from ${req.start_date} to ${req.end_date}) is already APPROVED. Cancelling or deleting it will revoke the leave. Continue?`
+      : `Are you sure you want to cancel and delete this ${st.toUpperCase()} leave request (${req.leave_type} from ${req.start_date} to ${req.end_date})?`;
+    if (!window.confirm(confirmMsg)) return;
     setError(null);
     try {
       await apiClient.delete(`/api/leaves/${req.leave_id}`);
@@ -196,8 +266,12 @@ export default function LeaveManagement({ isDark, user, permissions }) {
     setRejectModal({ isOpen: true, leaveId: req.leave_id, info: req, reason: '' });
   };
 
-  const submitRejection = async () => {
-    if (!rejectModal.reason.trim()) return;
+  const submitRejection = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!rejectModal.reason.trim()) {
+      setError("A rejection reason is mandatory.");
+      return;
+    }
     setModalLoading(true);
     setError(null);
     try {
@@ -220,6 +294,8 @@ export default function LeaveManagement({ isDark, user, permissions }) {
   const openForm = (item = null) => {
     setError(null);
     setEditingItem(item);
+    setModalLeaveType(item?.leave_type || 'Annual Leave');
+    setModalStartDate(item?.start_date || '');
     setIsModalOpen(true);
   };
 
@@ -235,8 +311,12 @@ export default function LeaveManagement({ isDark, user, permissions }) {
         setIsLoading(false);
         return;
       }
+      const lType = fd.get('leave_type');
       const sDate = fd.get('start_date');
-      const eDate = fd.get('end_date');
+      let eDate = fd.get('end_date');
+      if (lType === 'Half Day' || lType === 'Half Day Leave') {
+        eDate = sDate;
+      }
       if (sDate && eDate && new Date(eDate) < new Date(sDate)) {
         setError("End date cannot be earlier than start date.");
         setIsLoading(false);
@@ -244,7 +324,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
       }
       const payload = {
         employee_id: empId,
-        leave_type: fd.get('leave_type'),
+        leave_type: lType,
         start_date: sDate,
         end_date: eDate,
         reason: fd.get('reason'),
@@ -281,7 +361,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
       {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Pending Approvals Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div
+          onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'pending' ? 'ring-2 ring-amber-500 border-amber-500/50' : ''}`}
+          style={{ backdropFilter: 'blur(20px)' }}
+        >
           <div className="flex items-center justify-between">
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Pending' : 'Pending Requests'}
@@ -297,7 +381,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
         </div>
 
         {/* Approved Leaves Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div
+          onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'approved' ? 'ring-2 ring-emerald-500 border-emerald-500/50' : ''}`}
+          style={{ backdropFilter: 'blur(20px)' }}
+        >
           <div className="flex items-center justify-between">
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Approved' : 'Approved Leaves'}
@@ -313,7 +401,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
         </div>
 
         {/* Half Day Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div
+          onClick={() => setTypeFilter(typeFilter === 'Half Day' ? 'all' : 'Half Day')}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${typeFilter === 'Half Day' ? 'ring-2 ring-orange-500 border-orange-500/50' : ''}`}
+          style={{ backdropFilter: 'blur(20px)' }}
+        >
           <div className="flex items-center justify-between">
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Half Days' : 'Half Days'}
@@ -329,7 +421,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
         </div>
 
         {/* Rejected Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div
+          onClick={() => setStatusFilter(statusFilter === 'rejected' ? 'all' : 'rejected')}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'rejected' ? 'ring-2 ring-rose-500 border-rose-500/50' : ''}`}
+          style={{ backdropFilter: 'blur(20px)' }}
+        >
           <div className="flex items-center justify-between">
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Rejected' : 'Rejected'}
@@ -370,24 +466,26 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="px-6 py-5 space-y-4">
+            <form onSubmit={submitRejection} className="px-6 py-5 space-y-4">
               <div>
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   Rejection Reason <span className="text-rose-500">*</span>
                 </label>
                 <textarea
                   rows={4}
+                  required
+                  autoFocus
                   value={rejectModal.reason}
                   onChange={(e) => setRejectModal((m) => ({ ...m, reason: e.target.value }))}
                   placeholder="Explain why this leave request is being rejected..."
-                  className={`${base} resize-none`}
+                  className={`${base} w-full resize-none break-words`}
                 />
                 {!rejectModal.reason.trim() && (
                   <p className="mt-1 text-xs text-rose-500">A reason is required before rejecting.</p>
                 )}
               </div>
               <div className="flex items-center justify-end gap-3 pt-1">
-                <button onClick={() => setRejectModal(emptyRejectModal)}
+                <button type="button" onClick={() => setRejectModal(emptyRejectModal)}
                   className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
                     ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
                     : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
@@ -395,13 +493,13 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                   Cancel
                 </button>
                 <button
-                  onClick={submitRejection}
+                  type="submit"
                   disabled={!rejectModal.reason.trim() || modalLoading}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all shadow-lg shadow-rose-500/25 hover:scale-[1.02]">
                   {modalLoading ? 'Rejecting...' : (<><XCircle className="h-4 w-4" /> Submit Rejection</>)}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}
@@ -500,6 +598,23 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                   />
                 </div>
               )}
+              {/* Department filter (Admin/Manager only) */}
+              {!isEmp && departmentsList.length > 0 && (
+                <div className="relative">
+                  <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                  <select
+                    value={departmentFilter}
+                    onChange={(e) => setDepartmentFilter(e.target.value)}
+                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  >
+                    <option value="all">All Depts</option>
+                    {departmentsList.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                    <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                  </div>
+                </div>
+              )}
               {/* Status filter */}
               <div className="relative">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
@@ -533,6 +648,15 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                   <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </div>
+              {(searchFilter || statusFilter !== 'all' || typeFilter !== 'all' || departmentFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => { setSearchFilter(''); setStatusFilter('all'); setTypeFilter('all'); setDepartmentFilter('all'); }}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                >
+                  Reset
+                </button>
+              )}
               <button onClick={() => openForm()}
                 className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-amber-500/25 transition-all hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
                 <Plus className="h-4 w-4" />
@@ -631,10 +755,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                         </td>
                         <td className={`px-5 py-4 whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                           {req.end_date ? new Date(req.end_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                          <div className="text-[11px] font-semibold text-amber-500 mt-0.5">{calculateDays(req.start_date, req.end_date, isHalfDay)}</div>
                         </td>
 
-                        <td className={`px-5 py-4 max-w-[160px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          <p className="truncate">{req.reason || 'N/A'}</p>
+                        <td className={`px-5 py-4 max-w-[160px] sm:max-w-[240px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <p className="truncate sm:whitespace-normal sm:break-words sm:line-clamp-2">{req.reason || 'N/A'}</p>
                         </td>
 
                         <td className="px-5 py-4">
@@ -742,36 +867,67 @@ export default function LeaveManagement({ isDark, user, permissions }) {
 
             <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
               {/* Employee — non-EMP only */}
-              {(!isEmp && editingItem) && (
+              {!isEmp ? (
                 <div className="sm:col-span-2">
                   <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee *</label>
                   <select required name="employee_id" defaultValue={editingItem ? editingItem.employee_id : ''} className={base}>
                     <option value="">Select Employee...</option>
-                    {employeesList.map(emp => (
+                    {sortedEmployeesList.map(emp => (
                       <option key={emp.employee_id} value={emp.employee_id}>
                         {emp.first_name} {emp.last_name} (ID: #{emp.employee_id})
                       </option>
                     ))}
                   </select>
                 </div>
+              ) : (
+                <input type="hidden" name="employee_id" value={editingItem ? editingItem.employee_id : userId} />
               )}
-              {(isEmp || !editingItem) && <input type="hidden" name="employee_id" value={editingItem ? editingItem.employee_id : userId} />}
 
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 space-y-2">
                 <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Leave Type *</label>
-                <select name="leave_type" defaultValue={editingItem?.leave_type || 'Annual Leave'} className={base}>
+                <select name="leave_type" value={modalLeaveType} onChange={(e) => setModalLeaveType(e.target.value)} className={base}>
                   {leaveTypes.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
+                {exhaustedAnnualLeaveWarning && (modalLeaveType === 'Annual Leave' || isEmp) && (
+                  <div className={`rounded-xl p-3 text-xs flex items-center gap-2.5 border backdrop-blur-sm transition-all ${isDark ? 'bg-amber-500/10 text-amber-300 border-amber-500/30' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
+                    <span><strong>Annual Leave Notice:</strong> This employee has already utilized 15 or more days of Annual Leave this calendar year. Additional leaves may require special approval.</span>
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Start Date *</label>
-                <GlassDatePicker required name="start_date" defaultValue={editingItem?.start_date || ''} isDark={isDark} placeholder="Select Start Date..." />
-              </div>
-              <div>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>End Date *</label>
-                <GlassDatePicker required name="end_date" defaultValue={editingItem?.end_date || ''} isDark={isDark} placeholder="Select End Date..." />
-              </div>
+              {modalLeaveType === 'Half Day' || modalLeaveType === 'Half Day Leave' ? (
+                <div className="sm:col-span-2">
+                  <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Select Date * (Half Day)</label>
+                  <GlassDatePicker required name="start_date" defaultValue={editingItem?.start_date || ''} isDark={isDark} placeholder="Select Date for Half Day..." />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Start Date *</label>
+                    <GlassDatePicker
+                      required
+                      name="start_date"
+                      value={modalStartDate}
+                      defaultValue={editingItem?.start_date || ''}
+                      onChange={(val) => setModalStartDate(val)}
+                      isDark={isDark}
+                      placeholder="Select Start Date..."
+                    />
+                  </div>
+                  <div>
+                    <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>End Date *</label>
+                    <GlassDatePicker
+                      required
+                      name="end_date"
+                      minDate={modalStartDate}
+                      defaultValue={editingItem?.end_date || ''}
+                      isDark={isDark}
+                      placeholder="Select End Date..."
+                    />
+                  </div>
+                </>
+              )}
 
               {/* Status control — HR/admin editing only */}
               {editingItem && canEdit(roleCode) && (
@@ -791,7 +947,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 <textarea rows={3} required name="reason"
                   defaultValue={editingItem?.reason || ''}
                   placeholder="Briefly explain the reason for this leave…"
-                  className={`${base} resize-none`} />
+                  className={`${base} w-full resize-none break-words`} />
               </div>
 
               <div className={`sm:col-span-2 flex justify-end gap-3 pt-2 mt-1 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>

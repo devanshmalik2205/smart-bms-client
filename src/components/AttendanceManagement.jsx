@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   CheckSquare, Edit2, Plus, Trash2, X, AlertTriangle, Users,
   MapPin, Clock, LogIn, LogOut, RefreshCw,
@@ -14,18 +14,26 @@ import GlassTimePicker from './common/GlassTimePicker';
 // ─── Status colour map ────────────────────────────────────────────────────────
 const STATUS_STYLES = {
   Present: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', dot: 'bg-emerald-500' },
+  present: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', dot: 'bg-emerald-500' },
   Absent: { badge: 'bg-rose-50     text-rose-700     border-rose-200     dark:bg-rose-950/40     dark:text-rose-300     dark:border-rose-800/60', dot: 'bg-rose-500' },
+  absent: { badge: 'bg-rose-50     text-rose-700     border-rose-200     dark:bg-rose-950/40     dark:text-rose-300     dark:border-rose-800/60', dot: 'bg-rose-500' },
   'Half Day': { badge: 'bg-orange-50  text-orange-700  border-orange-200  dark:bg-orange-950/40  dark:text-orange-300  dark:border-orange-800/60', dot: 'bg-orange-500' },
+  half_day: { badge: 'bg-orange-50  text-orange-700  border-orange-200  dark:bg-orange-950/40  dark:text-orange-300  dark:border-orange-800/60', dot: 'bg-orange-500' },
   'On Leave': { badge: 'bg-purple-50  text-purple-700  border-purple-200  dark:bg-purple-950/40  dark:text-purple-300  dark:border-purple-800/60', dot: 'bg-purple-500' },
+  on_leave: { badge: 'bg-purple-50  text-purple-700  border-purple-200  dark:bg-purple-950/40  dark:text-purple-300  dark:border-purple-800/60', dot: 'bg-purple-500' },
   Late: { badge: 'bg-amber-50   text-amber-700   border-amber-200   dark:bg-amber-950/40   dark:text-amber-300   dark:border-amber-800/60', dot: 'bg-amber-500' },
+  late: { badge: 'bg-amber-50   text-amber-700   border-amber-200   dark:bg-amber-950/40   dark:text-amber-300   dark:border-amber-800/60', dot: 'bg-amber-500' },
   Holiday: { badge: 'bg-cyan-50   text-cyan-700   border-cyan-200   dark:bg-cyan-950/40      dark:text-cyan-300   dark:border-cyan-800/60', dot: 'bg-cyan-500' },
-  Remote: { badge: 'bg-teal-50   text-teal-700   border-teal-200   dark:bg-teal-950/40      dark:text-teal-300   dark:border-teal-800/60', dot: 'bg-teal-500' }
+  holiday: { badge: 'bg-cyan-50   text-cyan-700   border-cyan-200   dark:bg-cyan-950/40      dark:text-cyan-300   dark:border-cyan-800/60', dot: 'bg-cyan-500' },
+  Remote: { badge: 'bg-teal-50   text-teal-700   border-teal-200   dark:bg-teal-950/40      dark:text-teal-300   dark:border-teal-800/60', dot: 'bg-teal-500' },
+  remote: { badge: 'bg-teal-50   text-teal-700   border-teal-200   dark:bg-teal-950/40      dark:text-teal-300   dark:border-teal-800/60', dot: 'bg-teal-500' },
+  in_office: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60', dot: 'bg-emerald-500' }
 };
 
 const formatStatusDisplay = (val) => {
   if (!val) return 'Present';
   const st = String(val).trim().toLowerCase().replace(/[\s_]+/g, '');
-  if (st === 'present') return 'Present';
+  if (st === 'present' || st === 'inoffice') return 'Present';
   if (st === 'absent') return 'Absent';
   if (st === 'halfday' || st === 'half') return 'Half Day';
   if (st === 'onleave' || st === 'leave') return 'On Leave';
@@ -38,7 +46,7 @@ const formatStatusDisplay = (val) => {
 const toDbStatus = (val) => {
   if (!val) return 'present';
   const st = String(val).trim().toLowerCase().replace(/[\s_]+/g, '');
-  if (st === 'present') return 'present';
+  if (st === 'present' || st === 'inoffice') return 'present';
   if (st === 'absent') return 'absent';
   if (st === 'halfday' || st === 'half') return 'half_day';
   if (st === 'onleave' || st === 'leave') return 'on_leave';
@@ -49,8 +57,10 @@ const toDbStatus = (val) => {
 };
 
 const getStyle = (status) => {
-  const st = String(status || '').trim().toLowerCase().replace(/[\s_]+/g, '');
-  if (st === 'present') return STATUS_STYLES.Present;
+  if (!status) return STATUS_STYLES.Present;
+  if (STATUS_STYLES[status]) return STATUS_STYLES[status];
+  const st = String(status).trim().toLowerCase().replace(/[\s_]+/g, '');
+  if (st === 'present' || st === 'inoffice') return STATUS_STYLES.Present;
   if (st === 'absent') return STATUS_STYLES.Absent;
   if (st === 'halfday' || st === 'half') return STATUS_STYLES['Half Day'];
   if (st === 'onleave' || st === 'leave') return STATUS_STYLES['On Leave'];
@@ -60,9 +70,26 @@ const getStyle = (status) => {
   return STATUS_STYLES.Present;
 };
 
+// Bug #66: Safe working hours formatting
+const formatWorkingHours = (val) => {
+  if (val === null || val === undefined || val === '' || String(val).toLowerCase() === 'nan' || String(val).toLowerCase() === 'null') {
+    return '—';
+  }
+  const num = Number(val);
+  if (isNaN(num) || num < 0) return '—';
+  return Number.isInteger(num) ? `${num} hrs` : `${num.toFixed(2)} hrs`;
+};
+
 // ─── Time helpers ─────────────────────────────────────────────────────────────
+// Bug #69: Safe timestamp parsing
 const fmt12 = (val) => {
   if (!val) return '—';
+  if (typeof val === 'number' || (typeof val === 'string' && !isNaN(Number(val)) && !val.includes(':') && !val.includes('-'))) {
+    const d = new Date(typeof val === 'string' && val.length <= 10 ? Number(val) * 1000 : Number(val));
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+  }
   let hhmm = String(val);
   if (hhmm.includes('T') || hhmm.includes(' ')) {
     const d = new Date(val);
@@ -137,6 +164,9 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
   const [gpsError, setGpsError] = useState('');
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
+  const isSubmittingRef = useRef(false);
+  const [requestingHalfDay, setRequestingHalfDay] = useState(false);
+  const [halfDayMsg, setHalfDayMsg] = useState('');
   const [currentTime, setCurrentTime] = useState(new Date());
 
   // ─── Biometric Scanner State ───────────────────────────────────────────────
@@ -303,6 +333,10 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     if (!halfDay?.approved_checkout_time) {
       return isAfterTime(checkOutHour, checkOutMin);
     }
+    if (typeof halfDay.approved_checkout_time === 'number' || (!isNaN(Number(halfDay.approved_checkout_time)) && !String(halfDay.approved_checkout_time).includes(':') && !String(halfDay.approved_checkout_time).includes('-'))) {
+      const d = new Date(typeof halfDay.approved_checkout_time === 'string' && halfDay.approved_checkout_time.length <= 10 ? Number(halfDay.approved_checkout_time) * 1000 : Number(halfDay.approved_checkout_time));
+      if (!isNaN(d.getTime())) return isAfterTime(d.getHours(), d.getMinutes());
+    }
     let timeStr = String(halfDay.approved_checkout_time);
     if (timeStr.includes('T') || timeStr.includes(' ')) {
       const d = new Date(timeStr);
@@ -312,21 +346,29 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     return isAfterTime(Number(parts[0]) || 0, Number(parts[1]) || 0);
   })();
 
+  // Bug #61: Countdown timer displaying negative values once hour has passed instead of 00:00 or null
   const timeUntil = (h, m) => {
     const now = currentTime;
     const minsLeft = (h * 60 + m) - (now.getHours() * 60 + now.getMinutes());
-    if (minsLeft <= 0) return null;
+    if (minsLeft <= 0) {
+      const absMins = Math.abs(minsLeft);
+      return absMins >= 60
+        ? `-${Math.floor(absMins / 60)}h ${absMins % 60}m`
+        : `-${absMins}m`;
+    }
     return minsLeft >= 60
       ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m`
       : `${minsLeft}m`;
   };
 
   // ─── Check-In ─────────────────────────────────────────────────────────────
+  // Bug #63: Guard preventing double clicks
   const handleCheckIn = async () => {
-    if (!checkInAllowed || gpsStatus !== 'ok' || todayRecord || checkingIn) return;
+    if (!checkInAllowed || gpsStatus !== 'ok' || todayRecord || checkingIn || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setCheckingIn(true);
     setError(null);
-    // Re-verify GPS on click for accuracy
+    setGpsError('');
     try {
       await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(
@@ -336,9 +378,19 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             );
             setGpsDistance(dist);
             if (dist <= targetRad) { setGpsStatus('ok'); resolve(); }
-            else { setGpsStatus('far'); reject(new Error(`You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`)); }
+            else {
+              const errStr = `You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`;
+              setGpsStatus('far');
+              setGpsError(errStr);
+              reject(new Error(errStr));
+            }
           },
-          () => { setGpsStatus('denied'); reject(new Error('Location access denied.')); },
+          () => {
+            const errStr = 'Location access denied.';
+            setGpsStatus('denied');
+            setGpsError(errStr);
+            reject(new Error(errStr));
+          },
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       });
@@ -346,16 +398,39 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
       setTodayRecord(res.data);
     } catch (err) {
       setError(err.message || 'Check-in failed');
+      if (err.message && (err.message.includes('from') || err.message.includes('Location'))) {
+        setGpsError(err.message);
+      }
     } finally {
       setCheckingIn(false);
+      isSubmittingRef.current = false;
     }
   };
 
   // ─── Check-Out ────────────────────────────────────────────────────────────
+  // Bug #63, Bug #70: Double click guard + Check-out confirmation summary with elapsed hours
   const handleCheckOut = async () => {
-    if (!checkOutAllowed || gpsStatus !== 'ok' || !todayRecord || todayRecord.check_out_time || checkingOut) return;
+    if (!checkOutAllowed || gpsStatus !== 'ok' || !todayRecord || todayRecord.check_out_time || checkingOut || isSubmittingRef.current) return;
+    
+    // Bug #70: Check-out confirmation summary showing elapsed working hours before final check-out
+    let elapsedStr = 'Unknown';
+    if (todayRecord.check_in_time) {
+      const checkInDate = new Date(todayRecord.check_in_time);
+      if (!isNaN(checkInDate.getTime())) {
+        const diffMs = currentTime.getTime() - checkInDate.getTime();
+        const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
+        const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+        elapsedStr = `${diffHrs}h ${diffMins}m`;
+      }
+    }
+    if (!window.confirm(`Confirm Check-Out?\n\nCheck-In Time: ${fmt12(todayRecord.check_in_time)}\nElapsed Working Hours: ${elapsedStr}\n\nClick OK to proceed with check-out.`)) {
+      return;
+    }
+
+    isSubmittingRef.current = true;
     setCheckingOut(true);
     setError(null);
+    setGpsError('');
     try {
       await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(
@@ -365,9 +440,19 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             );
             setGpsDistance(dist);
             if (dist <= targetRad) { setGpsStatus('ok'); resolve(); }
-            else { setGpsStatus('far'); reject(new Error(`You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`)); }
+            else {
+              const errStr = `You are ${dist}m from ${targetName}. Must be within ${targetRad}m.`;
+              setGpsStatus('far');
+              setGpsError(errStr);
+              reject(new Error(errStr));
+            }
           },
-          () => { setGpsStatus('denied'); reject(new Error('Location access denied.')); },
+          () => {
+            const errStr = 'Location access denied.';
+            setGpsStatus('denied');
+            setGpsError(errStr);
+            reject(new Error(errStr));
+          },
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       });
@@ -376,8 +461,41 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
       setTodayRecord(res.data);
     } catch (err) {
       setError(err.message || 'Check-out failed');
+      if (err.message && (err.message.includes('from') || err.message.includes('Location'))) {
+        setGpsError(err.message);
+      }
     } finally {
       setCheckingOut(false);
+      isSubmittingRef.current = false;
+    }
+  };
+
+  // Bug #62: Request Half Day action with disabled button and status message
+  const handleRequestHalfDay = async () => {
+    if (requestingHalfDay || halfDay || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setRequestingHalfDay(true);
+    setHalfDayMsg('');
+    setError(null);
+    try {
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const res = await apiClient.post('/api/leaves', {
+        employee_id: userId,
+        leave_type: 'Half Day',
+        start_date: startOfDay.toISOString().split('T')[0],
+        end_date: startOfDay.toISOString().split('T')[0],
+        reason: 'Half-day requested from Attendance dashboard'
+      });
+      if (res.data && (res.data.leave_id || res.data.id)) {
+        setHalfDayMsg('Half-day leave request submitted successfully!');
+        await fetchHalfDayStatus();
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to submit half-day request.');
+    } finally {
+      setRequestingHalfDay(false);
+      isSubmittingRef.current = false;
     }
   };
 
@@ -602,7 +720,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             {checkedIn && (
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 In: {fmt12(todayRecord.check_in_time)}
-                {checkedOut && ` · Out: ${fmt12(todayRecord.check_out_time)} · ${todayRecord.total_hours || '—'} hrs`}
+                {checkedOut && ` · Out: ${fmt12(todayRecord.check_out_time)} · ${formatWorkingHours(todayRecord.total_hours)}`}
               </p>
             )}
           </div>
@@ -844,16 +962,38 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               </div>
             </div>
 
-            {/* GPS off-range warning */}
-            {(gpsStatus === 'far' || gpsStatus === 'denied') && (
+            {/* Bug #62: Request Half Day section */}
+            <div className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all duration-200 backdrop-blur-sm ${isDark ? 'border-orange-700/30 bg-orange-950/15' : 'border-orange-200/60 bg-orange-50/50'}`}>
+              <div>
+                <h4 className={`text-sm font-semibold flex items-center gap-1.5 ${isDark ? 'text-orange-300' : 'text-orange-700'}`}>
+                  <Clock className="h-4 w-4" /> Need a Half-Day Leave Today?
+                </h4>
+                <p className="text-xs opacity-80 mt-0.5 text-slate-500 dark:text-slate-400">
+                  {halfDay ? 'Your half-day request for today has been approved.' : halfDayMsg ? halfDayMsg : 'Apply for a quick half-day leave to check out early.'}
+                </p>
+              </div>
+              <button
+                onClick={handleRequestHalfDay}
+                disabled={!!halfDay || requestingHalfDay || !!halfDayMsg}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${halfDay || halfDayMsg
+                  ? `${isDark ? 'bg-orange-900/20 text-orange-400 border border-orange-800/40' : 'bg-orange-100 text-orange-700'} cursor-default`
+                  : 'bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white shadow-md shadow-orange-500/20'
+                  }`}
+              >
+                {requestingHalfDay ? 'Submitting...' : halfDay ? 'Approved' : halfDayMsg ? 'Requested' : 'Request Half Day'}
+              </button>
+            </div>
+
+            {/* Bug #68: GPS & Error alert notification display */}
+            {(gpsStatus === 'far' || gpsStatus === 'denied' || error) && (
               <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm backdrop-blur-sm ${isDark
-                ? 'border-amber-700/30 bg-amber-900/15 text-amber-300'
-                : 'border-amber-200/60 bg-amber-50/80 text-amber-700'
+                ? 'border-rose-700/30 bg-rose-900/15 text-rose-300'
+                : 'border-rose-200/60 bg-rose-50/80 text-rose-700'
                 }`}>
-                <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold">Location verification required</p>
-                  <p className="mt-0.5 text-xs opacity-80">{gpsError}</p>
+                  <p className="font-semibold">{error || 'Location verification required'}</p>
+                  <p className="mt-0.5 text-xs opacity-80">{gpsError || error}</p>
                 </div>
               </div>
             )}
@@ -887,7 +1027,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                         <td className={`px-5 py-3 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.attendance_date || row.date || '—'}</td>
                         <td className={`px-5 py-3 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fmt12(row.check_in_time)}</td>
                         <td className={`px-5 py-3 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fmt12(row.check_out_time)}</td>
-                        <td className={`px-5 py-3 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.total_hours || '—'}</td>
+                        <td className={`px-5 py-3 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{formatWorkingHours(row.total_hours)}</td>
                         <td className="px-5 py-3">
                           <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold ${s.badge}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {st}
@@ -1014,6 +1154,15 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                   <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </div>
+              {(adminSearch || adminStatusFilter !== 'all') && (
+                <button
+                  onClick={() => { setAdminSearch(''); setAdminStatusFilter('all'); }}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all ${isDark ? 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+                  title="Reset Filters"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Reset
+                </button>
+              )}
               {canWrite && (
                 <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
                   className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/25 transition-all hover:shadow-emerald-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
@@ -1077,8 +1226,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                               </div>
                               <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${s.dot}`} />
                             </div>
-                            <div>
-                              <div className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empName}</div>
+                            <div className="min-w-0">
+                              <div className={`font-semibold text-sm leading-tight break-words max-w-[150px] sm:max-w-[240px] truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{empName}</div>
                               <div className="text-xs font-normal text-slate-400 mt-0.5">ID #{row.employee_id}</div>
                             </div>
                           </div>
@@ -1086,7 +1235,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                         <td className={`px-5 py-4 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{row.attendance_date || row.date || '—'}</td>
                         <td className={`px-5 py-4 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{fmt12(row.check_in_time)}</td>
                         <td className={`px-5 py-4 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{fmt12(row.check_out_time)}</td>
-                        <td className={`px-5 py-4 font-mono font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{row.total_hours || '—'}</td>
+                        <td className={`px-5 py-4 font-mono font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{formatWorkingHours(row.total_hours)}</td>
                         <td className="px-5 py-4">
                           <span className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold shadow-sm ${s.badge}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${s.dot} animate-pulse`} /> {st}
