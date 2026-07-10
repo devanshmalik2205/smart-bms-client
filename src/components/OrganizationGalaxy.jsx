@@ -5,51 +5,9 @@ import {
     Mail, Phone, Laptop, ShieldCheck, 
     X, Server, MonitorSmartphone, Key, Building2, MapPin, 
     Layers, Globe, Users, Command, MessageSquare,
-    Plus, Minus, UnfoldVertical, FoldVertical
+    Plus, Minus, UnfoldVertical, FoldVertical, Database
 } from 'lucide-react';
 
-// --- FALLBACK DATA ---
-const FALLBACK_EMPLOYEES = [
-    { employee_id: 14, first_name: 'Amit', last_name: 'Malhotra', designation: 'Super Administrator', department_name: 'Operations', manager_id: null, email: 'admin@smartbms.com', phone: '+91-9811001014', organization_name: 'SmartBMS Global', branch_name: 'HQ Campus', building_name: 'Alpha Tower', floor_name: 'Penthouse' },
-    { employee_id: 1, first_name: 'Rajesh', last_name: 'Sharma', designation: 'HR Director', department_name: 'Human Resources', manager_id: 14, email: 'rajesh.sharma@techpark.com', phone: '+91-9811001001', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block A', floor_name: 'Floor 2' },
-    { employee_id: 2, first_name: 'Priya', last_name: 'Mehta', designation: 'Engineering Head', department_name: 'Engineering', manager_id: 14, email: 'priya.mehta@techpark.com', phone: '+91-9811001002', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block B', floor_name: 'Floor 4' },
-    { employee_id: 3, first_name: 'Vikram', last_name: 'Singh', designation: 'Finance Head', department_name: 'Finance', manager_id: 14, email: 'vikram.singh@techpark.com', phone: '+91-9811001003', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block A', floor_name: 'Floor 1' },
-    { employee_id: 4, first_name: 'Ananya', last_name: 'Gupta', designation: 'Facilities Manager', department_name: 'Facilities', manager_id: 14, email: 'ananya.gupta@techpark.com', phone: '+91-9811001004', organization_name: 'TechPark Holdings', branch_name: 'South India', building_name: 'Cyber Park', floor_name: 'Ground Floor' },
-    { employee_id: 12, first_name: 'Pooja', last_name: 'Bhatia', designation: 'Ops Manager', department_name: 'Operations', manager_id: 14, email: 'pooja.bhatia@techpark.com', phone: '+91-9811001012', organization_name: 'TechPark Holdings', branch_name: 'South India', building_name: 'Cyber Park', floor_name: 'Floor 1' },
-    { employee_id: 13, first_name: 'Aditya', last_name: 'Chopra', designation: 'Residential Manager', department_name: 'Residential Management', manager_id: 14, email: 'aditya.chopra@greenview.com', phone: '+91-9811001013', organization_name: 'Greenview Residences', branch_name: 'Europe', building_name: 'Central Hub', floor_name: 'Floor 10' },
-    { employee_id: 5, first_name: 'Kavya', last_name: 'Nair', designation: 'HR Manager', department_name: 'Human Resources', manager_id: 1, email: 'kavya.nair@techpark.com', phone: '+91-9811001005', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block A', floor_name: 'Floor 2' },
-    { employee_id: 18, first_name: 'Nisha', last_name: 'Arora', designation: 'HR Executive', department_name: 'Human Resources', manager_id: 5, email: 'nisha.arora@techpark.com', phone: '+91-9811001018', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block A', floor_name: 'Floor 2' },
-    { employee_id: 6, first_name: 'Arjun', last_name: 'Verma', designation: 'Tech Lead', department_name: 'Engineering', manager_id: 2, email: 'arjun.verma@techpark.com', phone: '+91-9811001006', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block B', floor_name: 'Floor 4' },
-    { employee_id: 7, first_name: 'Sneha', last_name: 'Iyer', designation: 'Software Engineer', department_name: 'Engineering', manager_id: 6, email: 'sneha.iyer@techpark.com', phone: '+91-9811001007', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block B', floor_name: 'Floor 4' },
-    { employee_id: 8, first_name: 'Rohan', last_name: 'Das', designation: 'Software Engineer', department_name: 'Engineering', manager_id: 6, email: 'rohan.das@techpark.com', phone: '+91-9811001008', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block B', floor_name: 'Floor 4' },
-    { employee_id: 16, first_name: 'Neha', last_name: 'Kapoor', designation: 'Frontend Developer', department_name: 'Engineering', manager_id: 6, email: 'neha.kapoor@techpark.com', phone: '+91-9811001016', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block B', floor_name: 'Floor 5' },
-    { employee_id: 17, first_name: 'Rahul', last_name: 'Khanna', designation: 'Backend Developer', department_name: 'Engineering', manager_id: 6, email: 'rahul.khanna@techpark.com', phone: '+91-9811001017', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block B', floor_name: 'Floor 5' },
-    { employee_id: 9, first_name: 'Meera', last_name: 'Joshi', designation: 'Accountant', department_name: 'Finance', manager_id: 3, email: 'meera.joshi@techpark.com', phone: '+91-9811001009', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block A', floor_name: 'Floor 1' },
-    { employee_id: 21, first_name: 'Manish', last_name: 'Agarwal', designation: 'Financial Analyst', department_name: 'Finance', manager_id: 3, email: 'manish.agarwal@techpark.com', phone: '+91-9811001021', organization_name: 'TechPark Holdings', branch_name: 'North India', building_name: 'Block A', floor_name: 'Floor 1' },
-    { employee_id: 10, first_name: 'Suresh', last_name: 'Kumar', designation: 'Maintenance Tech', department_name: 'Facilities', manager_id: 4, email: 'suresh.kumar@techpark.com', phone: '+91-9811001010', organization_name: 'TechPark Holdings', branch_name: 'South India', building_name: 'Cyber Park', floor_name: 'Basement' },
-    { employee_id: 11, first_name: 'Deepak', last_name: 'Rawat', designation: 'Security Officer', department_name: 'Facilities', manager_id: 4, email: 'deepak.rawat@techpark.com', phone: '+91-9811001011', organization_name: 'TechPark Holdings', branch_name: 'South India', building_name: 'Cyber Park', floor_name: 'Ground Floor' },
-    { employee_id: 19, first_name: 'Ritesh', last_name: 'Yadav', designation: 'Maintenance Engineer', department_name: 'Facilities', manager_id: 4, email: 'ritesh.yadav@techpark.com', phone: '+91-9811001019', organization_name: 'Greenview Residences', branch_name: 'Europe', building_name: 'Central Hub', floor_name: 'Basement' },
-    { employee_id: 20, first_name: 'Shruti', last_name: 'Gupta', designation: 'Operations Executive', department_name: 'Operations', manager_id: 12, email: 'shruti.gupta@techpark.com', phone: '+91-9811001020', organization_name: 'TechPark Holdings', branch_name: 'South India', building_name: 'Cyber Park', floor_name: 'Floor 1' }
-];
-
-const FALLBACK_ASSETS = [
-    { asset_id: 1, assigned_employee_id: 7, asset_name: 'Dell XPS 15 9520', asset_type: 'Laptop' },
-    { asset_id: 3, assigned_employee_id: 6, asset_name: 'ThinkPad X1 Carbon Gen 10', asset_type: 'Laptop' },
-    { asset_id: 2, assigned_employee_id: 8, asset_name: 'MacBook Pro 14 M1', asset_type: 'Laptop' },
-    { asset_id: 9, assigned_employee_id: 11, asset_name: 'HP EliteBook 840 G8', asset_type: 'Laptop' },
-    { asset_id: 11, assigned_employee_id: 14, asset_name: 'Admin Workstation Titan', asset_type: 'Desktop' },
-    { asset_id: 12, assigned_employee_id: 4, asset_name: 'Facility Master Keys', asset_type: 'Security' }
-];
-
-const FALLBACK_PAYROLL = [
-    { employee_id: 14, basic_salary: 150000, bonus: 20000, deductions: 12000, net_salary: 158000 },
-    { employee_id: 1, basic_salary: 95000, bonus: 5000, deductions: 8000, net_salary: 92000 },
-    { employee_id: 2, basic_salary: 110000, bonus: 8000, deductions: 10000, net_salary: 108000 },
-    { employee_id: 6, basic_salary: 85000, bonus: 4000, deductions: 7200, net_salary: 81800 },
-    { employee_id: 8, basic_salary: 60000, bonus: 1500, deductions: 5000, net_salary: 56500 }
-];
-
-// --- UTILS ---
 const formatCurrency = (val) => {
     if (val === null || val === undefined) return '0';
     // Strip everything except numbers and decimals to prevent double symbols or formatting errors
@@ -72,14 +30,13 @@ const getProfileColor = (firstName, lastName) => {
 };
 
 const getAssetIcon = (type) => {
-    const t = type.toLowerCase();
+    const t = type?.toLowerCase() || '';
     if (t.includes('laptop') || t.includes('desktop')) return Laptop;
     if (t.includes('server')) return Server;
     if (t.includes('security')) return Key;
     return MonitorSmartphone;
 };
 
-// --- RADIAL CENTRIC ALGORITHMS ---
 const calculateLeafCounts = (node, collapsedNodes) => {
     const nodeId = node.id || node.employee_id;
     node._hasChildren = node.children && node.children.length > 0;
@@ -129,13 +86,12 @@ const flattenNodes = (node, collapsedNodes, nodes = [], links = []) => {
     return { nodes, links };
 };
 
-// --- MAIN COMPONENT ---
 export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser }) {
     const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
     
-    const [employees, setEmployees] = useState(FALLBACK_EMPLOYEES);
-    const [assets, setAssets] = useState(FALLBACK_ASSETS);
-    const [payrolls, setPayrolls] = useState(FALLBACK_PAYROLL);
+    const [employees, setEmployees] = useState([]);
+    const [assets, setAssets] = useState([]);
+    const [payrolls, setPayrolls] = useState([]);
     
     const [selectedNode, setSelectedNode] = useState(null);
     const [scale, setScale] = useState(1);
@@ -144,6 +100,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const [collapsedNodes, setCollapsedNodes] = useState(new Set());
     const [showIntro, setShowIntro] = useState(true);
     const [isMobile, setIsMobile] = useState(false);
+    const [isLoaded, setIsLoaded] = useState(false);
     
     const initialCentered = useRef(false);
     const scaleRef = useRef(1);
@@ -174,11 +131,13 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                     fetch(`${API_BASE}/api/assets`, { headers }),
                     fetch(`${API_BASE}/api/payroll`, { headers })
                 ]);
-                if (empRes.status === 'fulfilled' && empRes.value.ok) setEmployees(await empRes.value.json() || FALLBACK_EMPLOYEES);
-                if (assetRes.status === 'fulfilled' && assetRes.value.ok) setAssets(await assetRes.value.json() || FALLBACK_ASSETS);
-                if (payRes.status === 'fulfilled' && payRes.value.ok) setPayrolls(await payRes.value.json() || FALLBACK_PAYROLL);
+                if (empRes.status === 'fulfilled' && empRes.value.ok) setEmployees(await empRes.value.json() || []);
+                if (assetRes.status === 'fulfilled' && assetRes.value.ok) setAssets(await assetRes.value.json() || []);
+                if (payRes.status === 'fulfilled' && payRes.value.ok) setPayrolls(await payRes.value.json() || []);
             } catch (error) {
-                console.warn("Backend unavailable. Initializing Galaxy with Backup DB.");
+                console.warn("Backend unavailable. Initializing Galaxy failed.", error);
+            } finally {
+                setIsLoaded(true);
             }
         };
         fetchGalaxyData();
@@ -268,7 +227,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
         }
 
         calculateLeafCounts(mainRoot, collapsedNodes);
-        assignRadialPositions(mainRoot, 0, 2 * Math.PI, 0, 250, collapsedNodes); // Reduced from 350 to 250 for tighter grouping & performance
+        assignRadialPositions(mainRoot, 0, 2 * Math.PI, 0, 250, collapsedNodes);
         
         const flattened = flattenNodes(mainRoot, collapsedNodes);
         return { nodes: flattened.nodes, links: flattened.links, mainRoot };
@@ -288,7 +247,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const handleMouseMove = (e) => {
         if (!isDragging || !containerRef.current) return;
         e.preventDefault();
-        containerRef.current.scrollLeft = scrollPos.left - (e.pageX - startPos.x); // Smooth 1:1 desktop pan
+        containerRef.current.scrollLeft = scrollPos.left - (e.pageX - startPos.x);
         containerRef.current.scrollTop = scrollPos.top - (e.pageY - startPos.y);
     };
     const handleMouseUp = () => setIsDragging(false);
@@ -303,7 +262,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
 
         const handleWheel = (e) => {
             e.preventDefault();
-            const zoomSensitivity = e.ctrlKey ? 0.01 : 0.0025; // Better support for trackpad pinch vs mouse scroll
+            const zoomSensitivity = e.ctrlKey ? 0.01 : 0.0025; 
             const delta = -e.deltaY * zoomSensitivity;
             setScale(s => Math.min(Math.max(s + delta, 0.15), 3)); 
         };
@@ -322,14 +281,13 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
 
         const handleTouchMove = (e) => {
             if (e.touches.length === 2) {
-                e.preventDefault(); // Prevent native browser zoom
+                e.preventDefault();
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
                 const dy = e.touches[0].clientY - e.touches[1].clientY;
                 const dist = Math.sqrt(dx * dx + dy * dy);
                 const delta = dist / initialDist;
                 setScale(Math.min(Math.max(initialScale * delta, 0.15), 3));
             }
-            // 1-finger touch is inherently handled by native browser scroll on 'overflow-auto' for absolute zero lag panning.
         };
 
         container.addEventListener('wheel', handleWheel, { passive: false });
@@ -352,7 +310,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
             container.scrollTo({
                 left: (GALAXY_SIZE - container.clientWidth) / 2,
                 top: (GALAXY_SIZE - container.clientHeight) / 2,
-                behavior: 'auto' // Instant snap for initial load
+                behavior: 'auto'
             });
         }
     };
@@ -366,7 +324,6 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
         }, 100);
     };
 
-    // Center ONLY on initial load to prevent jarring jumps during state changes
     useEffect(() => {
         if (!initialCentered.current && galaxyData.nodes.length > 0) {
             setTimeout(centerTree, 100);
@@ -374,7 +331,6 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
         }
     }, [galaxyData.nodes]);
 
-    // --- Side Panel Aggregations & Lookups ---
     const activeAssets = useMemo(() => selectedNode?.type === 'employee' ? assets.filter(a => a.assigned_employee_id === selectedNode.employee_id) : [], [selectedNode, assets]);
     const activePayroll = useMemo(() => selectedNode?.type === 'employee' ? payrolls.find(p => p.employee_id === selectedNode.employee_id) : null, [selectedNode, payrolls]);
 
@@ -387,7 +343,6 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                 totalEmps++;
                 const pay = payrolls.find(p => p.employee_id === node.employee_id);
                 if (pay) {
-                    // Safe numeric extraction to prevent string concatenation
                     totalPayroll += parseFloat(String(pay.net_salary).replace(/[^0-9.-]+/g, "")) || 0;
                 }
                 totalAssets += assets.filter(a => a.assigned_employee_id === node.employee_id).length;
@@ -402,6 +357,29 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const panelVariants = {
         hidden: isMobile ? { y: '100%', x: 0 } : { x: '100%', y: 0 },
         visible: isMobile ? { y: 0, x: 0 } : { x: 0, y: 0 },
+    };
+
+    const handleMessageClick = (e) => {
+        e.stopPropagation();
+        if (onMessageUser && selectedNode) {
+            // Replicate the EXACT format that the QuickMessagesWidget (Contacts) uses.
+            // By directly assigning window.messagingTargetUser and supplying a robust 
+            // object structure, we avoid screen blanking / crash issues when switching components.
+            const targetUser = {
+                ...selectedNode, // Preserve all original API node data just in case
+                id: selectedNode.employee_id || selectedNode.id,
+                name: selectedNode.name || `${selectedNode.first_name || ''} ${selectedNode.last_name || ''}`.trim() || 'User',
+                role: selectedNode.designation || selectedNode.role,
+                department: selectedNode.department_name || selectedNode.department
+            };
+            
+            // Apply straight to the global messaging target variable first to ensure 
+            // it's ready when the active feature updates
+            window.messagingTargetUser = targetUser;
+            
+            // Execute the standard navigation handler
+            onMessageUser(targetUser);
+        }
     };
 
     return (
@@ -437,7 +415,6 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                 </div>
             </div>
 
-            {/* Overlay UI: Zoom Controls */}
             <div className="absolute bottom-8 right-8 z-30 flex flex-col gap-1 bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl p-2 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 pointer-events-auto">
                 <button 
                     onClick={() => {
@@ -468,7 +445,17 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                 <button onClick={() => { setScale(1); centerTree(); }} className="p-3 text-slate-600 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl transition-all font-bold"><Maximize size={20}/></button>
             </div>
 
-            {/* Interactive Pannable Canvas */}
+            {/* Empty State / Loading */}
+            {isLoaded && galaxyData.nodes.length === 0 && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+                    <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl flex flex-col items-center">
+                        <Database className="w-12 h-12 text-slate-400 mb-3" />
+                        <p className="text-slate-600 dark:text-slate-300 font-bold">No organizational data available.</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Please ensure employees exist in your network.</p>
+                    </div>
+                </div>
+            )}
+
             <div 
                 ref={containerRef}
                 className={`w-full h-full overflow-auto scrollbar-hide z-10 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
@@ -503,7 +490,6 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                         </g>
                     </svg>
 
-                    {/* Node Render Layer */}
                     {galaxyData.nodes.map((node) => {
                         const isGlobal = node.type === 'global_node';
                         const isCenter = node.isCenter;
@@ -598,7 +584,6 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                 </div>
             </div>
 
-            {/* Slide-out Detail Panel (Responsive Mobile Bottom-Sheet) */}
             <AnimatePresence>
                 {selectedNode && (
                     <motion.div 
@@ -650,7 +635,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                                     {/* Primary Action: Message Link */}
                                     {selectedNode.type === 'employee' && (
                                         <button 
-                                            onClick={(e) => { e.stopPropagation(); onMessageUser && onMessageUser(selectedNode); }}
+                                            onClick={handleMessageClick}
                                             className="mt-4 sm:mt-5 w-full flex items-center justify-center gap-2.5 px-6 py-2.5 sm:py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-[1rem] shadow-lg shadow-blue-600/20 font-bold transition-all active:scale-[0.98]"
                                         >
                                             <MessageSquare size={18} className="fill-blue-600 text-white" />

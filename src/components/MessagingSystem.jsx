@@ -1,22 +1,31 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { ChevronRight, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function MessagingSystem({ user, onBack, isDark, onUnreadCountChange }) {
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const [showMentionDropdown, setShowMentionDropdown] = useState(false);
     const [orgMembers, setOrgMembers] = useState([]);
     const [chatHistory, setChatHistory] = useState([]);
-    const [activeChatUser, setActiveChatUser] = useState(null);
+    const [activeChatUser, setActiveChatUser] = useState(() => {
+        const t = window.messagingTargetUser;
+        if (t) {
+            // Safely synthesize a 'name' right away to prevent render crashes
+            if (!t.name) t.name = `${t.first_name || ''} ${t.last_name || ''}`.trim() || 'User';
+            return t;
+        }
+        return null;
+    });
     const [isLoading, setIsLoading] = useState(true);
     const [directoryError, setDirectoryError] = useState(null);
     const [unreadCounts, setUnreadCounts] = useState({});
     const [isSending, setIsSending] = useState(false);
+    const [isMobileChatOpen, setIsMobileChatOpen] = useState(() => !!window.messagingTargetUser);
 
     const editorRef = useRef(null);
     const chatEndRef = useRef(null);
     const activeChatUserRef = useRef(null);
     const pollingRef = useRef(null);
-const highWaterRef = useRef(0); // highest message_id we've seen from server
+    const highWaterRef = useRef(0); // highest message_id we've seen from server
     const loadingChatRef = useRef(false); // true while switching chats
 
     const quickEmojis = ['😊', '👍', '🔥', '❤️', '😂', '🙌', '🚀', '🎉', '💯', '👏', '⚠️', '👀'];
@@ -71,19 +80,33 @@ const highWaterRef = useRef(0); // highest message_id we've seen from server
                     'x-org-id': String(currentOrgId || 1)
                 }
             });
-if (res.ok) {
+            if (res.ok) {
                 const data = await res.json();
-                const members = Array.isArray(data) ? data : [];
-                setOrgMembers(members);
+                let members = Array.isArray(data) ? data : [];
                 
-                // IMPORTANT: Check for incoming widget target!
-                if (window.messagingTargetUser) {
-                    const targetId = String(window.messagingTargetUser.id);
-                    const target = members.find(m => String(m.id) === targetId) || window.messagingTargetUser;
+                const pendingTarget = window.messagingTargetUser || activeChatUserRef.current;
+                if (pendingTarget) {
+                    const targetId = String(pendingTarget.id || pendingTarget.employee_id);
+                    const target = members.find(m => String(m.id) === targetId) || pendingTarget;
+                    if (!target.name) target.name = `${target.first_name || ''} ${target.last_name || ''}`.trim() || 'User';
+                    
+                    // Reorder members to bring target to top
+                    const targetIdx = members.findIndex(m => String(m.id) === targetId);
+                    if (targetIdx > 0) {
+                        members.splice(targetIdx, 1);
+                        members.unshift(target);
+                    } else if (targetIdx === -1) {
+                        members.unshift(target);
+                    }
+                    
+                    setOrgMembers(members);
                     setActiveChatUser(target);
-                    // Do not clear target here! Let the useEffect cleanup handle it safely.
-                } else if (members.length > 0) {
-                    setActiveChatUser(members[0]);
+                    window.messagingTargetUser = null; // Clear safely after setting
+                } else {
+                    setOrgMembers(members);
+                    if (!activeChatUserRef.current && members.length > 0) {
+                        setActiveChatUser(members[0]);
+                    }
                 }
             } else {
                 setDirectoryError(`Server error (${res.status}). Please retry.`);
@@ -330,7 +353,7 @@ if (res.ok) {
             <div className={`rounded-xl border h-[650px] flex overflow-hidden shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
 
                 {/* ── SIDEBAR ── */}
-                <div className={`w-1/3 border-r flex flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                <div className={`${isMobileChatOpen ? 'hidden md:flex' : 'flex'} w-full md:w-1/3 lg:w-1/4 border-r flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                     <div className={`p-4 border-b font-bold ${isDark ? 'border-slate-800 text-slate-200' : 'border-slate-200 text-slate-800'}`}>
                         Conversations
                     </div>
@@ -343,9 +366,10 @@ if (res.ok) {
                         {!isLoading && orgMembers.map(member => {
                             const isActive = activeChatUser?.id === member.id;
                             const badge = unreadCounts[member.id] || 0;
-                            const avatarColor = getAvatarColor(member.name);
+                            const mName = member.name || `${member.first_name || ''} ${member.last_name || ''}`.trim() || 'User';
+                            const avatarColor = getAvatarColor(mName);
                             return (
-                                <div key={member.id} onClick={() => setActiveChatUser(member)}
+                                <div key={member.id} onClick={() => { setActiveChatUser(member); setIsMobileChatOpen(true); }}
                                      className={`p-3 rounded-xl cursor-pointer flex items-center justify-between transition-all ${
                                          isActive
                                              ? 'bg-blue-600 text-white shadow-md'
@@ -353,11 +377,11 @@ if (res.ok) {
                                      }`}>
                                     <div className="flex items-center min-w-0 gap-3">
                                         <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 font-bold ${isActive ? 'bg-white/20 text-white' : avatarColor.bg + ' ' + avatarColor.text}`}>
-                                            {member.name.charAt(0)}
+                                            {mName.charAt(0)}
                                         </div>
                                         <div className="truncate flex flex-col text-left">
                                             <span className={`text-sm truncate ${badge > 0 && !isActive ? 'font-black' : 'font-medium'}`}>
-                                                {member.name}
+                                                {mName}
                                             </span>
                                             <span className={`text-[10px] sm:text-xs truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
                                                 {member.department ? `${member.role} • ${member.department}` : (member.role || 'Employee')}
@@ -376,19 +400,23 @@ if (res.ok) {
                 </div>
 
                 {/* ── CHAT AREA ── */}
-                <div className="flex-1 flex flex-col relative">
+                <div className={`${!isMobileChatOpen ? 'hidden md:flex' : 'flex'} flex-1 flex-col relative`}>
                     {/* Header */}
                     <div className={`p-4 border-b font-bold flex items-center justify-between ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
                         <div className="flex items-center">
+                            <button onClick={() => setIsMobileChatOpen(false)} className={`md:hidden mr-2 p-1.5 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
+                                <ChevronLeft className="h-5 w-5" />
+                            </button>
                             {(() => {
-                                const headerColor = activeChatUser ? getAvatarColor(activeChatUser.name) : { bg: isDark ? 'bg-slate-800' : 'bg-slate-200', text: isDark ? 'text-slate-400' : 'text-slate-500' };
+                                const chatName = activeChatUser?.name || 'User';
+                                const headerColor = activeChatUser ? getAvatarColor(chatName) : { bg: isDark ? 'bg-slate-800' : 'bg-slate-200', text: isDark ? 'text-slate-400' : 'text-slate-500' };
                                 return (
                                     <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 font-bold ${headerColor.bg} ${headerColor.text}`}>
-                                        {activeChatUser ? activeChatUser.name.charAt(0) : <User className="h-4 w-4" />}
+                                        {activeChatUser ? chatName.charAt(0) : <User className="h-4 w-4" />}
                                     </div>
                                 );
                             })()}
-                            {activeChatUser ? activeChatUser.name : 'Select a conversation'}
+                            {activeChatUser ? (activeChatUser.name || 'User') : 'Select a conversation'}
                         </div>
                         {activeChatUser && (
                             <span className="flex items-center gap-1.5 text-xs font-normal text-green-500">
@@ -455,7 +483,7 @@ if (res.ok) {
                                     ref={editorRef}
                                     contentEditable
                                     onInput={handleInput}
-                                    placeholder={`Message ${activeChatUser.name.split(' ')[0]}...`}
+                                    placeholder={`Message ${(activeChatUser.name || 'User').split(' ')[0]}...`}
                                     className={`w-full bg-transparent focus:outline-none text-sm min-h-[40px] pb-2 overflow-y-auto max-h-[80px] empty:before:content-[attr(placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none break-words ${isDark ? 'text-white' : 'text-slate-900'}`}
                                     style={{ whiteSpace: 'pre-wrap' }}
                                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}

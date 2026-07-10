@@ -2018,12 +2018,12 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
     const [showMentionDropdown, setShowMentionDropdown] = useState(false);
     const [orgMembers, setOrgMembers] = useState([]);
     const [chatHistory, setChatHistory] = useState([]);
-    const [activeChatUser, setActiveChatUser] = useState(null);
+    const [activeChatUser, setActiveChatUser] = useState(() => window.messagingTargetUser || null);
     const [isLoading, setIsLoading] = useState(true);
     const [directoryError, setDirectoryError] = useState(null);
     const [unreadCounts, setUnreadCounts] = useState({});
     const [isSending, setIsSending] = useState(false);
-    const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
+    const [isMobileChatOpen, setIsMobileChatOpen] = useState(() => !!window.messagingTargetUser);
 
     const editorRef = useRef(null);
     const chatEndRef = useRef(null);
@@ -2066,19 +2066,31 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
             });
             if (res.ok) {
                 const data = await res.json();
-                const members = Array.isArray(data) ? data : [];
-                setOrgMembers(members);
+                let members = Array.isArray(data) ? data : [];
                 
-                // IMPORTANT: Check for incoming widget target!
-                if (window.messagingTargetUser) {
-                    const targetId = String(window.messagingTargetUser.id);
-                    const target = members.find(m => String(m.id) === targetId) || window.messagingTargetUser;
+                const pendingTarget = window.messagingTargetUser || activeChatUserRef.current;
+                if (pendingTarget) {
+                    const targetId = String(pendingTarget.id || pendingTarget.employee_id);
+                    const target = members.find(m => String(m.id) === targetId) || pendingTarget;
+                    if (!target.name) target.name = `${target.first_name || ''} ${target.last_name || ''}`.trim() || 'User';
+                    
+                    // Reorder members to bring target to top
+                    const targetIdx = members.findIndex(m => String(m.id) === targetId);
+                    if (targetIdx > 0) {
+                        members.splice(targetIdx, 1);
+                        members.unshift(target);
+                    } else if (targetIdx === -1) {
+                        members.unshift(target);
+                    }
+                    
+                    setOrgMembers(members);
                     setActiveChatUser(target);
-                    setIsMobileChatOpen(true);
-                    window.messagingTargetUser = null; // Clear to prevent sticky navigation fetching it again
-                } else if (!activeChatUserRef.current && members.length > 0) {
-                    // Start un-selected on mobile to show the contact list, but default to [0] on desktop
-                    setActiveChatUser(members[0]);
+                } else {
+                    setOrgMembers(members);
+                    if (!activeChatUserRef.current && members.length > 0) {
+                        // Start un-selected on mobile to show the contact list, but default to [0] on desktop
+                        setActiveChatUser(members[0]);
+                    }
                 }
             } else {
                 setDirectoryError(`Server error (${res.status}). Please retry.`);
@@ -2092,11 +2104,12 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
 
     useEffect(() => { fetchMembers(); }, [fetchMembers]);
     
-    // Clear global routing state on unmount
+    // Clear global routing state safely on unmount (timeout avoids React 18 Strict Mode race conditions)
     useEffect(() => {
-        return () => {
+        const timer = setTimeout(() => {
             window.messagingTargetUser = null;
-        };
+        }, 500);
+        return () => clearTimeout(timer);
     }, []);
 
     // ── 2. LOAD CHAT HISTORY when active user changes ─────────────────────────
