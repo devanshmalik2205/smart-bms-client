@@ -1109,38 +1109,50 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
 
       <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
         <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
-                ? 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/10'
-                : 'bg-gradient-to-br from-emerald-100/80 to-teal-100/50 border border-emerald-200/50 shadow-lg shadow-emerald-200/30'
-                }`}>
-                <CheckSquare className="h-5 w-5 text-emerald-500" />
+          <div className="flex flex-col gap-4">
+            {/* Top row: Title and Primary Action Button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+              <div className="flex items-start gap-4">
+                <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                  ? 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/10'
+                  : 'bg-gradient-to-br from-emerald-100/80 to-teal-100/50 border border-emerald-200/50 shadow-lg shadow-emerald-200/30'
+                  }`}>
+                  <CheckSquare className="h-5 w-5 text-emerald-500" />
+                </div>
+                <div>
+                  <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Attendance' : 'Attendance Management'}</h1>
+                  <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{isEmp ? 'View your daily attendance logs and work hours.' : 'Track employee check-in, check-out, and daily attendance status.'}</p>
+                </div>
               </div>
-              <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Attendance' : 'Attendance Management'}</h1>
-                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{isEmp ? 'View your daily attendance logs and work hours.' : 'Track employee check-in, check-out, and daily attendance status.'}</p>
-              </div>
+
+              {canWrite && (
+                <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
+                  className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/25 transition-all hover:shadow-emerald-500/40 hover:scale-[1.02] active:scale-95 shrink-0 self-start sm:self-auto">
+                  <Plus className="h-4 w-4" /> Mark Attendance
+                </button>
+              )}
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
+
+            {/* Bottom row: Filter Toolbar */}
+            <div className="flex items-center gap-3 flex-wrap w-full pt-1">
               {/* Search filter */}
-              <div className="relative w-full sm:w-auto">
+              <div className="relative w-full sm:w-auto min-w-[180px] flex-1 sm:flex-initial">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Search employee…"
                   value={adminSearch}
                   onChange={(e) => setAdminSearch(e.target.value)}
-                  className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-44 backdrop-blur-sm ${glassInput}`}
+                  className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full backdrop-blur-sm ${glassInput}`}
                 />
               </div>
               {/* Status filter */}
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial min-w-[140px]">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
                   value={adminStatusFilter}
                   onChange={(e) => setAdminStatusFilter(e.target.value)}
-                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                 >
                   <option value="all">All Status</option>
                   <option value="Present">Present</option>
@@ -1157,16 +1169,10 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               {(adminSearch || adminStatusFilter !== 'all') && (
                 <button
                   onClick={() => { setAdminSearch(''); setAdminStatusFilter('all'); }}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all ${isDark ? 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all shrink-0 ${isDark ? 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
                   title="Reset Filters"
                 >
                   <RefreshCw className="h-3.5 w-3.5" /> Reset
-                </button>
-              )}
-              {canWrite && (
-                <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
-                  className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/25 transition-all hover:shadow-emerald-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
-                  <Plus className="h-4 w-4" /> Mark Attendance
                 </button>
               )}
             </div>
@@ -1188,7 +1194,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                 }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['Employee', 'Date', 'Check In', 'Check Out', 'Hours', 'Status', ...(canWrite ? ['Actions'] : [])].map((h) => (
-                    <th key={h} className="px-5 py-3.5">{h}</th>
+                    <th key={h} className={h === 'Actions' ? 'px-4 sm:px-5 py-3.5 whitespace-nowrap text-right' : 'px-4 sm:px-5 py-3.5 whitespace-nowrap'}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -1242,8 +1248,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                           </span>
                         </td>
                         {canWrite && (
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-2">
+                          <td className="px-4 sm:px-5 py-4 whitespace-nowrap text-right">
+                            <div className="flex items-center justify-end gap-2">
                               <button onClick={() => { setEditingItem(row); setIsModalOpen(true); }}
                                 className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'}`}><Edit2 className="h-4 w-4" /></button>
                               {hasFull(roleCode) && (

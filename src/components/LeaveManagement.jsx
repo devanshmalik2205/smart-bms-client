@@ -569,43 +569,54 @@ export default function LeaveManagement({ isDark, user, permissions }) {
       <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
 
         <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
-                ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20 shadow-lg shadow-amber-500/10'
-                : 'bg-gradient-to-br from-amber-100/80 to-orange-100/50 border border-amber-200/50 shadow-lg shadow-amber-200/30'
-                }`}>
-                <CalendarDays className="h-5 w-5 text-amber-500" />
+          <div className="flex flex-col gap-4">
+            {/* Top row: Title and Primary Action Button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+              <div className="flex items-start gap-4">
+                <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                  ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20 shadow-lg shadow-amber-500/10'
+                  : 'bg-gradient-to-br from-amber-100/80 to-orange-100/50 border border-amber-200/50 shadow-lg shadow-amber-200/30'
+                  }`}>
+                  <CalendarDays className="h-5 w-5 text-amber-500" />
+                </div>
+                <div>
+                  <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Leaves' : 'Leave Management'}</h1>
+                  <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    {isEmp ? 'Submit and track your leave requests.' : 'Review, approve, or reject leave requests.'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Leaves' : 'Leave Management'}</h1>
-                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  {isEmp ? 'Submit and track your leave requests.' : 'Review, approve, or reject leave requests.'}
-                </p>
-              </div>
+
+              <button onClick={() => openForm()}
+                className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-amber-500/25 transition-all hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-95 shrink-0 self-start sm:self-auto">
+                <Plus className="h-4 w-4" />
+                {isEmp ? 'Request Leave' : 'Add Leave Request'}
+              </button>
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
+
+            {/* Bottom row: Filter Toolbar */}
+            <div className="flex items-center gap-3 flex-wrap w-full pt-1">
               {/* Search filter */}
               {!isEmp && (
-                <div className="relative w-full sm:w-auto">
+                <div className="relative w-full sm:w-auto min-w-[180px] flex-1 sm:flex-initial">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search employee…"
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
-                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-40 backdrop-blur-sm ${glassInput}`}
+                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full backdrop-blur-sm ${glassInput}`}
                   />
                 </div>
               )}
               {/* Department filter (Admin/Manager only) */}
               {!isEmp && departmentsList.length > 0 && (
-                <div className="relative">
+                <div className="relative flex-1 sm:flex-initial min-w-[140px]">
                   <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                   <select
                     value={departmentFilter}
                     onChange={(e) => setDepartmentFilter(e.target.value)}
-                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                   >
                     <option value="all">All Depts</option>
                     {departmentsList.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -616,12 +627,12 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 </div>
               )}
               {/* Status filter */}
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial min-w-[140px]">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                 >
                   <option value="all">All Status</option>
                   <option value="pending">Pending</option>
@@ -634,12 +645,12 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 </div>
               </div>
               {/* Type filter */}
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial min-w-[140px]">
                 <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
                   value={typeFilter}
                   onChange={(e) => setTypeFilter(e.target.value)}
-                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                 >
                   <option value="all">All Types</option>
                   {leaveTypes.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -652,16 +663,11 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 <button
                   type="button"
                   onClick={() => { setSearchFilter(''); setStatusFilter('all'); setTypeFilter('all'); setDepartmentFilter('all'); }}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
                 >
                   Reset
                 </button>
               )}
-              <button onClick={() => openForm()}
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-amber-500/25 transition-all hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
-                <Plus className="h-4 w-4" />
-                {isEmp ? 'Request Leave' : 'Add Leave Request'}
-              </button>
             </div>
           </div>
 
@@ -694,7 +700,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['#', 'Employee', 'Type', 'From', 'To', 'Reason', 'Status', 'Actions'].map((h) => (
-                    <th key={h} className="px-5 py-3.5">{h}</th>
+                    <th key={h} className={h === 'Actions' ? 'px-4 sm:px-5 py-3.5 whitespace-nowrap text-right' : 'px-4 sm:px-5 py-3.5 whitespace-nowrap'}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -784,8 +790,8 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                           )}
                         </td>
 
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                        <td className="px-4 sm:px-5 py-4 whitespace-nowrap text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             {/* Approve / Reject (managers only, pending only) */}
                             {canApprove(roleCode) && isPending && (
                               <>

@@ -338,42 +338,55 @@ export default function PayrollManagement({ isDark, user, permissions }) {
 
       <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
         <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
-                ? 'bg-gradient-to-br from-rose-500/20 to-pink-500/10 border border-rose-500/20 shadow-lg shadow-rose-500/10'
-                : 'bg-gradient-to-br from-rose-100/80 to-pink-100/50 border border-rose-200/50 shadow-lg shadow-rose-200/30'
-                }`}>
-                <Banknote className="h-5 w-5 text-rose-500" />
+          <div className="flex flex-col gap-4">
+            {/* Top row: Title and Primary Action Button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+              <div className="flex items-start gap-4">
+                <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
+                  ? 'bg-gradient-to-br from-rose-500/20 to-pink-500/10 border border-rose-500/20 shadow-lg shadow-rose-500/10'
+                  : 'bg-gradient-to-br from-rose-100/80 to-pink-100/50 border border-rose-200/50 shadow-lg shadow-rose-200/30'
+                  }`}>
+                  <Banknote className="h-5 w-5 text-rose-500" />
+                </div>
+                <div>
+                  <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Payslips' : 'Payroll Management'}</h1>
+                  <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    {isEmp ? 'View your monthly payslips, bonuses, and net payouts.' : canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify.'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Payslips' : 'Payroll Management'}</h1>
-                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  {isEmp ? 'View your monthly payslips, bonuses, and net payouts.' : canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify.'}
-                </p>
-              </div>
+
+              {canW && (
+                <button onClick={handleAdd}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white px-5 py-2.5 text-sm font-semibold shadow-lg shadow-rose-500/25 transition-all hover:shadow-rose-500/40 hover:scale-[1.02] active:scale-95 shrink-0 self-start sm:self-auto">
+                  <Plus className="h-4 w-4" />
+                  Run Payroll
+                </button>
+              )}
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
+
+            {/* Bottom row: Filter Toolbar */}
+            <div className="flex items-center gap-3 flex-wrap w-full pt-1">
               {/* Search filter */}
               {!isEmp && (
-                <div className="relative w-full sm:w-auto">
+                <div className="relative w-full sm:w-auto min-w-[180px] flex-1 sm:flex-initial">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search employee…"
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
-                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-44 backdrop-blur-sm ${glassInput}`}
+                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full backdrop-blur-sm ${glassInput}`}
                   />
                 </div>
               )}
               {/* Month filter */}
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial min-w-[130px]">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
                   value={monthFilter}
                   onChange={(e) => setMonthFilter(e.target.value)}
-                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                 >
                   <option value="all">All Months</option>
                   {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -384,12 +397,12 @@ export default function PayrollManagement({ isDark, user, permissions }) {
               </div>
               {/* Department filter (`Bug #81`) */}
               {!isEmp && (
-                <div className="relative">
+                <div className="relative flex-1 sm:flex-initial min-w-[150px]">
                   <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                   <select
                     value={departmentFilter}
                     onChange={(e) => setDepartmentFilter(e.target.value)}
-                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                   >
                     <option value="all">All Departments</option>
                     {availableDepartments.map((d) => (
@@ -404,12 +417,12 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                 </div>
               )}
               {/* Status filter (`Bug #86`) */}
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial min-w-[140px]">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                 >
                   <option value="all">All Status</option>
                   <option value="pending">Pending</option>
@@ -423,16 +436,9 @@ export default function PayrollManagement({ isDark, user, permissions }) {
               {(searchFilter || monthFilter !== 'all' || departmentFilter !== 'all' || statusFilter !== 'all') && (
                 <button
                   onClick={() => { setSearchFilter(''); setMonthFilter('all'); setDepartmentFilter('all'); setStatusFilter('all'); }}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
                 >
                   Reset Filters
-                </button>
-              )}
-              {canW && (
-                <button onClick={handleAdd}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white px-4 py-2 text-sm font-semibold shadow-lg shadow-rose-500/25 transition-all hover:shadow-rose-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
-                  <Plus className="h-4 w-4" />
-                  Run Payroll
                 </button>
               )}
             </div>
@@ -465,13 +471,13 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                   : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
                 }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
-                  <th className="px-6 py-3.5">Employee</th>
-                  <th className="px-6 py-3.5">Month</th>
-                  <th className="px-6 py-3.5">Basic</th>
-                  <th className="px-6 py-3.5">Bonus</th>
-                  <th className="px-6 py-3.5">Deductions</th>
-                  <th className="px-6 py-3.5">Net Pay</th>
-                  <th className="px-6 py-3.5">Actions</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Employee</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Month</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Basic</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Bonus</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Deductions</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Net Pay</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className={`divide-y ${isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
@@ -496,7 +502,7 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                     return (
                       <tr key={rId} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
                         }`}>
-                        <td className="px-6 py-3.5">
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             <div className="h-9 w-9 rounded-full bg-gradient-to-br from-rose-400 to-pink-600 flex items-center justify-center text-white text-xs font-bold uppercase shrink-0 shadow-md shadow-rose-500/20">
                               {String(empName)[0]}
@@ -507,22 +513,22 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-3.5">
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
                           <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
                             {row.month}
                           </span>
                         </td>
-                        <td className={`px-6 py-3.5 text-sm font-mono font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{fmtCurr(row.basic_salary)}</td>
-                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400">{fmtCurr(row.bonus, '+₹')}</td>
-                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400">{fmtCurr(row.deductions, '-₹')}</td>
-                        <td className="px-6 py-3.5">
+                        <td className={`px-4 sm:px-5 py-3.5 text-sm font-mono font-semibold whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{fmtCurr(row.basic_salary)}</td>
+                        <td className="px-4 sm:px-5 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{fmtCurr(row.bonus, '+₹')}</td>
+                        <td className="px-4 sm:px-5 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">{fmtCurr(row.deductions, '-₹')}</td>
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
                           <span className={`inline-flex items-center px-3 py-1 rounded-xl font-mono text-sm font-bold border shadow-sm ${isDark ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
                             }`}>
                             {fmtCurr(row.net_pay || row.net_salary)}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap text-right">
+                          <div className="flex items-center justify-end gap-2">
                             <button onClick={() => setPreviewItem(row)}
                               className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10' : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'}`} title="View Payslip">
                               <Banknote className="h-4 w-4" />

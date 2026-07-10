@@ -381,7 +381,8 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
       <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
         {/* Header */}
         <div className={`px-6 pt-5 pb-4 sm:px-8 relative z-10`}>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-4">
+            {/* Top row: Title and Primary Action Button */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
               <div className="flex items-start gap-4">
                 <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
@@ -401,7 +402,7 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
               {canWrite && (
                 <button
                   onClick={() => openModal()}
-                  className="inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 hover:from-emerald-600 hover:via-teal-700 hover:to-cyan-700 text-white px-5 py-2.5 rounded-xl text-sm font-extrabold tracking-wide transition-all shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:scale-[1.03] active:scale-95 shrink-0 border border-emerald-400/30"
+                  className="inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 hover:from-emerald-600 hover:via-teal-700 hover:to-cyan-700 text-white px-5 py-2.5 rounded-xl text-sm font-extrabold tracking-wide transition-all shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:scale-[1.03] active:scale-95 shrink-0 border border-emerald-400/30 self-start sm:self-auto"
                 >
                   <Plus className="h-5 w-5 stroke-[2.5]" />
                   <span>Add Employee</span>
@@ -409,27 +410,28 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
               )}
             </div>
 
-            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full justify-between sm:justify-end pt-2">
+            {/* Bottom row: Filter Toolbar */}
+            <div className="flex items-center gap-3 flex-wrap w-full pt-1">
               {!isEmployee && (
                 <>
                   {/* Search — frosted */}
-                  <div className="relative w-full sm:w-auto">
+                  <div className="relative w-full sm:w-auto min-w-[180px] flex-1 sm:flex-initial">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                     <input
                       type="text"
                       placeholder="Search employees…"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-48 backdrop-blur-sm ${glassInput}`}
+                      className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full backdrop-blur-sm ${glassInput}`}
                     />
                   </div>
                   {/* Status filter — frosted */}
-                  <div className="relative">
+                  <div className="relative flex-1 sm:flex-initial min-w-[130px]">
                     <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                     >
                       <option value="all">All Status</option>
                       <option value="active">Active</option>
@@ -442,12 +444,12 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
                     </div>
                   </div>
                   {/* Department filter — frosted */}
-                  <div className="relative">
+                  <div className="relative flex-1 sm:flex-initial min-w-[150px]">
                     <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <select
                       value={departmentFilter}
                       onChange={(e) => setDepartmentFilter(e.target.value)}
-                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                     >
                       <option value="all">All Departments</option>
                       {departmentsList.map((d) => (
@@ -461,12 +463,12 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
                     </div>
                   </div>
                   {/* Branch filter — frosted (Bug #51) */}
-                  <div className="relative">
+                  <div className="relative flex-1 sm:flex-initial min-w-[140px]">
                     <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <select
                       value={branchFilter}
                       onChange={(e) => setBranchFilter(e.target.value)}
-                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                      className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                     >
                       <option value="all">All Branches</option>
                       {branchesList.map((b) => (
@@ -483,7 +485,7 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
               )}
 
               {/* View Switcher Pill */}
-              <div className={`flex items-center p-1 rounded-xl border backdrop-blur-sm ${isDark ? 'bg-slate-800/60 border-slate-700/50' : 'bg-slate-100/80 border-slate-200/80'}`}>
+              <div className={`flex items-center p-1 rounded-xl border backdrop-blur-sm shrink-0 ${isDark ? 'bg-slate-800/60 border-slate-700/50' : 'bg-slate-100/80 border-slate-200/80'}`}>
                 <button
                   onClick={() => setViewMode('table')}
                   title="Table View"
@@ -764,13 +766,13 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
                     : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
                   }`} style={{ backdropFilter: 'blur(10px)' }}>
                   <tr>
-                    <th className="px-6 py-3.5">Employee</th>
-                    <th className="px-6 py-3.5">Email</th>
-                    <th className="px-6 py-3.5">Designation</th>
-                    <th className="px-6 py-3.5">Department</th>
-                    <th className="px-6 py-3.5">Joined</th>
-                    <th className="px-6 py-3.5">Status</th>
-                    {canWrite && <th className="px-6 py-3.5">Actions</th>}
+                    <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Employee</th>
+                    <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Email</th>
+                    <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Designation</th>
+                    <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Department</th>
+                    <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Joined</th>
+                    <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Status</th>
+                    {canWrite && <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className={`divide-y ${isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
@@ -803,61 +805,61 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
                       return (
                         <tr key={emp?.employee_id || Math.random()} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
                           }`} style={{ backdropFilter: 'blur(4px)' }}>
-                          <td className="px-6 py-3.5">
-                            <div className="flex items-center gap-3">
-                              <div className="relative">
-                                <div className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-bold uppercase shrink-0 shadow-md shadow-blue-500/20">
-                                  {String(emp.first_name || '?')[0]}
-                                </div>
-                                <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${dotColor}`} />
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
+                          <div className="flex items-center gap-3">
+                            <div className="relative">
+                              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-bold uppercase shrink-0 shadow-md shadow-blue-500/20">
+                                {String(emp.first_name || '?')[0]}
                               </div>
-                              <div>
-                                <div className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{emp.first_name} {emp.last_name}</div>
-                                {emp.role_name && <div className={`text-xs mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{emp.role_name}</div>}
-                              </div>
+                              <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${dotColor}`} />
+                            </div>
+                            <div>
+                              <div className={`font-semibold text-sm leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{emp.first_name} {emp.last_name}</div>
+                              {emp.role_name && <div className={`text-xs mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{emp.role_name}</div>}
+                            </div>
+                          </div>
+                        </td>
+                        <td className={`px-4 sm:px-5 py-3.5 text-sm whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.email || '—'}</td>
+                        <td className={`px-4 sm:px-5 py-3.5 text-sm whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.designation || '—'}</td>
+                        <td className={`px-4 sm:px-5 py-3.5 text-sm font-medium whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                          {emp.department_name || departmentsList.find(d => String(d.department_id) === String(emp.department_id))?.department_name || '—'}
+                        </td>
+                        <td className={`px-4 sm:px-5 py-3.5 text-sm whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                          {emp.joining_date ? new Date(emp.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                        </td>
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
+                          {stNorm === 'terminated' || stNorm === 'inactive' ? (
+                            <span className="bg-rose-600 text-white font-bold px-2.5 py-0.5 rounded-full text-xs inline-flex items-center gap-1 shadow-sm shadow-rose-600/30">
+                              <XCircle className="h-3 w-3" /> Terminated
+                            </span>
+                          ) : (
+                            <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
+                              {formatStatusLabel(emp.status)}
+                            </span>
+                          )}
+                        </td>
+                        {canWrite && (
+                          <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => openModal(emp)}
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-500 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'
+                                  }`}
+                                title="Edit"
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(emp.employee_id)}
+                                className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-500 hover:text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50'
+                                  }`}
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
                             </div>
                           </td>
-                          <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.email || '—'}</td>
-                          <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{emp.designation || '—'}</td>
-                          <td className={`px-6 py-3.5 text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                            {emp.department_name || departmentsList.find(d => String(d.department_id) === String(emp.department_id))?.department_name || '—'}
-                          </td>
-                          <td className={`px-6 py-3.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                            {emp.joining_date ? new Date(emp.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
-                          </td>
-                          <td className="px-6 py-3.5">
-                            {stNorm === 'terminated' || stNorm === 'inactive' ? (
-                              <span className="bg-rose-600 text-white font-bold px-2.5 py-0.5 rounded-full text-xs inline-flex items-center gap-1 shadow-sm shadow-rose-600/30">
-                                <XCircle className="h-3 w-3" /> Terminated
-                              </span>
-                            ) : (
-                              <span className={statusBadgeClasses[emp.status] || statusBadgeClasses.inactive}>
-                                {formatStatusLabel(emp.status)}
-                              </span>
-                            )}
-                          </td>
-                          {canWrite && (
-                            <td className="px-6 py-3.5">
-                              <div className="flex items-center gap-1">
-                                <button
-                                  onClick={() => openModal(emp)}
-                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-500 hover:text-blue-400 hover:bg-blue-500/10' : 'text-slate-400 hover:text-blue-500 hover:bg-blue-50'
-                                    }`}
-                                  title="Edit"
-                                >
-                                  <Edit2 className="h-4 w-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleDelete(emp.employee_id)}
-                                  className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-500 hover:text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50'
-                                    }`}
-                                  title="Delete"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
+                        )}
                         </tr>
                       );
                     })
