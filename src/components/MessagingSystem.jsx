@@ -16,10 +16,30 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
     const chatEndRef = useRef(null);
     const activeChatUserRef = useRef(null);
     const pollingRef = useRef(null);
-    const highWaterRef = useRef(0); // highest message_id we've seen from server
+const highWaterRef = useRef(0); // highest message_id we've seen from server
     const loadingChatRef = useRef(false); // true while switching chats
 
     const quickEmojis = ['😊', '👍', '🔥', '❤️', '😂', '🙌', '🚀', '🎉', '💯', '👏', '⚠️', '👀'];
+
+    const getAvatarColor = (name) => {
+        const colors = [
+            { bg: 'bg-blue-100 dark:bg-blue-900/40', text: 'text-blue-700 dark:text-blue-400' },
+            { bg: 'bg-emerald-100 dark:bg-emerald-900/40', text: 'text-emerald-700 dark:text-emerald-400' },
+            { bg: 'bg-purple-100 dark:bg-purple-900/40', text: 'text-purple-700 dark:text-purple-400' },
+            { bg: 'bg-pink-100 dark:bg-pink-900/40', text: 'text-pink-700 dark:text-pink-400' },
+            { bg: 'bg-amber-100 dark:bg-amber-900/40', text: 'text-amber-700 dark:text-amber-400' },
+            { bg: 'bg-teal-100 dark:bg-teal-900/40', text: 'text-teal-700 dark:text-teal-400' },
+            { bg: 'bg-rose-100 dark:bg-rose-900/40', text: 'text-rose-700 dark:text-rose-400' },
+            { bg: 'bg-indigo-100 dark:bg-indigo-900/40', text: 'text-indigo-700 dark:text-indigo-400' }
+        ];
+        let hash = 0;
+        const str = name || 'User';
+        for (let i = 0; i < str.length; i++) {
+            hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        const index = Math.abs(hash) % colors.length;
+        return colors[index];
+    };
 
     const currentUserId = user?.id || user?.employeeId || user?.employee_id || user?.userId;
     const currentOrgId = user?.orgId || user?.organisation_id || 1;
@@ -51,11 +71,20 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                     'x-org-id': String(currentOrgId || 1)
                 }
             });
-            if (res.ok) {
+if (res.ok) {
                 const data = await res.json();
                 const members = Array.isArray(data) ? data : [];
                 setOrgMembers(members);
-                if (members.length > 0) setActiveChatUser(members[0]);
+                
+                // IMPORTANT: Check for incoming widget target!
+                if (window.messagingTargetUser) {
+                    const targetId = String(window.messagingTargetUser.id);
+                    const target = members.find(m => String(m.id) === targetId) || window.messagingTargetUser;
+                    setActiveChatUser(target);
+                    // Do not clear target here! Let the useEffect cleanup handle it safely.
+                } else if (members.length > 0) {
+                    setActiveChatUser(members[0]);
+                }
             } else {
                 setDirectoryError(`Server error (${res.status}). Please retry.`);
             }
@@ -67,6 +96,13 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
     }, [currentUserId, currentOrgId, apiUrl]);
 
     useEffect(() => { fetchMembers(); }, [fetchMembers]);
+    
+    // Clear global routing state on unmount
+    useEffect(() => {
+        return () => {
+            window.messagingTargetUser = null;
+        };
+    }, []);
 
     // ── 2. LOAD CHAT HISTORY when active user changes ─────────────────────────
     useEffect(() => {
@@ -307,6 +343,7 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                         {!isLoading && orgMembers.map(member => {
                             const isActive = activeChatUser?.id === member.id;
                             const badge = unreadCounts[member.id] || 0;
+                            const avatarColor = getAvatarColor(member.name);
                             return (
                                 <div key={member.id} onClick={() => setActiveChatUser(member)}
                                      className={`p-3 rounded-xl cursor-pointer flex items-center justify-between transition-all ${
@@ -315,15 +352,15 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                                              : isDark ? 'text-slate-300 hover:bg-slate-800/60' : 'text-slate-700 hover:bg-slate-100'
                                      }`}>
                                     <div className="flex items-center min-w-0 gap-3">
-                                        <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${isActive ? 'bg-white/20' : isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
-                                            <User className="h-4 w-4" />
+                                        <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 font-bold ${isActive ? 'bg-white/20 text-white' : avatarColor.bg + ' ' + avatarColor.text}`}>
+                                            {member.name.charAt(0)}
                                         </div>
                                         <div className="truncate flex flex-col text-left">
                                             <span className={`text-sm truncate ${badge > 0 && !isActive ? 'font-black' : 'font-medium'}`}>
                                                 {member.name}
                                             </span>
-                                            <span className={`text-xs truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
-                                                {member.role}
+                                            <span className={`text-[10px] sm:text-xs truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
+                                                {member.department ? `${member.role} • ${member.department}` : (member.role || 'Employee')}
                                             </span>
                                         </div>
                                     </div>
@@ -343,9 +380,14 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                     {/* Header */}
                     <div className={`p-4 border-b font-bold flex items-center justify-between ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
                         <div className="flex items-center">
-                            <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 ${isDark ? 'bg-blue-900/40 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
-                                <User className="h-4 w-4" />
-                            </div>
+                            {(() => {
+                                const headerColor = activeChatUser ? getAvatarColor(activeChatUser.name) : { bg: isDark ? 'bg-slate-800' : 'bg-slate-200', text: isDark ? 'text-slate-400' : 'text-slate-500' };
+                                return (
+                                    <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 font-bold ${headerColor.bg} ${headerColor.text}`}>
+                                        {activeChatUser ? activeChatUser.name.charAt(0) : <User className="h-4 w-4" />}
+                                    </div>
+                                );
+                            })()}
                             {activeChatUser ? activeChatUser.name : 'Select a conversation'}
                         </div>
                         {activeChatUser && (

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import apiClient from './services/apiClient';
 import { fetchWorkforcePermissions, hasWorkforceAccess, subscribeToWorkforcePermissions } from './config/workforceConfig';
 
@@ -6,12 +6,12 @@ import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
     ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle,
-    ShieldOff, Menu, X, QrCode, Database, Laptop, Activity, MoveHorizontal, GripHorizontal, Plus, Layers
+    ShieldOff, Menu, X, QrCode, Database, Laptop, Activity, MoveHorizontal, GripHorizontal, Plus, Layers, BookOpen, ChevronLeft, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
-import MessagingSystem from './components/MessagingSystem';
+// Note: MessagingSystem is now integrated at the bottom of this file to allow cross-communication
 import BuildingManagement from './components/BuildingManagement';
 import EmployeeManagement from './components/EmployeeManagement';
 import RoleBasedAccessControl from './components/RoleBasedAccessControl';
@@ -32,6 +32,26 @@ import assetSvg from './assets/asset.svg';
 import utilSvg from './assets/utility.svg';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+
+export const getAvatarColor = (name) => {
+    const colors = [
+        { bg: 'bg-blue-100 dark:bg-blue-900/40', text: 'text-blue-700 dark:text-blue-400' },
+        { bg: 'bg-emerald-100 dark:bg-emerald-900/40', text: 'text-emerald-700 dark:text-emerald-400' },
+        { bg: 'bg-purple-100 dark:bg-purple-900/40', text: 'text-purple-700 dark:text-purple-400' },
+        { bg: 'bg-pink-100 dark:bg-pink-900/40', text: 'text-pink-700 dark:text-pink-400' },
+        { bg: 'bg-amber-100 dark:bg-amber-900/40', text: 'text-amber-700 dark:text-amber-400' },
+        { bg: 'bg-teal-100 dark:bg-teal-900/40', text: 'text-teal-700 dark:text-teal-400' },
+        { bg: 'bg-rose-100 dark:bg-rose-900/40', text: 'text-rose-700 dark:text-rose-400' },
+        { bg: 'bg-indigo-100 dark:bg-indigo-900/40', text: 'text-indigo-700 dark:text-indigo-400' }
+    ];
+    let hash = 0;
+    const str = name || 'User';
+    for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const index = Math.abs(hash) % colors.length;
+    return colors[index];
+};
 
 const FEATURE_MODULES = [
     {
@@ -117,11 +137,44 @@ const FEATURE_MODULES = [
         color: 'bg-teal-500',
         features: [
             { name: 'Messaging System', roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
-            { name: 'Notification Center', roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] },
+            { name: 'Notification Center', roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'] }
+        ]
+    },
+    {
+        id: 'knowledge',
+        title: 'Knowledge Base',
+        icon: BookOpen,
+        color: 'bg-amber-500',
+        features: [
             { name: 'Knowledge Base', roles: ['PA', 'SA', 'HR', 'IT', 'EMP'] }
         ]
     }
 ];
+
+const SEARCH_KEYWORDS = {
+    'Building Management': ['room', 'booking', 'building', 'space', 'spaces', 'facility', 'floor', 'desk', 'workspace'],
+    'Asset Management': ['asset', 'lifecycle', 'hardware', 'laptop', 'inventory', 'equipment', 'device', 'it'],
+    'Utility Consumption Monitoring': ['utility', 'consumption', 'electricity', 'water', 'gas', 'energy', 'power', 'meter'],
+    'Organization Management': ['branch', 'organization', 'company', 'subsidiary', 'corp', 'office', 'hq'],
+    'Smart Parking Management': ['parking', 'car', 'vehicle', 'slot', 'garage', 'parking lot', 'license plate'],
+    'Parking Reservation System': ['reserve parking', 'book parking', 'my parking'],
+    'Parking Utilization Analytics': ['parking analytics', 'parking stats', 'occupancy'],
+    'Employee Management': ['employee', 'staff', 'worker', 'profile', 'people', 'hr', 'user'],
+    'Role-Based Access Control (RBAC)': ['role', 'rbac', 'access', 'permission', 'rights', 'security'],
+    'Attendance Management': ['attendance', 'check in', 'check out', 'time', 'clock', 'timesheet', 'punch'],
+    'Leave Management': ['leave', 'holiday', 'vacation', 'time off', 'sick', 'pto', 'absence'],
+    'Payroll Management': ['payroll', 'salary', 'payslip', 'wage', 'compensation', 'pay', 'slip'],
+    'Ticket Management System': ['ticket', 'support', 'issue', 'helpdesk', 'repair', 'fix', 'maintenance', 'breakdown', 'complaint'],
+    'Department Management': ['department', 'unit', 'division', 'team'],
+    'Messaging System': ['message', 'chat', 'communication', 'inbox', 'dm', 'text'],
+    'Notification Center': ['notification', 'alert', 'bell', 'update'],
+    'Knowledge Base': ['knowledge', 'article', 'faq', 'help', 'guide', 'wiki', 'kb', 'manual', 'how to'],
+    'Organization Galaxy': ['galaxy', '3d', 'map', 'interactive', 'visualizer'],
+    'Reports & Analytics Dashboard': ['report', 'analytics', 'dashboard', 'chart', 'graph', 'metrics', 'stats'],
+    'Facility Heatmap': ['heatmap', 'density', 'crowd', 'heat'],
+    'Audit Log Management': ['audit', 'log', 'history', 'trace', 'track'],
+    'Predictive Maintenance': ['predictive', 'ai', 'forecast'],
+};
 
 const IsometricCube = ({ x, y, color = 'white', scale = 1, isDark = false, className = '', style = {} }) => {
     const strokeColor = isDark ? '#475569' : '#27272a';
@@ -144,6 +197,28 @@ const IsometricCube = ({ x, y, color = 'white', scale = 1, isDark = false, class
             </g>
         </g>
     );
+};
+
+const getFeatureDisplayInfo = (name, roleCode) => {
+    const isEmpOrStaff = ['EMP', 'MS', 'SS'].includes(String(roleCode || '').toUpperCase());
+    if (!isEmpOrStaff) {
+        return {
+            title: name,
+            desc: 'Click to access this functionality in your workspace'
+        };
+    }
+    switch (name) {
+        case 'Employee Management':
+            return { title: 'My Profile', desc: 'View your personal information, designation, and branch assignment' };
+        case 'Attendance Management':
+            return { title: 'My Attendance', desc: 'Check in, check out, and view your daily work hours' };
+        case 'Leave Management':
+            return { title: 'My Leaves', desc: 'Submit new leave requests and check approval status' };
+        case 'Payroll Management':
+            return { title: 'My Payslips', desc: 'View monthly payslips, salary breakdowns, and net payouts' };
+        default:
+            return { title: name, desc: 'Click to access this functionality in your workspace' };
+    }
 };
 
 const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
@@ -191,21 +266,21 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                 .cube-anim-left { animation: cubeIsoLeft 5.5s ease-in-out infinite; }
             `}</style>
             
-            <div className={`rounded-[2rem] w-full max-w-5xl h-[600px] flex flex-col md:flex-row overflow-hidden border relative transition-colors duration-300 ${isDark ? 'bg-[#0F1623] shadow-2xl shadow-black/80 border-slate-800' : 'bg-white shadow-2xl shadow-slate-300/50 border-slate-200'}`}>
+            <div className={`rounded-[2rem] w-full max-w-5xl h-auto min-h-[500px] md:h-[600px] flex flex-col md:flex-row overflow-hidden border relative transition-colors duration-300 ${isDark ? 'bg-[#0F1623] shadow-2xl shadow-black/80 border-slate-800' : 'bg-white shadow-2xl shadow-slate-300/50 border-slate-200'}`}>
                 
-                <div className={`w-full md:w-5/12 p-10 md:p-12 flex flex-col justify-center relative z-10 transition-colors duration-300 ${isDark ? 'bg-[#0B121E]' : 'bg-white'}`}>
-                    <div className="absolute top-8 left-10">
+                <div className={`w-full md:w-5/12 p-8 md:p-12 flex flex-col justify-center relative z-10 transition-colors duration-300 ${isDark ? 'bg-[#0B121E]' : 'bg-white'}`}>
+                    <div className="absolute top-6 right-6 md:top-8 md:left-10 md:right-auto">
                         <button type="button" onClick={toggleTheme} className={`p-2 rounded-full border transition-all ${isDark ? 'border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800' : 'border-slate-300 text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`} aria-label="Toggle Dark Mode">
                             {isDark ? <Sun size={16} /> : <Moon size={16} />}
                         </button>
                     </div>
 
-                    <div className="mt-12">
-                        <h1 className={`text-3xl md:text-4xl font-extrabold tracking-tight mb-8 leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    <div className="mt-8 md:mt-12">
+                        <h1 className={`text-2xl md:text-4xl font-extrabold tracking-tight mb-6 md:mb-8 leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                             Sign in to Smart<br/>BMS Dashboard
                         </h1>
                         
-                        <form onSubmit={handleLogin} className="space-y-5">
+                        <form onSubmit={handleLogin} className="space-y-4 md:space-y-5">
                             {error && <div className={`px-4 py-3 rounded-xl text-xs font-medium border ${isDark ? 'text-red-400 bg-red-900/20 border-red-800/50' : 'text-red-600 bg-red-50 border-red-100'}`}>{error}</div>}
                             
                             <div className="relative">
@@ -223,8 +298,8 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                                 <label htmlFor="remember" className={`ml-2 text-xs font-medium cursor-pointer ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Remember me</label>
                             </div>
                             
-                            <div className="pt-6">
-                                <button type="submit" disabled={isLoading} className={`px-8 py-2.5 rounded-full text-sm font-bold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${isDark ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-200' : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'}`}>
+                            <div className="pt-4 md:pt-6">
+                                <button type="submit" disabled={isLoading} className={`w-full md:w-auto px-8 py-2.5 rounded-full text-sm font-bold transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${isDark ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-200' : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'}`}>
                                     {isLoading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null}
                                     {isLoading ? 'Signing in...' : 'Sign in'}
                                 </button>
@@ -307,28 +382,6 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
             </div>
         </div>
     );
-};
-
-const getFeatureDisplayInfo = (name, roleCode) => {
-    const isEmpOrStaff = ['EMP', 'MS', 'SS'].includes(String(roleCode || '').toUpperCase());
-    if (!isEmpOrStaff) {
-        return {
-            title: name,
-            desc: 'Click to access this functionality in your workspace'
-        };
-    }
-    switch (name) {
-        case 'Employee Management':
-            return { title: 'My Profile', desc: 'View your personal information, designation, and branch assignment' };
-        case 'Attendance Management':
-            return { title: 'My Attendance', desc: 'Check in, check out, and view your daily work hours' };
-        case 'Leave Management':
-            return { title: 'My Leaves', desc: 'Submit new leave requests and check approval status' };
-        case 'Payroll Management':
-            return { title: 'My Payslips', desc: 'View monthly payslips, salary breakdowns, and net payouts' };
-        default:
-            return { title: name, desc: 'Click to access this functionality in your workspace' };
-    }
 };
 
 const ALL_WORKFORCE_TABS = [
@@ -428,15 +481,16 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark, onUpdat
         <div className="space-y-4 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className={`rounded-2xl md:rounded-3xl border p-2 ${isTerminatedUser ? 'border-rose-600/80 bg-gradient-to-r from-rose-950/80 via-slate-900 to-rose-950/80 shadow-lg shadow-rose-950/50' : (isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white')}`}>
                 <div className="flex flex-col gap-3 p-3 md:p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
+                    <div className="min-w-0">
                         <button onClick={onBack} className={`text-sm font-medium transition-colors ${isTerminatedUser ? 'text-rose-400 hover:text-rose-200' : (isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900')}`}>Back to Modules</button>
-                        <h2 className={`mt-1 md:mt-2 text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2 ${isTerminatedUser ? 'text-rose-400' : (isDark ? 'text-white' : 'text-slate-900')}`}>
-                            Workforce Management {isTerminatedUser && <span className="text-xs bg-rose-600 text-white font-mono px-2 py-0.5 rounded-full">REVOKED</span>}
+                        <h2 className={`mt-1 md:mt-2 text-lg sm:text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2 truncate ${isTerminatedUser ? 'text-rose-400' : (isDark ? 'text-white' : 'text-slate-900')}`}>
+                            <span className="truncate">Workforce Management</span>
+                            {isTerminatedUser && <span className="text-[10px] sm:text-xs bg-rose-600 text-white font-mono px-2 py-0.5 rounded-full shrink-0">REVOKED</span>}
                         </h2>
                     </div>
-                    <div className="flex flex-wrap gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-hide">
+                    <div className="flex flex-wrap gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-hide shrink-0">
                         {workforceTabs.map(f => (
-                            <button key={f} onClick={() => handleSelectTab(f)} className={`whitespace-nowrap rounded-full px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-semibold transition-colors ${selectedFeature === f ? (isTerminatedUser ? 'bg-rose-600 text-white shadow-md shadow-rose-600/40' : 'bg-blue-600 text-white') : (isTerminatedUser ? 'bg-rose-950/60 text-rose-300 hover:bg-rose-900/60 border border-rose-500/40' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600')}`}>
+                            <button key={f} onClick={() => handleSelectTab(f)} className={`whitespace-nowrap rounded-full px-3 md:px-4 py-1.5 md:py-2 text-[10px] sm:text-xs md:text-sm font-semibold transition-colors ${selectedFeature === f ? (isTerminatedUser ? 'bg-rose-600 text-white shadow-md shadow-rose-600/40' : 'bg-blue-600 text-white') : (isTerminatedUser ? 'bg-rose-950/60 text-rose-300 hover:bg-rose-900/60 border border-rose-500/40' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600')}`}>
                                 {getFeatureDisplayInfo(f, roleCode).title.replace('Role-Based Access Control (RBAC)', 'RBAC')}
                             </button>
                         ))}
@@ -450,6 +504,7 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark, onUpdat
 
 const AVAILABLE_WIDGETS = [
     { id: 'org-stats', name: 'Organization Overview', targetFeature: 'Organization Management', category: 'Facility', icon: Building2, roles: ['PA', 'SA', 'CEO', 'BM'], defaultCols: 3, defaultRows: 1, minCols: 1, maxCols: 4, minRows: 1, maxRows: 2 },
+    { id: 'quick-messages', name: 'Quick Directory', targetFeature: 'Messaging System', category: 'Communication', icon: MessageSquare, roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'], defaultCols: 2, defaultRows: 2, minCols: 1, maxCols: 4, minRows: 1, maxRows: 4 },
     { id: 'qr-scanner', name: 'Quick Room Scan', targetFeature: 'Building Management', category: 'Operations', icon: QrCode, roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'EMP'], defaultCols: 1, defaultRows: 2, minCols: 1, maxCols: 2, minRows: 1, maxRows: 3 },
     { id: 'active-depts', name: 'Active Departments', targetFeature: 'Building Management', category: 'Facility', icon: Users, roles: ['PA', 'SA', 'CEO'], defaultCols: 1, defaultRows: 1, minCols: 1, maxCols: 2, minRows: 1, maxRows: 2 },
     { id: 'asset-summary', name: 'Asset Summary', targetFeature: 'Asset Management', category: 'Facility', icon: Laptop, roles: ['PA', 'SA', 'CEO'], defaultCols: 2, defaultRows: 1, minCols: 1, maxCols: 4, minRows: 1, maxRows: 2 },
@@ -476,18 +531,139 @@ const OrgStatsWidget = ({ isDark }) => {
     }, []);
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-3 h-full gap-2 sm:gap-3 p-1">
-            <div className={`flex flex-col items-center justify-center p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-indigo-500/10 to-blue-500/5 border-indigo-500/20' : 'bg-gradient-to-br from-indigo-50 to-blue-50/50 border-indigo-100'}`}>
-                <p className={`text-[10px] sm:text-[11px] font-bold uppercase mb-1 tracking-widest ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>Organizations</p>
-                <h3 className={`text-3xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-indigo-900'}`}>{stats.orgs}</h3>
+        <div className="grid grid-cols-3 h-full gap-1.5 sm:gap-3 p-1">
+            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-indigo-500/10 to-blue-500/5 border-indigo-500/20' : 'bg-gradient-to-br from-indigo-50 to-blue-50/50 border-indigo-100'}`}>
+                <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>Organizations</p>
+                <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-indigo-900'}`}>{stats.orgs}</h3>
             </div>
-            <div className={`flex flex-col items-center justify-center p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-100'}`}>
-                <p className={`text-[10px] sm:text-[11px] font-bold uppercase mb-1 tracking-widest ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Total Branches</p>
-                <h3 className={`text-3xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-emerald-900'}`}>{stats.branches}</h3>
+            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-100'}`}>
+                <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Total Branches</p>
+                <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-emerald-900'}`}>{stats.branches}</h3>
             </div>
-            <div className={`flex flex-col items-center justify-center p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-pink-50/50 border-purple-100'}`}>
-                <p className={`text-[10px] sm:text-[11px] font-bold uppercase mb-1 tracking-widest ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Avg Network Size</p>
-                <h3 className={`text-3xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-purple-900'}`}>{stats.avg}</h3>
+            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-pink-50/50 border-purple-100'}`}>
+                <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Avg Size</p>
+                <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-purple-900'}`}>{stats.avg}</h3>
+            </div>
+        </div>
+    );
+};
+
+const QuickMessagesWidget = ({ isDark, user, widgetData, onNavigate }) => {
+    const [members, setMembers] = useState([]);
+    const [unreadCounts, setUnreadCounts] = useState({});
+    const [isLoading, setIsLoading] = useState(true);
+
+    const fetchDirectory = useCallback(async () => {
+        try {
+            const headers = {
+                'x-user-id': String(user?.id || user?.employeeId || 6),
+                'x-org-id': String(user?.orgId || user?.organisation_id || 1)
+            };
+            
+            const [membersRes, unreadRes] = await Promise.all([
+                fetch(`${API}/api/messages/members`, { headers }).catch(() => null),
+                fetch(`${API}/api/messages/unread`, { headers }).catch(() => null)
+            ]);
+
+            if (membersRes && membersRes.ok) {
+                const data = await membersRes.json();
+                setMembers(Array.isArray(data) ? data : []);
+            }
+            if (unreadRes && unreadRes.ok) {
+                const data = await unreadRes.json();
+                const counts = {};
+                if (Array.isArray(data)) {
+                    data.forEach(item => { counts[item.sender_id] = parseInt(item.count); });
+                }
+                setUnreadCounts(counts);
+            }
+        } catch (err) {
+            console.error("Widget fetch error", err);
+        } finally {
+            setIsLoading(false);
+        }
+    }, [user]);
+
+    useEffect(() => {
+        fetchDirectory();
+        const interval = setInterval(fetchDirectory, 3000); 
+        return () => clearInterval(interval);
+    }, [fetchDirectory]);
+
+    const sortedMembers = useMemo(() => {
+        return [...members].sort((a, b) => {
+            const aCount = unreadCounts[a.id] || 0;
+            const bCount = unreadCounts[b.id] || 0;
+            if (aCount !== bCount) return bCount - aCount;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+    }, [members, unreadCounts]);
+
+    const isCompact = widgetData?.cols === 1;
+
+    const handleUserClick = (e, member) => {
+        e.stopPropagation();
+        window.messagingTargetUser = member;
+        if (onNavigate) onNavigate();
+    };
+
+    if (isLoading) return <div className="flex h-full items-center justify-center"><Loader2 className="animate-spin h-6 w-6 text-blue-500" /></div>;
+
+    return (
+        <div className="flex flex-col h-full w-full overflow-hidden relative min-h-0">
+            <div className={`text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-2 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                Directory ({sortedMembers.length})
+            </div>
+            
+            <div className="flex-1 overflow-y-auto pr-1 space-y-1.5 scrollbar-thin min-h-0 pb-2">
+                {isCompact ? (
+                    <div className="grid grid-cols-3 gap-2">
+                        {sortedMembers.map(m => {
+                            const unread = unreadCounts[m.id] || 0;
+                            const avatarColor = getAvatarColor(m.name);
+                            return (
+                                <div key={m.id} onClick={(e) => handleUserClick(e, m)} className="relative flex flex-col items-center group cursor-pointer p-1" title={m.name}>
+                                    <div className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full flex items-center justify-center font-bold text-sm sm:text-base transition-transform group-hover:scale-110 shadow-sm ${unread > 0 ? 'ring-2 ring-red-500 ' : ''} ${avatarColor.bg} ${avatarColor.text}`}>
+                                        {m.name.charAt(0)}
+                                    </div>
+                                    {unread > 0 && (
+                                        <span className="absolute top-0 right-0 sm:right-1 bg-red-500 text-white text-[9px] sm:text-[10px] font-black rounded-full h-4 w-4 sm:h-5 sm:w-5 flex items-center justify-center shadow-md border-2 border-white dark:border-slate-900 z-10">
+                                            {unread > 9 ? '9+' : unread}
+                                        </span>
+                                    )}
+                                    <span className={`text-[8px] sm:text-[9px] mt-1.5 truncate w-full text-center ${isDark ? 'text-slate-400 group-hover:text-slate-200' : 'text-slate-500 group-hover:text-slate-900'}`}>
+                                        {m.name.split(' ')[0]}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-1.5">
+                        {sortedMembers.map(m => {
+                            const unread = unreadCounts[m.id] || 0;
+                            const avatarColor = getAvatarColor(m.name);
+                            return (
+                                <div key={m.id} onClick={(e) => handleUserClick(e, m)} className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-all border ${unread > 0 ? (isDark ? 'bg-red-500/10 border-red-500/30 hover:bg-red-500/20 shadow-[0_0_15px_rgba(239,68,68,0.15)]' : 'bg-red-50 border-red-200 hover:bg-red-100 shadow-sm') : (isDark ? 'bg-slate-800/50 border-transparent hover:bg-slate-800' : 'bg-slate-50 border-transparent hover:bg-slate-100')}`}>
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <div className={`h-8 w-8 sm:h-10 sm:w-10 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 shadow-sm relative ${unread > 0 ? 'ring-2 ring-red-500 ' : ''} ${avatarColor.bg} ${avatarColor.text}`}>
+                                            {m.name.charAt(0)}
+                                        </div>
+                                        <div className="flex flex-col min-w-0">
+                                            <span className={`text-xs sm:text-sm truncate ${unread > 0 ? 'font-black text-red-600 dark:text-red-400' : (isDark ? 'font-semibold text-slate-200' : 'font-semibold text-slate-800')}`}>{m.name}</span>
+                                            <span className={`text-[9px] sm:text-[10px] truncate ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{m.department ? `${m.role} • ${m.department}` : (m.role || 'Employee')}</span>
+                                        </div>
+                                    </div>
+                                    {unread > 0 && (
+                                        <div className="bg-red-500 text-white text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full shadow-md shrink-0 ml-2">
+                                            {unread > 9 ? '9+' : unread} New
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -638,22 +814,22 @@ const QrScannerWidget = ({ isDark, user }) => {
                  </div>
              ) : roomData ? (
                  <div className="flex-1 flex flex-col justify-center animate-in fade-in zoom-in-95 h-full">
-                     <div className="flex justify-between items-start mb-2">
-                        <h4 className={`font-bold text-base sm:text-lg truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{roomData.room_name || roomData.room_code}</h4>
-                        <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider shrink-0 ml-2 flex items-center ${roomData.isBooked ? 'bg-rose-500/20 text-rose-500' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'}`}>{roomData.isBooked ? 'Booked' : 'Available'}</span>
+                     <div className="flex justify-between items-start mb-2 w-full min-w-0">
+                        <h4 className={`font-bold text-sm sm:text-lg truncate flex-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{roomData.room_name || roomData.room_code}</h4>
+                        <span className={`text-[8px] sm:text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider shrink-0 ml-2 flex items-center ${roomData.isBooked ? 'bg-rose-500/20 text-rose-500' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'}`}>{roomData.isBooked ? 'Booked' : 'Available'}</span>
                      </div>
-                     <div className={`space-y-0.5 p-2 rounded-lg border ${isDark ? 'bg-slate-800/50 border-slate-700/50' : 'bg-slate-50 border-slate-100'}`}>
-                         <p className={`text-[10px] sm:text-xs flex justify-between ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={isDark ? 'text-slate-300' : 'text-slate-700'}>Code:</strong> <span>{roomData.room_code}</span></p>
-                         <p className={`text-[10px] sm:text-xs flex justify-between ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={isDark ? 'text-slate-300' : 'text-slate-700'}>Capacity:</strong> <span>{roomData.capacity} pax</span></p>
+                     <div className={`space-y-0.5 p-1.5 sm:p-2 rounded-lg border w-full min-w-0 ${isDark ? 'bg-slate-800/50 border-slate-700/50' : 'bg-slate-50 border-slate-100'}`}>
+                         <p className={`text-[9px] sm:text-xs flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Code:</strong> <span className="truncate">{roomData.room_code}</span></p>
+                         <p className={`text-[9px] sm:text-xs flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Capacity:</strong> <span className="truncate">{roomData.capacity} pax</span></p>
                          {roomData.isBooked && (
-                             <p className={`text-[10px] sm:text-xs mt-1 pt-1 border-t ${isDark ? 'border-slate-700 text-rose-300' : 'border-slate-200 text-rose-700'}`}>
+                             <p className={`text-[9px] sm:text-xs mt-1 pt-1 border-t truncate w-full ${isDark ? 'border-slate-700 text-rose-300' : 'border-slate-200 text-rose-700'}`}>
                                  <strong className="block mb-0.5">Reserved for:</strong> {roomData.bookingDetails?.purpose || 'Meeting'}
                              </p>
                          )}
                      </div>
 
                      {!roomData.isBooked && (
-                         <div className="mt-2 flex flex-col gap-1.5">
+                         <div className="mt-2 flex flex-col gap-1.5 w-full">
                              <input 
                                  type="text"
                                  value={bookingPurpose}
@@ -682,10 +858,10 @@ const QrScannerWidget = ({ isDark, user }) => {
                      <button onClick={(e) => { e.stopPropagation(); setRoomData(null); setScanId(''); setBookingMessage(null); }} className={`mt-2 w-full py-1.5 sm:py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Scan Another</button>
                  </div>
              ) : (
-                 <div className="flex flex-col items-center justify-center h-full group pb-2 sm:pb-0">
-                    <button onClick={(e) => { e.stopPropagation(); setIsScanning(true); }} className="relative mb-3 sm:mb-4 cursor-pointer focus:outline-none outline-none group mt-auto">
+                 <div className="flex flex-col items-center justify-center h-full group pb-1 sm:pb-0">
+                    <button onClick={(e) => { e.stopPropagation(); setIsScanning(true); }} className="relative mb-2 sm:mb-4 cursor-pointer focus:outline-none outline-none group mt-auto">
                         <div className={`p-3 sm:p-4 rounded-full border-2 border-dashed transition-all group-hover:scale-110 group-hover:border-solid ${isDark ? 'border-indigo-500/50 bg-indigo-500/10 text-indigo-400 group-hover:bg-indigo-500/30 group-hover:border-indigo-500' : 'border-indigo-300 bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 group-hover:border-indigo-400'}`}>
-                            <QrCode className="w-7 h-7 sm:w-9 sm:h-9" />
+                            <QrCode className="w-6 h-6 sm:w-9 sm:h-9" />
                         </div>
                         {loading && <div className="absolute top-0 left-0 w-full h-0.5 bg-indigo-500 shadow-[0_0_8px_#6366f1] animate-[cubeUp_1.5s_ease-in-out_infinite]" />}
                     </button>
@@ -698,8 +874,8 @@ const QrScannerWidget = ({ isDark, user }) => {
                             onChange={e => setScanId(e.target.value)}
                             className={`w-full text-[10px] sm:text-xs text-center border-b pb-1 mb-1 sm:mb-2 outline-none bg-transparent transition-colors ${isDark ? 'border-slate-700 text-white focus:border-indigo-500 placeholder-slate-600' : 'border-slate-300 text-slate-800 focus:border-indigo-600 placeholder-slate-400'}`} 
                         />
-                        <div className="h-3 sm:h-4 mb-1 sm:mb-2 flex items-center justify-center">
-                            {error && <span className="text-[9px] sm:text-[10px] text-rose-500 block text-center animate-in fade-in">{error}</span>}
+                        <div className="h-3 sm:h-4 mb-1 flex items-center justify-center">
+                            {error && <span className="text-[8px] sm:text-[10px] text-rose-500 block text-center animate-in fade-in truncate">{error}</span>}
                         </div>
                         <button type="submit" disabled={loading || !scanId} className={`w-full py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-bold shadow-sm uppercase tracking-wider transition-all active:scale-95 ${isDark ? 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/40' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'} disabled:opacity-50 disabled:active:scale-100`}>
                             {loading ? 'Lookup...' : 'Lookup'}
@@ -767,25 +943,25 @@ const ActiveDeptsWidget = ({ isDark }) => {
 
     return (
         <div className="flex flex-col h-full justify-between">
-            <div className="flex flex-col gap-2 mb-3">
-                <div className="flex gap-2">
-                    <select onClick={e => e.stopPropagation()} value={selOrg} onChange={e => setSelOrg(e.target.value)} className={`flex-1 w-1/2 text-[10px] p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+            <div className="flex flex-col gap-1.5 sm:gap-2 mb-2 sm:mb-3">
+                <div className="flex gap-1.5 sm:gap-2 w-full">
+                    <select onClick={e => e.stopPropagation()} value={selOrg} onChange={e => setSelOrg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] p-1 sm:p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                         {orgs.length === 0 ? <option value="">No Orgs</option> : orgs.map(o => <option key={o.organisation_id} value={o.organisation_id}>{o.organisation_name}</option>)}
                     </select>
-                    <select onClick={e => e.stopPropagation()} value={selBldg} onChange={e => setSelBldg(e.target.value)} className={`flex-1 w-1/2 text-[10px] p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+                    <select onClick={e => e.stopPropagation()} value={selBldg} onChange={e => setSelBldg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] p-1 sm:p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                          {buildings.length === 0 ? <option value="">No Bldgs</option> : buildings.map(b => <option key={b.building_id} value={b.building_id}>{b.building_name}</option>)}
                     </select>
                 </div>
-                <select onClick={e => e.stopPropagation()} value={selFlr} onChange={e => setSelFlr(e.target.value)} className={`w-full text-[10px] p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+                <select onClick={e => e.stopPropagation()} value={selFlr} onChange={e => setSelFlr(e.target.value)} className={`w-full min-w-0 text-[9px] sm:text-[10px] p-1 sm:p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                      {floors.length === 0 ? <option value="">No Floors</option> : floors.map(f => <option key={f.id || f.floor_id} value={f.id || f.floor_id}>{f.name || f.short_name}</option>)}
                 </select>
             </div>
-            <div className={`flex items-center justify-between p-3 sm:p-4 rounded-xl border mt-auto ${isDark ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
-                <div>
-                    <p className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Active Departments</p>
-                    <p className={`text-[8px] sm:text-[9px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deployed filtering</p>
+            <div className={`flex items-center justify-between p-2.5 sm:p-4 rounded-xl border mt-auto w-full ${isDark ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
+                <div className="min-w-0 flex-1 mr-2">
+                    <p className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-wider truncate ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Active Departments</p>
+                    <p className={`text-[8px] sm:text-[9px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deployed filtering</p>
                 </div>
-                <h2 className={`text-2xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{depts}</h2>
+                <h2 className={`text-xl sm:text-3xl lg:text-4xl font-black shrink-0 ${isDark ? 'text-white' : 'text-slate-900'}`}>{depts}</h2>
             </div>
         </div>
     );
@@ -824,11 +1000,11 @@ const AssetSummaryWidget = ({ isDark }) => {
     ];
 
     return (
-        <div className="grid grid-cols-3 gap-2 sm:gap-3 h-full content-center">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-3 h-full content-center">
             {statBlocks.map(s => (
-                <div key={s.l} className={`p-2 sm:p-3 rounded-xl flex flex-col justify-center items-center text-center border shadow-md ${s.c}`}>
-                    <span className="text-lg sm:text-2xl font-black">{s.v}</span>
-                    <span className="text-[9px] sm:text-[10px] font-bold uppercase mt-1 tracking-wider text-white/90">{s.l}</span>
+                <div key={s.l} className={`p-1.5 sm:p-3 rounded-xl flex flex-col justify-center items-center text-center border shadow-md ${s.c}`}>
+                    <span className="text-base sm:text-xl lg:text-2xl font-black">{s.v}</span>
+                    <span className="text-[8px] sm:text-[10px] font-bold uppercase mt-1 tracking-wider text-white/90 leading-tight">{s.l}</span>
                 </div>
             ))}
         </div>
@@ -870,21 +1046,21 @@ const UtilityTrendWidget = ({ isDark }) => {
     const maxVal = Math.max(...chartData.map(d => d.val), 1);
 
     return (
-        <div className="flex flex-col h-full justify-between">
-            <div className="flex justify-between items-center shrink-0 mb-2">
-                <select onClick={e => e.stopPropagation()} value={metric} onChange={e => setMetric(e.target.value)} className={`text-[10px] font-bold p-1.5 rounded-lg border outline-none cursor-pointer ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+        <div className="flex flex-col h-full justify-between overflow-hidden">
+            <div className="flex justify-between items-center shrink-0 mb-2 gap-2 w-full min-w-0">
+                <select onClick={e => e.stopPropagation()} value={metric} onChange={e => setMetric(e.target.value)} className={`text-[9px] sm:text-[10px] font-bold p-1 sm:p-1.5 rounded-lg border outline-none cursor-pointer flex-1 min-w-0 truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                     <option value="electricity_kwh">Electricity (kWh)</option>
                     <option value="water_kl">Water (kL)</option>
                     <option value="gas_m3">Gas (m³)</option>
                 </select>
-                <span className={`text-[10px] font-black px-2 py-1 rounded-md uppercase tracking-wider ${percentChange > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
-                    {percentChange > 0 ? '+' : ''}{percentChange}% vs last
+                <span className={`text-[8px] sm:text-[10px] font-black px-1.5 sm:px-2 py-1 rounded-md uppercase tracking-wider shrink-0 ${percentChange > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
+                    {percentChange > 0 ? '+' : ''}{percentChange}% <span className="hidden sm:inline">vs last</span>
                 </span>
             </div>
             
-            <div className="flex-1 w-full flex items-end justify-between gap-1 sm:gap-2 mt-4 min-h-0">
+            <div className="flex-1 w-full flex items-end justify-between gap-1 sm:gap-2 mt-2 sm:mt-4 min-h-0">
                 {chartData.length === 0 ? (
-                    <div className="text-xs text-slate-500 w-full text-center pb-4 self-center">Awaiting Utility Telemetry...</div>
+                    <div className="text-[10px] sm:text-xs text-slate-500 w-full text-center pb-2 self-center">Awaiting Utility Telemetry...</div>
                 ) : (
                     chartData.map((d, i) => (
                         <div 
@@ -900,9 +1076,10 @@ const UtilityTrendWidget = ({ isDark }) => {
     );
 };
 
-const WidgetRenderer = ({ id, isDark, onExpand, user }) => {
+const WidgetRenderer = ({ id, isDark, onExpand, user, widgetData }) => {
     switch (id) {
         case 'org-stats': return <OrgStatsWidget isDark={isDark} />;
+        case 'quick-messages': return <QuickMessagesWidget isDark={isDark} user={user} widgetData={widgetData} onNavigate={onExpand} />;
         case 'qr-scanner': return <QrScannerWidget isDark={isDark} user={user} />;
         case 'active-depts': return <ActiveDeptsWidget isDark={isDark} />;
         case 'asset-summary': return <AssetSummaryWidget isDark={isDark} />;
@@ -918,15 +1095,15 @@ const WidgetRenderer = ({ id, isDark, onExpand, user }) => {
                     </div>
                     <div className={`absolute inset-0 opacity-80 group-hover:opacity-60 transition-opacity bg-gradient-to-t ${isDark ? 'from-[#0B121E] via-[#0B121E]/60 to-transparent' : 'from-white via-white/80 to-transparent'}`} />
                     
-                    <div className="relative z-10 flex flex-col items-center p-2 sm:p-4">
+                    <div className="relative z-10 flex flex-col items-center p-2 sm:p-4 w-full">
                         <Database className={`w-6 h-6 sm:w-9 sm:h-9 mb-2 sm:mb-3 transition-transform duration-500 group-hover:scale-110 drop-shadow-lg ${isDark ? 'text-indigo-400 group-hover:text-indigo-300' : 'text-indigo-600 group-hover:text-indigo-700'}`} />
-                        <span className={`text-xs sm:text-sm font-bold drop-shadow-md text-center ${isDark ? 'text-white' : 'text-slate-800'}`}>Interactive Galaxy</span>
+                        <span className={`text-xs sm:text-sm font-bold drop-shadow-md text-center truncate w-full ${isDark ? 'text-white' : 'text-slate-800'}`}>Interactive Galaxy</span>
                         <span className={`text-[8px] sm:text-[9px] mt-1.5 sm:mt-2 tracking-widest uppercase px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border backdrop-blur-md transition-colors ${isDark ? 'text-indigo-300 border-indigo-500/30 bg-indigo-500/10' : 'text-indigo-600 border-indigo-200 bg-white/80'}`}>Click to Expand</span>
                     </div>
                 </div>
             );
         default:
-            return <div className="p-4 text-center">Widget Unassigned</div>;
+            return <div className="p-4 text-center text-xs">Widget Unassigned</div>;
     }
 };
 
@@ -1012,27 +1189,24 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     const categories = ['All', ...new Set(allowedWidgets.map(w => w.category))];
 
     return (
-        <div className="mb-8 relative z-0 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Click-away overlay for resize menu */}
+        <div className="mb-6 sm:mb-8 relative z-0 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full">
             {openResizeMenuId && (
                 <div className="fixed inset-0 z-40" onClick={() => setOpenResizeMenuId(null)} />
             )}
 
-            {/* Header */}
-            <div className="flex flex-row items-center justify-between mb-4 px-1 gap-2 sm:gap-0">
-                <div>
-                    <h3 className={`text-base sm:text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-800'}`}>My Workspace</h3>
-                    <p className={`text-[10px] sm:text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Personalized telemetry widgets</p>
+            <div className="flex flex-row items-center justify-between mb-3 sm:mb-4 px-1 gap-2 sm:gap-0">
+                <div className="min-w-0 flex-1">
+                    <h3 className={`text-base sm:text-xl font-bold tracking-tight truncate ${isDark ? 'text-white' : 'text-slate-800'}`}>My Workspace</h3>
+                    <p className={`text-[10px] sm:text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Personalized telemetry widgets</p>
                 </div>
                 <button 
                     onClick={() => setIsPanelOpen(true)}
-                    className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all shadow-sm flex items-center shrink-0 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700' : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-200'}`}
+                    className={`px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all shadow-sm flex items-center shrink-0 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700' : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-200'}`}
                 >
-                    <Plus size={14} className="mr-1.5 sm:mr-2" /> Pin Widgets
+                    <Plus size={14} className="mr-1 sm:mr-2" /> Pin Widgets
                 </button>
             </div>
 
-            {/* Widget Grid Layout */}
             {pinnedWidgets.length === 0 ? (
                 <div className={`w-full py-12 rounded-2xl border border-dashed flex flex-col items-center justify-center text-center ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-white border-slate-300'}`}>
                     <LayoutDashboard size={32} className={`mb-3 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
@@ -1040,24 +1214,23 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                     <button onClick={() => setIsPanelOpen(true)} className="mt-3 text-sm text-blue-500 font-bold hover:underline">Pin widgets to get started</button>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 grid-flow-row-dense">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 grid-flow-row-dense">
                     {pinnedWidgets.map((w) => {
                         const wDef = allowedWidgets.find(aw => aw.id === w.id);
                         if (!wDef) return null;
                         
-                        // Optimized for mobile: 1-col is 50% width (col-span-1 of 2), 2-col is 100% (col-span-2)
                         const colSpanClasses = {
                             1: 'col-span-1',
-                            2: 'col-span-2 md:col-span-2 lg:col-span-2',
-                            3: 'col-span-2 md:col-span-3 lg:col-span-3',
-                            4: 'col-span-2 md:col-span-3 lg:col-span-4',
+                            2: 'col-span-1 sm:col-span-2',
+                            3: 'col-span-1 sm:col-span-2 lg:col-span-3',
+                            4: 'col-span-1 sm:col-span-2 lg:col-span-4',
                         };
                         const spanClass = colSpanClasses[w.cols] || colSpanClasses[1];
                         
-                        let rowClass = 'row-span-1 min-h-[140px] sm:min-h-[160px]';
+                        let rowClass = 'row-span-1 min-h-[160px]';
                         if (w.rows === 4) rowClass = 'row-span-4 min-h-[600px] sm:min-h-[700px]';
-                        else if (w.rows === 3) rowClass = 'row-span-3 min-h-[445px] sm:min-h-[520px]';
-                        else if (w.rows === 2) rowClass = 'row-span-2 min-h-[290px] sm:min-h-[340px]';
+                        else if (w.rows === 3) rowClass = 'row-span-3 min-h-[460px] sm:min-h-[520px]';
+                        else if (w.rows === 2) rowClass = 'row-span-2 min-h-[310px] sm:min-h-[340px]';
 
                         return (
                             <div 
@@ -1068,21 +1241,20 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                 onDragOver={handleDragOver}
                                 onDrop={(e) => handleDrop(e, w.id)}
                                 onClick={() => onNavigate && onNavigate(wDef.targetFeature)}
-                                className={`rounded-[1.25rem] sm:rounded-2xl border transition-all duration-500 ease-out overflow-visible flex flex-col group shadow-sm hover:shadow-md relative ${openResizeMenuId === w.id ? 'z-50 scale-[1.02] shadow-2xl ring-2 ring-indigo-500/50' : 'z-10 cursor-pointer'} ${isDark ? 'bg-[#0B121E] border-slate-800/80 hover:border-indigo-500/50' : 'bg-white border-slate-200 hover:border-indigo-300'} ${spanClass} ${rowClass}`}
+                                className={`rounded-[1.25rem] sm:rounded-2xl border transition-all duration-500 ease-out flex flex-col group shadow-sm hover:shadow-md relative min-w-0 ${openResizeMenuId === w.id ? 'z-50 scale-[1.02] shadow-2xl ring-2 ring-indigo-500/50' : 'z-10 cursor-pointer'} ${isDark ? 'bg-[#0B121E] border-slate-800/80 hover:border-indigo-500/50' : 'bg-white border-slate-200 hover:border-indigo-300'} ${spanClass} ${rowClass}`}
                             >
-                                <div className={`p-2.5 sm:p-3 rounded-t-[1.25rem] sm:rounded-t-2xl border-b flex justify-between items-center transition-colors relative z-50 ${isDark ? 'border-slate-800 bg-slate-900/40 group-hover:bg-slate-800/40' : 'border-slate-100 bg-slate-50 group-hover:bg-slate-100'}`}>
-                                    <div className="flex items-center gap-1.5 sm:gap-2 px-1">
-                                        <GripHorizontal size={14} className={`${isDark ? 'text-slate-500' : 'text-slate-400'} cursor-grab hover:text-indigo-500`} onClick={e => e.stopPropagation()} />
+                                <div className={`p-2.5 sm:p-3 rounded-t-[1.25rem] sm:rounded-t-2xl border-b flex justify-between items-center transition-colors relative z-50 w-full min-w-0 ${isDark ? 'border-slate-800 bg-slate-900/40 group-hover:bg-slate-800/40' : 'border-slate-100 bg-slate-50 group-hover:bg-slate-100'}`}>
+                                    <div className="flex items-center gap-1.5 sm:gap-2 px-1 min-w-0 flex-1">
+                                        <GripHorizontal size={14} className={`${isDark ? 'text-slate-500' : 'text-slate-400'} cursor-grab hover:text-indigo-500 shrink-0`} onClick={e => e.stopPropagation()} />
                                         <span 
-                                            className={`font-semibold text-[9px] sm:text-xs tracking-wide uppercase hover:text-indigo-500 cursor-pointer transition-colors truncate max-w-[80px] sm:max-w-none ${isDark ? 'text-slate-300 hover:text-indigo-400' : 'text-slate-700'}`}
+                                            className={`font-semibold text-[10px] sm:text-xs tracking-wide uppercase hover:text-indigo-500 cursor-pointer transition-colors truncate w-full flex-1 ${isDark ? 'text-slate-300 hover:text-indigo-400' : 'text-slate-700'}`}
                                             onClick={(e) => { e.stopPropagation(); if (onNavigate) onNavigate(wDef.targetFeature); }}
                                             title="Open Feature"
                                         >
                                             {wDef.name}
                                         </span>
                                     </div>
-                                    <div className="flex items-center gap-0.5 sm:gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                        {/* Resize Button Trigger */}
+                                    <div className="flex items-center gap-0.5 sm:gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 ml-1">
                                         <button 
                                             onClick={(e) => { e.stopPropagation(); setOpenResizeMenuId(openResizeMenuId === w.id ? null : w.id); }} 
                                             className={`p-1 sm:p-1.5 rounded transition-colors ${openResizeMenuId === w.id ? 'bg-indigo-500 text-white shadow-lg' : (isDark ? 'text-slate-500 hover:bg-slate-800 hover:text-white' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-900')}`} 
@@ -1095,10 +1267,9 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                         </button>
                                     </div>
 
-                                    {/* Advanced Resize Options Menu */}
                                     {openResizeMenuId === w.id && (
                                         <div 
-                                            className={`absolute right-0 sm:right-auto sm:left-0 lg:right-0 lg:left-auto top-10 sm:top-12 p-3 sm:p-4 rounded-xl sm:rounded-2xl border shadow-2xl z-[100] w-[170px] sm:w-56 animate-in fade-in zoom-in-95 slide-in-from-top-4 duration-300 cursor-default backdrop-blur-xl ${isDark ? 'bg-slate-800/95 border-slate-700/80 shadow-black/50' : 'bg-white/95 border-slate-200/80 shadow-slate-300/50'}`} 
+                                            className={`absolute right-0 top-10 sm:top-12 p-3 sm:p-4 rounded-xl sm:rounded-2xl border shadow-2xl z-[100] w-[200px] sm:w-56 animate-in fade-in zoom-in-95 slide-in-from-top-4 duration-300 cursor-default backdrop-blur-xl ${isDark ? 'bg-slate-800/95 border-slate-700/80 shadow-black/50' : 'bg-white/95 border-slate-200/80 shadow-slate-300/50'}`} 
                                             onClick={e => e.stopPropagation()}
                                         >
                                             <div className="mb-3 sm:mb-4 text-[9px] sm:text-[10px] font-extrabold text-indigo-500 uppercase tracking-widest flex items-center gap-1.5 sm:gap-2">
@@ -1125,8 +1296,8 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                         </div>
                                     )}
                                 </div>
-                                <div className="flex-1 relative p-2.5 sm:p-4 bg-transparent overflow-hidden rounded-b-[1.25rem] sm:rounded-b-2xl z-0">
-                                    <WidgetRenderer id={w.id} isDark={isDark} onExpand={() => onNavigate && onNavigate(wDef.targetFeature)} user={user} />
+                                <div className="flex-1 relative p-2 sm:p-4 bg-transparent overflow-hidden rounded-b-[1.25rem] sm:rounded-b-2xl z-0 w-full flex flex-col min-h-0">
+                                    <WidgetRenderer id={w.id} isDark={isDark} onExpand={() => onNavigate && onNavigate(wDef.targetFeature)} user={user} widgetData={w} />
                                 </div>
                             </div>
                         );
@@ -1135,62 +1306,62 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
             )}
 
             {isPanelOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in" onClick={() => setIsPanelOpen(false)}>
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in" onClick={() => setIsPanelOpen(false)}>
                     <div 
-                        className={`w-full max-w-4xl h-[80vh] max-h-[700px] flex overflow-hidden rounded-[2rem] shadow-2xl animate-in zoom-in-95 border ${isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-slate-50 border-slate-200'}`}
+                        className={`w-full max-w-4xl h-[85vh] sm:h-[80vh] max-h-[700px] flex flex-col sm:flex-row overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] shadow-2xl animate-in zoom-in-95 border ${isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-slate-50 border-slate-200'}`}
                         onClick={e => e.stopPropagation()}
                     >
-                        <div className={`w-1/3 sm:w-1/4 flex flex-col border-r shrink-0 ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-100/50 border-slate-200'}`}>
-                            <div className="p-4 sm:p-6 pb-2 sm:pb-4 border-b border-transparent">
+                        <div className={`w-full sm:w-1/3 md:w-1/4 flex flex-row sm:flex-col border-b sm:border-b-0 sm:border-r shrink-0 overflow-x-auto sm:overflow-x-visible ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-100/50 border-slate-200'}`}>
+                            <div className="p-3 sm:p-6 pb-3 sm:pb-4 border-b border-transparent shrink-0 hidden sm:block">
                                 <h2 className={`text-base sm:text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Pin Widgets</h2>
                             </div>
-                            <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-1">
+                            <div className="flex-row flex sm:flex-col sm:flex-1 overflow-x-auto sm:overflow-y-auto p-2 sm:p-4 space-x-2 sm:space-x-0 sm:space-y-1 scrollbar-hide">
                                 {categories.map(cat => (
                                     <button 
                                         key={cat}
                                         onClick={() => setSelectedCategory(cat)}
-                                        className={`w-full flex items-center px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+                                        className={`shrink-0 sm:w-full flex items-center px-3 sm:px-4 py-2 sm:py-3 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-semibold transition-colors ${
                                             selectedCategory === cat 
                                                 ? (isDark ? 'bg-blue-600 text-white' : 'bg-blue-500 text-white')
                                                 : (isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-200 text-slate-800')
                                         }`}
                                     >
-                                        {cat === 'All' ? <LayoutDashboard size={16} className="mr-2 sm:mr-3 opacity-70" /> : <Layers size={16} className="mr-2 sm:mr-3 opacity-70" />}
+                                        {cat === 'All' ? <LayoutDashboard size={14} className="mr-2 sm:mr-3 opacity-70" /> : <Layers size={14} className="mr-2 sm:mr-3 opacity-70" />}
                                         {cat}
                                     </button>
                                 ))}
                             </div>
                         </div>
 
-                        <div className={`flex-1 flex flex-col ${isDark ? 'bg-[#0B121E]' : 'bg-white'}`}>
-                            <div className="p-4 sm:p-6 flex justify-between items-center border-b border-transparent">
-                                <h3 className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        <div className={`flex-1 flex flex-col overflow-hidden ${isDark ? 'bg-[#0B121E]' : 'bg-white'}`}>
+                            <div className="p-3 sm:p-6 flex justify-between items-center border-b border-transparent shrink-0">
+                                <h3 className={`text-base sm:text-xl font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                                     {selectedCategory === 'All' ? 'All Available Widgets' : selectedCategory}
                                 </h3>
-                                <button onClick={() => setIsPanelOpen(false)} className={`p-2 rounded-full transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-400' : 'bg-slate-100 hover:bg-slate-200 text-slate-500'}`}>
-                                    <X size={18} />
+                                <button onClick={() => setIsPanelOpen(false)} className={`p-1.5 sm:p-2 rounded-full transition-colors shrink-0 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-400' : 'bg-slate-100 hover:bg-slate-200 text-slate-500'}`}>
+                                    <X size={16} />
                                 </button>
                             </div>
-                            <div className="flex-1 overflow-y-auto p-4 sm:p-6 pt-0">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="flex-1 overflow-y-auto p-3 sm:p-6 pt-0">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                                     {allowedWidgets
                                         .filter(w => selectedCategory === 'All' || w.category === selectedCategory)
                                         .map(w => {
                                             const isPinned = pinnedWidgets.some(pw => pw.id === w.id);
                                             return (
-                                                <div key={w.id} className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${isDark ? 'bg-slate-900 border-slate-800 hover:border-slate-700' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}>
-                                                    <div className="flex items-start gap-3 mb-4">
-                                                        <div className={`p-2.5 sm:p-3 rounded-xl shrink-0 ${isDark ? 'bg-slate-800 text-indigo-400' : 'bg-white text-indigo-600 shadow-sm'}`}>
-                                                            <w.icon size={20} />
+                                                <div key={w.id} className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition-all flex flex-col justify-between ${isDark ? 'bg-slate-900 border-slate-800 hover:border-slate-700' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}>
+                                                    <div className="flex items-start gap-2.5 sm:gap-3 mb-3 sm:mb-4">
+                                                        <div className={`p-2 sm:p-3 rounded-lg sm:rounded-xl shrink-0 ${isDark ? 'bg-slate-800 text-indigo-400' : 'bg-white text-indigo-600 shadow-sm'}`}>
+                                                            <w.icon size={18} />
                                                         </div>
-                                                        <div>
-                                                            <h4 className={`text-sm sm:text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{w.name}</h4>
-                                                            <p className={`text-[10px] sm:text-xs mt-1 font-semibold uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{w.category}</p>
+                                                        <div className="min-w-0 flex-1">
+                                                            <h4 className={`text-xs sm:text-base font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{w.name}</h4>
+                                                            <p className={`text-[9px] sm:text-xs mt-0.5 sm:mt-1 font-semibold uppercase tracking-wider truncate ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{w.category}</p>
                                                         </div>
                                                     </div>
                                                     <button 
                                                         onClick={() => togglePin(w.id)}
-                                                        className={`w-full py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors ${
+                                                        className={`w-full py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold transition-colors ${
                                                             isPinned 
                                                                 ? (isDark ? 'bg-slate-800 text-slate-300 hover:bg-rose-900/30 hover:text-rose-400' : 'bg-slate-200 text-slate-700 hover:bg-rose-100 hover:text-rose-600')
                                                                 : 'bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-900/20'
@@ -1295,12 +1466,22 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
         setActiveModuleId(mod?.id || null);
     }, []);
 
-    const [activeFeature, setActiveFeature]             = useState(null);
+    const [activeFeature, setActiveFeature]             = useState(() => {
+        if (allowedModules[0]?.id === 'operations') return 'Ticket Management System';
+        if (allowedModules[0]?.id === 'knowledge') return 'Knowledge Base';
+        return null;
+    });
+    
     const [targetOrgIdForBuilding, setTargetOrgIdForBuilding] = useState(null);
     const [showNotifications, setShowNotifications]     = useState(false);
     const [unreadNotifCount, setUnreadNotifCount]       = useState(0);
     const [unreadMsgCount, setUnreadMsgCount]           = useState(0);
     const [isMobileMenuOpen, setIsMobileMenuOpen]       = useState(false);
+    
+    const [searchQuery, setSearchQuery]                 = useState('');
+    const [searchResults, setSearchResults]             = useState([]);
+    const [showSearchResults, setShowSearchResults]     = useState(false);
+    const [isMobileSearchOpen, setIsMobileSearchOpen]   = useState(false);
 
     const notifPollRef = useRef(null);
 
@@ -1328,9 +1509,61 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
         return () => clearInterval(notifPollRef.current);
     }, [pollNotifCount]);
 
+    const handleSearch = (query) => {
+        setSearchQuery(query);
+        setShowSearchResults(true);
+        if (!query.trim()) {
+            setSearchResults([]);
+            return;
+        }
+        const lowerQuery = query.toLowerCase();
+        const results = [];
+        
+        allowedModules.forEach(mod => {
+            mod.features.forEach(feat => {
+                let isMatch = feat.name.toLowerCase().includes(lowerQuery);
+                
+                const keywords = SEARCH_KEYWORDS[feat.name];
+                if (keywords && keywords.some(kw => kw.toLowerCase().includes(lowerQuery))) {
+                    isMatch = true;
+                }
+                
+                if (isMatch) {
+                    results.push({
+                        feature: feat.name,
+                        moduleId: mod.id,
+                        moduleTitle: mod.title,
+                        icon: mod.icon
+                    });
+                }
+            });
+        });
+        
+        setSearchResults(results);
+    };
+
+    const handleSearchSelect = (res) => {
+        const mod = allowedModules.find(m => m.id === res.moduleId);
+        if (mod) {
+            setActiveModule(mod);
+            setActiveFeature(res.feature);
+            setTargetOrgIdForBuilding(null); 
+            setIsMobileMenuOpen(false);
+        }
+        setSearchQuery('');
+        setShowSearchResults(false);
+        setIsMobileSearchOpen(false);
+    };
+
     const handleModuleChange = (module) => { 
         setActiveModule(module); 
-        setActiveFeature(null); 
+        if (module.id === 'operations') {
+            setActiveFeature('Ticket Management System');
+        } else if (module.id === 'knowledge') {
+            setActiveFeature('Knowledge Base');
+        } else {
+            setActiveFeature(null); 
+        }
         setTargetOrgIdForBuilding(null); 
         setIsMobileMenuOpen(false);
     };
@@ -1396,7 +1629,6 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                         <Building2 className={`h-6 w-6 mr-3 ${isTerminatedUser ? 'text-rose-500' : 'text-blue-400'}`} />
                         <span className="text-xl font-bold tracking-wide">Smart BMS</span>
                     </div>
-                    {/* Close button for mobile */}
                     <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden p-1 text-slate-400 hover:text-white">
                         <X className="h-5 w-5" />
                     </button>
@@ -1404,7 +1636,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                 <div className={`p-4 border-b ${isTerminatedUser ? 'border-rose-600/60 bg-rose-950/20' : (isDark ? 'border-slate-800' : 'border-slate-800')}`}>
                     <div className="flex items-center space-x-3">
                         <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-bold uppercase shrink-0 shadow-inner ${isTerminatedUser ? 'bg-rose-600 border border-rose-400 shadow-rose-600/50' : 'bg-blue-500'}`}>{effectiveUser.name?.charAt(0) || 'U'}</div>
-                        <div className="overflow-hidden">
+                        <div className="overflow-hidden min-w-0">
                             <p className="text-sm font-medium truncate flex items-center gap-1.5">{effectiveUser.name}</p>
                             <p className={`text-xs truncate font-semibold ${isTerminatedUser ? 'text-rose-400' : 'text-slate-400'}`}>
                                 {isTerminatedUser ? 'TERMINATED EMPLOYEE' : effectiveUser.roleName}
@@ -1420,7 +1652,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                         return (
                             <button key={module.id} onClick={() => handleModuleChange(module)} className={`w-full flex items-center px-3 py-3 text-sm font-medium rounded-xl transition-all ${isActive ? (isTerminatedUser ? 'bg-rose-600 text-white shadow-lg shadow-rose-900/40 font-bold' : 'bg-blue-600 text-white shadow-lg shadow-blue-900/20') : 'text-slate-300 hover:text-white hover:bg-slate-800'}`}>
                                 <Icon className={`mr-3 h-5 w-5 shrink-0 transition-colors ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                                {module.title}
+                                <span className="truncate flex-1 text-left">{module.title}</span>
                             </button>
                         );
                     })}
@@ -1432,74 +1664,155 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                 </div>
             </aside>
 
-            {}
-            <main className="flex-1 flex flex-col h-screen w-full overflow-hidden">
+            {/* Main Application Area */}
+            <main className="flex-1 flex flex-col h-screen w-full overflow-hidden min-w-0 relative">
                 {isTerminatedUser && (
                     <div className="bg-gradient-to-r from-rose-700 via-red-800 to-rose-950 border-b-2 border-rose-500 px-4 sm:px-6 py-3 text-white shadow-xl flex items-center justify-between z-50 shrink-0">
-                        <div className="flex items-center gap-2.5 text-xs sm:text-sm font-extrabold tracking-wide">
-                            <AlertTriangle className="h-5 w-5 text-rose-200 shrink-0 animate-pulse" />
-                            <span>SECURITY LOCKDOWN: YOUR EMPLOYEE STATUS IS TERMINATED / REVOKED. ALL OTHER MODULES AND WORKSPACE FEATURES HAVE BEEN FROZEN.</span>
+                        <div className="flex items-center gap-2.5 text-[10px] sm:text-xs md:text-sm font-extrabold tracking-wide min-w-0">
+                            <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-rose-200 shrink-0 animate-pulse" />
+                            <span className="truncate">SECURITY LOCKDOWN: EMPLOYEE STATUS TERMINATED / REVOKED.</span>
                         </div>
-                        <span className="bg-rose-950/90 text-rose-300 border border-rose-500/60 px-3 py-1 rounded-full text-[10px] font-mono font-black uppercase tracking-widest hidden lg:inline-flex items-center gap-1.5 shrink-0">
+                        <span className="bg-rose-950/90 text-rose-300 border border-rose-500/60 px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-mono font-black uppercase tracking-widest hidden lg:inline-flex items-center gap-1.5 shrink-0">
                             <ShieldOff className="h-3 w-3 text-rose-400" /> ACCESS REVOKED
                         </span>
                     </div>
                 )}
-                <header className={`h-16 border-b flex items-center justify-between px-4 sm:px-6 shrink-0 transition-colors duration-300 z-10 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                    <div className="flex items-center gap-3">
-                        <button onClick={() => setIsMobileMenuOpen(true)} className={`md:hidden p-2 -ml-2 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
-                            <Menu className="h-5 w-5" />
-                        </button>
-                        <h1 className={`text-lg sm:text-xl font-semibold flex items-center truncate ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                            <LayoutDashboard className={`hidden sm:block mr-2 h-5 w-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
-                            <span className="truncate">
-                                {!activeFeature
-                                    ? `Welcome back, ${effectiveUser.name}`
-                                    : activeFeature}
-                            </span>
-                        </h1>
+                
+                <header className={`h-16 border-b flex items-center justify-between px-3 sm:px-6 shrink-0 transition-colors duration-300 z-[60] w-full min-w-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                        {isMobileSearchOpen ? (
+                            <div className="flex items-center w-full animate-in fade-in slide-in-from-right-4">
+                                <button onClick={() => { setIsMobileSearchOpen(false); setSearchQuery(''); }} className={`p-1.5 mr-2 rounded-lg transition-colors shrink-0 ${isDark ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-500 hover:bg-slate-100'}`}>
+                                    <ChevronLeft className="h-5 w-5" />
+                                </button>
+                                <div className="relative flex-1">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                    <input 
+                                        autoFocus
+                                        type="text" 
+                                        value={searchQuery}
+                                        onChange={e => handleSearch(e.target.value)}
+                                        placeholder="Search module or feature..." 
+                                        className={`w-full pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`} 
+                                    />
+                                    {showSearchResults && searchQuery.trim() && (
+                                        <div className={`absolute top-full left-0 right-0 mt-2 max-h-[60vh] overflow-y-auto rounded-xl shadow-2xl border flex flex-col z-[100] ${isDark ? 'bg-slate-800 border-slate-700 shadow-black/50' : 'bg-white border-slate-200 shadow-slate-200/50'}`}>
+                                            {searchResults.length > 0 ? (
+                                                searchResults.map((res, i) => {
+                                                    const Icon = res.icon || LayoutDashboard;
+                                                    return (
+                                                        <button key={`${res.feature}-${i}`} onClick={() => handleSearchSelect(res)} className={`flex items-center text-left px-3 py-2.5 transition-colors ${isDark ? 'hover:bg-slate-700/50 text-slate-200' : 'hover:bg-slate-50 text-slate-700'}`}>
+                                                            <Icon size={16} className={`mr-3 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                                                            <div className="flex flex-col min-w-0">
+                                                                <span className="text-sm font-semibold truncate">{res.feature}</span>
+                                                                <span className="text-[10px] uppercase tracking-wider opacity-70 truncate">{res.moduleTitle}</span>
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })
+                                            ) : (
+                                                <div className={`px-4 py-4 text-center text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>No features found</div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <button onClick={() => setIsMobileMenuOpen(true)} className={`md:hidden p-1.5 sm:p-2 -ml-1 sm:-ml-2 rounded-lg transition-colors shrink-0 ${isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
+                                    <Menu className="h-5 w-5" />
+                                </button>
+                                <h1 className={`text-sm sm:text-lg md:text-xl font-semibold flex items-center min-w-0 flex-1 truncate ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                                    <LayoutDashboard className={`hidden sm:block mr-2 h-5 w-5 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                                    <span className="truncate">
+                                        {!activeFeature
+                                            ? `Welcome, ${effectiveUser.name}`
+                                            : activeFeature}
+                                    </span>
+                                </h1>
+                            </>
+                        )}
                     </div>
                     
-                    <div className="flex items-center space-x-2 sm:space-x-4">
-                        <button onClick={toggleTheme} className={`p-2 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700' : 'bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200'}`} aria-label="Toggle Dark Mode">
-                            {isDark ? <Sun size={18} /> : <Moon size={18} />}
-                        </button>
-                        
-                        <div className="relative hidden sm:block">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                            <input type="text" placeholder="Search..." className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-48 lg:w-64 transition-colors ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`} />
-                        </div>
-
-                        <div className="relative">
-                            <button
-                                onClick={() => setShowNotifications(prev => !prev)}
-                                className={`relative p-2 rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}`}
-                            >
-                                <Bell className="h-5 w-5" />
-                                {totalUnread > 0 && (
-                                    <span className="absolute top-0 right-0 h-4 w-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
-                                        {totalUnread > 9 ? '9+' : totalUnread}
-                                    </span>
-                                )}
+                    {!isMobileSearchOpen && (
+                        <div className="flex items-center space-x-1 sm:space-x-4 shrink-0 relative">
+                            <button onClick={toggleTheme} className={`p-2 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700' : 'bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200'}`} aria-label="Toggle Dark Mode">
+                                {isDark ? <Sun size={16} className="sm:w-[18px] sm:h-[18px]" /> : <Moon size={16} className="sm:w-[18px] sm:h-[18px]" />}
                             </button>
+                            
+                            <button onClick={() => setIsMobileSearchOpen(true)} className={`md:hidden p-2 rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`}>
+                                <Search className="h-4 w-4 sm:h-5 sm:w-5" />
+                            </button>
+                            
+                            <div className="relative hidden md:block">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <input 
+                                    type="text" 
+                                    value={searchQuery}
+                                    onChange={e => handleSearch(e.target.value)}
+                                    onFocus={() => setShowSearchResults(true)}
+                                    placeholder="Search..." 
+                                    className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-48 lg:w-64 transition-colors relative z-[70] ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`} 
+                                />
+                                {showSearchResults && searchQuery.trim() && (
+                                    <>
+                                        <div className="fixed inset-0 z-[65]" onClick={() => setShowSearchResults(false)} />
+                                        <div className={`absolute top-full right-0 mt-2 w-72 max-h-80 overflow-y-auto rounded-xl shadow-2xl border flex flex-col z-[100] ${isDark ? 'bg-slate-800 border-slate-700 shadow-black/50' : 'bg-white border-slate-200 shadow-slate-200/50'}`}>
+                                            {searchResults.length > 0 ? (
+                                                searchResults.map((res, i) => {
+                                                    const Icon = res.icon || LayoutDashboard;
+                                                    return (
+                                                        <button key={`${res.feature}-${i}`} onClick={() => handleSearchSelect(res)} className={`flex items-center text-left px-4 py-3 transition-colors ${isDark ? 'hover:bg-slate-700/50 text-slate-200' : 'hover:bg-slate-50 text-slate-700'}`}>
+                                                            <Icon size={16} className={`mr-3 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                                                            <div className="flex flex-col min-w-0">
+                                                                <span className="text-sm font-semibold truncate">{res.feature}</span>
+                                                                <span className="text-[10px] uppercase tracking-wider opacity-70 truncate">{res.moduleTitle}</span>
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })
+                                            ) : (
+                                                <div className={`px-4 py-6 text-center text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>No features found</div>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
 
-                            {showNotifications && (
-                                <div className="absolute right-0 top-12 z-50 w-[90vw] sm:w-[400px]">
-                                    <NotificationCenter
-                                        user={effectiveUser}
-                                        isDark={isDark}
-                                        onClose={() => setShowNotifications(false)}
-                                        onUnreadCountChange={setUnreadNotifCount}
-                                        onOpenMessaging={() => { setShowNotifications(false); setActiveFeature('Messaging System'); }}
-                                    />
-                                </div>
-                            )}
+                            <div className="relative">
+                                <button
+                                    onClick={() => setShowNotifications(prev => !prev)}
+                                    className={`relative p-2 rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}`}
+                                >
+                                    <Bell className="h-5 w-5 sm:h-5 sm:w-5" />
+                                    {totalUnread > 0 && (
+                                        <span className="absolute top-0 right-0 h-3.5 w-3.5 sm:h-4 sm:w-4 bg-red-500 text-white text-[9px] sm:text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                                            {totalUnread > 9 ? '9+' : totalUnread}
+                                        </span>
+                                    )}
+                                </button>
+
+                                {showNotifications && (
+                                    <>
+                                        <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)} />
+                                        <div className="absolute right-0 top-12 z-50 w-[85vw] sm:w-[400px]">
+                                            <NotificationCenter
+                                                user={effectiveUser}
+                                                isDark={isDark}
+                                                onClose={() => setShowNotifications(false)}
+                                                onUnreadCountChange={setUnreadNotifCount}
+                                                onOpenMessaging={() => { setShowNotifications(false); setActiveFeature('Messaging System'); }}
+                                            />
+                                        </div>
+                                    </>
+                                )}
+                            </div>
                         </div>
-                    </div>
+                    )}
                 </header>
 
-                <div className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
-                    <div className="max-w-[1400px] mx-auto animate-in fade-in duration-500">
+                <div className="flex-1 overflow-auto p-3 sm:p-6 lg:p-8 w-full min-w-0 z-0 relative">
+                    <div className="max-w-[1400px] mx-auto animate-in fade-in duration-500 w-full min-w-0">
 
                         {!activeFeature && activeModule.id === 'analytics' && (
                             <AdvancedWidgetDashboard 
@@ -1510,14 +1823,14 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                         )}
 
                         {activeFeature ? renderFeature() : (
-                            <div className="space-y-6">
-                                <div className={`flex items-center gap-4 pb-2 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                                    <div className={`p-3 rounded-2xl ${activeModule.color} text-white shadow-lg`}>
+                            <div className="space-y-4 sm:space-y-6 w-full min-w-0">
+                                <div className={`flex items-center gap-3 sm:gap-4 pb-2 border-b w-full min-w-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                                    <div className={`p-2.5 sm:p-3 rounded-2xl ${activeModule.color} text-white shadow-lg shrink-0`}>
                                         <activeModule.icon className="h-6 w-6 sm:h-8 sm:w-8" />
                                     </div>
-                                    <div>
-                                        <h3 className={`text-xl sm:text-2xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
-                                        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className={`text-lg sm:text-2xl font-extrabold tracking-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
+                                        <p className={`text-xs sm:text-sm mt-0.5 sm:mt-1 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                             Select a module below to manage your operations
                                         </p>
                                     </div>
@@ -1525,7 +1838,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
 
                                 {activeModule.id === 'facility' ? (
                                     /* Custom Creative Grid for Building & Facility */
-                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                         {activeModule.features.map((feature, idx) => {
                                             const info = getFeatureDisplayInfo(feature.name, effectiveUser.roleCode);
                                             // Assign unique gradients and layout styles to cards
@@ -1548,27 +1861,27 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                                                 <div 
                                                     key={idx} 
                                                     onClick={() => setActiveFeature(feature.name)}
-                                                    className={`group relative overflow-hidden rounded-3xl cursor-pointer transition-all duration-500 hover:-translate-y-1 hover:shadow-2xl flex flex-row items-stretch ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white border border-slate-200 shadow-xl shadow-slate-200/50'}`}
+                                                    className={`group relative overflow-hidden rounded-[1.5rem] sm:rounded-3xl cursor-pointer transition-all duration-500 hover:-translate-y-1 hover:shadow-2xl flex flex-row items-stretch ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white border border-slate-200 shadow-xl shadow-slate-200/50'}`}
                                                 >
                                                     {/* Background Graphic Pattern */}
-                                                    <div className={`absolute top-0 right-0 -mt-12 -mr-12 w-48 h-48 rounded-full bg-gradient-to-br ${bgGradient} opacity-10 group-hover:opacity-20 group-hover:scale-110 transition-all duration-700 blur-3xl`}></div>
+                                                    <div className={`absolute top-0 right-0 -mt-8 -mr-8 sm:-mt-12 sm:-mr-12 w-32 h-32 sm:w-48 sm:h-48 rounded-full bg-gradient-to-br ${bgGradient} opacity-10 group-hover:opacity-20 group-hover:scale-110 transition-all duration-700 blur-2xl sm:blur-3xl`}></div>
                                                     
-                                                    <div className="p-5 sm:p-8 flex flex-col justify-between relative z-10 flex-1">
+                                                    <div className="p-4 sm:p-8 flex flex-col justify-between relative z-10 flex-1 min-w-0">
                                                         <div>
-                                                            <h4 className={`text-lg sm:text-xl font-bold mb-2 leading-tight ${isDark ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'} transition-colors`}>
+                                                            <h4 className={`text-base sm:text-xl font-bold mb-1.5 sm:mb-2 leading-tight truncate ${isDark ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'} transition-colors`}>
                                                                 {info.title}
                                                             </h4>
-                                                            <p className={`text-xs sm:text-sm leading-relaxed line-clamp-2 sm:line-clamp-none ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                            <p className={`text-[10px] sm:text-sm leading-relaxed line-clamp-2 sm:line-clamp-none ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                                                 {info.desc}
                                                             </p>
                                                         </div>
                                                         
-                                                        <div className="mt-4 sm:mt-8 flex items-center text-xs sm:text-sm font-semibold text-blue-500 opacity-90 group-hover:opacity-100 transition-opacity duration-300 transform group-hover:translate-x-2">
-                                                            Launch Module <ChevronRight size={16} className="ml-1" />
+                                                        <div className="mt-3 sm:mt-8 flex items-center text-[10px] sm:text-sm font-semibold text-blue-500 opacity-90 group-hover:opacity-100 transition-opacity duration-300 transform group-hover:translate-x-2">
+                                                            Launch Module <ChevronRight size={14} className="ml-1 sm:w-4 sm:h-4" />
                                                         </div>
                                                     </div>
 
-                                                    <div className="w-[100px] sm:w-[160px] shrink-0 flex items-center justify-center relative z-10 p-4 sm:p-6 bg-gradient-to-bl from-slate-100 to-transparent dark:from-slate-800/50 dark:to-transparent">
+                                                    <div className="w-[80px] sm:w-[160px] shrink-0 flex items-center justify-center relative z-10 p-3 sm:p-6 bg-gradient-to-bl from-slate-100 to-transparent dark:from-slate-800/50 dark:to-transparent">
                                                         <img src={featureImg} alt={info.title} className="w-full h-auto drop-shadow-xl group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-500" />
                                                     </div>
                                                 </div>
@@ -1576,20 +1889,20 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                                         })}
                                     </div>
                                 ) : (
-                                    <div className={`rounded-2xl shadow-sm border overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                                    <div className={`rounded-[1.25rem] sm:rounded-2xl shadow-sm border overflow-hidden transition-colors duration-300 w-full ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
                                         <ul className={`grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-[1px] bg-slate-200 dark:bg-slate-800`}>
                                             {activeModule.features.map((feature, idx) => {
                                                 const info = getFeatureDisplayInfo(feature.name, effectiveUser.roleCode);
                                                 return (
-                                                    <li key={idx} onClick={() => setActiveFeature(feature.name)} className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center group cursor-pointer transition-colors ${isDark ? 'bg-slate-900 hover:bg-slate-800/80' : 'bg-white hover:bg-slate-50'}`}>
-                                                        <div className="flex-shrink-0 mr-4 hidden sm:block">
+                                                    <li key={idx} onClick={() => setActiveFeature(feature.name)} className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center group cursor-pointer transition-colors w-full min-w-0 ${isDark ? 'bg-slate-900 hover:bg-slate-800/80' : 'bg-white hover:bg-slate-50'}`}>
+                                                        <div className="flex-shrink-0 mr-3 sm:mr-4 hidden sm:block">
                                                             <div className={`h-8 w-8 rounded-full border flex items-center justify-center font-bold text-xs ${isDark ? 'bg-blue-900/30 border-blue-800/50 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'}`}>{idx + 1}</div>
                                                         </div>
                                                         <div className="flex-1 min-w-0">
-                                                            <p className={`text-sm font-semibold truncate transition-colors ${isDark ? 'text-slate-200 group-hover:text-white' : 'text-slate-900 group-hover:text-blue-700'}`}>{info.title}</p>
-                                                            <p className="text-xs text-slate-500 mt-0.5 truncate hidden sm:block">{info.desc}</p>
+                                                            <p className={`text-xs sm:text-sm font-semibold truncate transition-colors ${isDark ? 'text-slate-200 group-hover:text-white' : 'text-slate-900 group-hover:text-blue-700'}`}>{info.title}</p>
+                                                            <p className="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate hidden sm:block">{info.desc}</p>
                                                         </div>
-                                                        <ChevronRight className={`h-5 w-5 ml-2 transition-transform ${isDark ? 'text-slate-600 group-hover:text-blue-400 group-hover:translate-x-1' : 'text-slate-300 group-hover:text-blue-600 group-hover:translate-x-1'}`} />
+                                                        <ChevronRight className={`h-4 w-4 sm:h-5 sm:w-5 ml-2 shrink-0 transition-transform ${isDark ? 'text-slate-600 group-hover:text-blue-400 group-hover:translate-x-1' : 'text-slate-300 group-hover:text-blue-600 group-hover:translate-x-1'}`} />
                                                     </li>
                                                 );
                                             })}
@@ -1601,6 +1914,463 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                     </div>
                 </div>
             </main>
+        </div>
+    );
+};
+
+const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
+    const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+    const [showMentionDropdown, setShowMentionDropdown] = useState(false);
+    const [orgMembers, setOrgMembers] = useState([]);
+    const [chatHistory, setChatHistory] = useState([]);
+    const [activeChatUser, setActiveChatUser] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [directoryError, setDirectoryError] = useState(null);
+    const [unreadCounts, setUnreadCounts] = useState({});
+    const [isSending, setIsSending] = useState(false);
+
+    const editorRef = useRef(null);
+    const chatEndRef = useRef(null);
+    const activeChatUserRef = useRef(null);
+    const pollingRef = useRef(null);
+    const highWaterRef = useRef(0); // highest message_id we've seen from server
+    const loadingChatRef = useRef(false); // true while switching chats
+
+    const quickEmojis = ['😊', '👍', '🔥', '❤️', '😂', '🙌', '🚀', '🎉', '💯', '👏', '⚠️', '👀'];
+
+    const currentUserId = user?.id || user?.employeeId || user?.employee_id || user?.userId;
+    const currentOrgId = user?.orgId || user?.organisation_id || 1;
+    const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+
+    useEffect(() => {
+        activeChatUserRef.current = activeChatUser;
+    }, [activeChatUser]);
+
+    // Bump member to top of sidebar
+    const bumpToTop = useCallback((memberId) => {
+        setOrgMembers(prev => {
+            const idx = prev.findIndex(m => String(m.id) === String(memberId));
+            if (idx <= 0) return prev;
+            const copy = [...prev];
+            const [member] = copy.splice(idx, 1);
+            return [member, ...copy];
+        });
+    }, []);
+
+    // ── 1. FETCH MEMBERS ──────────────────────────────────────────────────────
+    const fetchMembers = useCallback(async () => {
+        setIsLoading(true);
+        setDirectoryError(null);
+        try {
+            const res = await fetch(`${apiUrl}/api/messages/members`, {
+                headers: {
+                    'x-user-id': String(currentUserId || 6),
+                    'x-org-id': String(currentOrgId || 1)
+                }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const members = Array.isArray(data) ? data : [];
+                setOrgMembers(members);
+                
+                // IMPORTANT: Check for incoming widget target!
+                if (window.messagingTargetUser) {
+                    const target = members.find(m => String(m.id) === String(window.messagingTargetUser.id)) || window.messagingTargetUser;
+                    setActiveChatUser(target);
+                    window.messagingTargetUser = null; // Clear to prevent sticky navigation
+                } else if (members.length > 0) {
+                    setActiveChatUser(members[0]);
+                }
+            } else {
+                setDirectoryError(`Server error (${res.status}). Please retry.`);
+            }
+        } catch {
+            setDirectoryError('Cannot reach server. Please retry.');
+        } finally {
+            setIsLoading(false);
+        }
+    }, [currentUserId, currentOrgId, apiUrl]);
+
+    useEffect(() => { fetchMembers(); }, [fetchMembers]);
+
+    // ── 2. LOAD CHAT HISTORY when active user changes ─────────────────────────
+    useEffect(() => {
+        if (!activeChatUser) return;
+
+        loadingChatRef.current = true;
+        highWaterRef.current = 0;
+        setChatHistory([]);
+
+        const load = async () => {
+            try {
+                const res = await fetch(
+                    `${apiUrl}/api/messages?chatWith=${activeChatUser.id}`,
+                    { headers: { 'x-user-id': String(currentUserId || 6) } }
+                );
+                if (res.ok) {
+                    const data = await res.json();
+                    const msgs = Array.isArray(data) ? data : [];
+                    setChatHistory(msgs);
+                    // Set high-water mark so polling only fetches NEW messages
+                    const ids = msgs.map(m => Number(m.message_id)).filter(Boolean);
+                    highWaterRef.current = ids.length ? Math.max(...ids) : 0;
+                    // Clear badge + mark read
+                    setUnreadCounts(prev => ({ ...prev, [activeChatUser.id]: 0 }));
+                    fetch(`${apiUrl}/api/messages/read`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-user-id': String(currentUserId || 6)
+                        },
+                        body: JSON.stringify({ senderId: activeChatUser.id })
+                    }).catch(() => {});
+                }
+            } catch { /* silent */ }
+            finally { loadingChatRef.current = false; }
+        };
+        load();
+    }, [activeChatUser?.id]);
+
+    // ── 3. POLLING ────────────────────────────────────────────────────────────
+    // Runs every 2.5s — only appends messages NEWER than highWaterRef
+    const poll = useCallback(async () => {
+        if (loadingChatRef.current) return; // skip while switching chats
+        const chatUser = activeChatUserRef.current;
+        if (!chatUser) return;
+        try {
+            const res = await fetch(
+                `${apiUrl}/api/messages?chatWith=${chatUser.id}`,
+                { headers: { 'x-user-id': String(currentUserId || 6) } }
+            );
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!Array.isArray(data)) return;
+
+            // Only real numeric IDs above our watermark
+            const newMsgs = data.filter(
+                m => Number(m.message_id) > highWaterRef.current
+            );
+            if (newMsgs.length === 0) return;
+
+            const maxId = Math.max(...newMsgs.map(m => Number(m.message_id)));
+            highWaterRef.current = maxId;
+
+            setChatHistory(prev => {
+                // Remove optimistic duplicates (string IDs), then append real ones
+                const real = prev.filter(m => typeof m.message_id === 'number');
+                const existingIds = new Set(real.map(m => m.message_id));
+                const toAdd = newMsgs.filter(m => !existingIds.has(m.message_id));
+                return toAdd.length ? [...real, ...toAdd] : prev;
+            });
+
+            // Bump sender if it's an incoming message
+            const last = newMsgs[newMsgs.length - 1];
+            if (String(last.sender_id) !== String(currentUserId)) {
+                bumpToTop(last.sender_id);
+            }
+        } catch { /* silent */ }
+    }, [currentUserId, apiUrl, bumpToTop]);
+
+    // Fetch unread counts
+    const fetchUnread = useCallback(async () => {
+        try {
+            const res = await fetch(`${apiUrl}/api/messages/unread`, {
+                headers: { 'x-user-id': String(currentUserId || 6) }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            const counts = {};
+            data.forEach(item => { counts[item.sender_id] = parseInt(item.count); });
+            if (activeChatUserRef.current) counts[activeChatUserRef.current.id] = 0;
+            setUnreadCounts(counts);
+            const total = Object.values(counts).reduce((sum, c) => sum + c, 0);
+            onUnreadCountChange?.(total);
+        } catch { /* silent */ }
+    }, [currentUserId, apiUrl]);
+
+    // Start polling once members are loaded
+    useEffect(() => {
+        if (orgMembers.length === 0) return;
+        fetchUnread();
+        pollingRef.current = setInterval(() => {
+            poll();
+            fetchUnread();
+        }, 2500);
+        return () => clearInterval(pollingRef.current);
+    }, [orgMembers.length, poll, fetchUnread]);
+
+    // Scroll to bottom
+    useEffect(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [chatHistory]);
+
+    // ── 4. SEND MESSAGE ───────────────────────────────────────────────────────
+    const handleSend = async () => {
+        if (!editorRef.current || !activeChatUser || isSending) return;
+        const content = editorRef.current.innerHTML;
+        if (!editorRef.current.textContent?.trim()) return;
+
+        setIsSending(true);
+        const optimisticId = `opt_${Date.now()}`;
+        const optimistic = {
+            message_id: optimisticId,
+            sender_id: currentUserId,
+            receiver_id: activeChatUser.id,
+            content,
+            timestamp: new Date().toISOString()
+        };
+
+        setChatHistory(prev => [...prev, optimistic]);
+        editorRef.current.innerHTML = '';
+        bumpToTop(activeChatUser.id);
+
+        try {
+            const res = await fetch(`${apiUrl}/api/messages/send`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    senderId: currentUserId,
+                    recipientId: activeChatUser.id,
+                    content
+                })
+            });
+            if (res.ok) {
+                const sent = await res.json();
+                if (sent?.message_id) {
+                    // Update highwater so polling doesn't re-add this message
+                    highWaterRef.current = Math.max(highWaterRef.current, Number(sent.message_id));
+                    // Replace optimistic with real message
+                    setChatHistory(prev =>
+                        prev.map(m => m.message_id === optimisticId
+                            ? { ...sent, message_id: Number(sent.message_id) }
+                            : m
+                        )
+                    );
+                }
+            } else {
+                // Remove optimistic on failure
+                setChatHistory(prev => prev.filter(m => m.message_id !== optimisticId));
+                console.error('Send failed:', res.status);
+            }
+        } catch (err) {
+            setChatHistory(prev => prev.filter(m => m.message_id !== optimisticId));
+            console.error('Send error:', err);
+        } finally {
+            setIsSending(false);
+        }
+    };
+
+    // ── 5. EDITOR HELPERS ─────────────────────────────────────────────────────
+    const handleInput = () => {
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        const txt = range.startContainer.textContent || '';
+        const pos = range.startOffset;
+        const at = txt.lastIndexOf('@', pos - 1);
+        setShowMentionDropdown(at !== -1 && !txt.substring(at, pos).includes(' '));
+    };
+
+    const handleSelectMention = (name) => {
+        editorRef.current?.focus();
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        const node = range.startContainer;
+        const pos = range.startOffset;
+        const txt = node.textContent || '';
+        const at = txt.lastIndexOf('@', pos - 1);
+        if (at !== -1) {
+            range.setStart(node, at);
+            range.setEnd(node, pos);
+            range.deleteContents();
+            const span = document.createElement('span');
+            span.className = 'text-blue-600 font-semibold';
+            span.contentEditable = 'false';
+            span.textContent = `@${name} `;
+            range.insertNode(span);
+            range.setStartAfter(span);
+            range.setEndAfter(span);
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+        setShowMentionDropdown(false);
+    };
+
+    // ── RENDER ────────────────────────────────────────────────────────────────
+    return (
+        <div className="space-y-6">
+            <div>
+                <button onClick={onBack} className={`text-sm flex items-center mb-2 transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+                    <ChevronRight className="h-4 w-4 mr-1 rotate-180" /> Back to Modules
+                </button>
+                <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Messaging System</h2>
+            </div>
+
+            {directoryError && (
+                <div className={`flex items-center justify-between gap-3 px-4 py-3 rounded-lg text-sm border ${isDark ? 'bg-yellow-900/20 border-yellow-700/40 text-yellow-300' : 'bg-yellow-50 border-yellow-200 text-yellow-800'}`}>
+                    <div className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{directoryError}</div>
+                    <button onClick={fetchMembers} className="flex items-center gap-1 font-medium hover:underline shrink-0">
+                        <RefreshCw className="h-3.5 w-3.5" /> Retry
+                    </button>
+                </div>
+            )}
+
+            <div className={`rounded-xl border h-[650px] flex overflow-hidden shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+
+                {/* ── SIDEBAR ── */}
+                <div className={`w-1/3 border-r flex flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                    <div className={`p-4 border-b font-bold ${isDark ? 'border-slate-800 text-slate-200' : 'border-slate-200 text-slate-800'}`}>
+                        Conversations
+                    </div>
+                    <div className="overflow-y-auto flex-1 p-2 space-y-1">
+                        {isLoading && (
+                            <div className="flex justify-center mt-10">
+                                <div className="h-6 w-6 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
+                            </div>
+                        )}
+                        {!isLoading && orgMembers.map(member => {
+                            const isActive = activeChatUser?.id === member.id;
+                            const badge = unreadCounts[member.id] || 0;
+                            return (
+                                <div key={member.id} onClick={() => setActiveChatUser(member)}
+                                     className={`p-3 rounded-xl cursor-pointer flex items-center justify-between transition-all ${
+                                         isActive
+                                             ? 'bg-blue-600 text-white shadow-md'
+                                             : isDark ? 'text-slate-300 hover:bg-slate-800/60' : 'text-slate-700 hover:bg-slate-100'
+                                     }`}>
+                                    <div className="flex items-center min-w-0 gap-3">
+                                        <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${isActive ? 'bg-white/20' : isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
+                                            <User className="h-4 w-4" />
+                                        </div>
+                                        <div className="truncate flex flex-col text-left">
+                                            <span className={`text-sm truncate ${badge > 0 && !isActive ? 'font-black' : 'font-medium'}`}>
+                                                {member.name}
+                                            </span>
+                                            <span className={`text-xs truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
+                                                {member.role}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    {badge > 0 && !isActive && (
+                                        <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full min-w-[20px] text-center shrink-0">
+                                            {badge > 9 ? '9+' : badge}
+                                        </span>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* ── CHAT AREA ── */}
+                <div className="flex-1 flex flex-col relative">
+                    {/* Header */}
+                    <div className={`p-4 border-b font-bold flex items-center justify-between ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
+                        <div className="flex items-center">
+                            <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 ${isDark ? 'bg-blue-900/40 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
+                                <User className="h-4 w-4" />
+                            </div>
+                            {activeChatUser ? activeChatUser.name : 'Select a conversation'}
+                        </div>
+                        {activeChatUser && (
+                            <span className="flex items-center gap-1.5 text-xs font-normal text-green-500">
+                                <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" /> Live
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Messages */}
+                    <div className={`flex-1 p-5 space-y-4 overflow-y-auto ${isDark ? 'bg-slate-950/30' : 'bg-slate-50/50'}`}>
+                        {!activeChatUser && !isLoading && (
+                            <div className="h-full flex items-center justify-center text-slate-400">
+                                Select a conversation to start messaging.
+                            </div>
+                        )}
+                        {activeChatUser && chatHistory.length === 0 && (
+                            <div className="text-center text-sm text-slate-400 mt-10">No messages yet. Say hi! 👋</div>
+                        )}
+                        {chatHistory.map((msg, idx) => {
+                            const isMe = String(msg.sender_id) === String(currentUserId);
+                            return (
+                                <div key={String(msg.message_id) || idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                                    <div className={`px-4 py-2.5 rounded-2xl max-w-[75%] shadow-sm text-sm ${
+                                        isMe
+                                            ? 'bg-blue-600 text-white rounded-tr-sm'
+                                            : isDark ? 'bg-slate-800 text-slate-200 rounded-tl-sm' : 'bg-white border text-slate-800 rounded-tl-sm'
+                                    }`} dangerouslySetInnerHTML={{ __html: msg.content || msg.message_text }} />
+                                </div>
+                            );
+                        })}
+                        <div ref={chatEndRef} />
+                    </div>
+
+                    {/* Mention Dropdown */}
+                    {showMentionDropdown && orgMembers.length > 0 && (
+                        <div className={`absolute bottom-[110px] left-6 w-56 max-h-48 overflow-y-auto rounded-xl border shadow-xl z-50 ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
+                            {orgMembers.map(m => (
+                                <button key={m.id} type="button" onClick={() => handleSelectMention(m.name)}
+                                        className={`w-full text-left px-4 py-2 text-sm font-medium ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>
+                                    {m.name}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Emoji Picker */}
+                    {showEmojiPicker && (
+                        <div className={`absolute bottom-[110px] left-6 p-3 rounded-xl border shadow-xl flex gap-2 flex-wrap max-w-[220px] z-50 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
+                            {quickEmojis.map(e => (
+                                <button key={e} type="button"
+                                        onClick={() => { editorRef.current?.focus(); document.execCommand('insertText', false, e); setShowEmojiPicker(false); }}
+                                        className="text-xl p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded">
+                                    {e}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Input */}
+                    {activeChatUser && (
+                        <div className={`p-4 ${isDark ? 'bg-slate-900 border-t border-slate-800' : 'bg-white border-t border-slate-200'}`}>
+                            <div className={`border rounded-2xl p-3 flex flex-col justify-between min-h-[100px] shadow-sm ${isDark ? 'bg-slate-950 border-slate-700 focus-within:border-blue-500 text-white' : 'bg-slate-50 border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 text-slate-900'}`}>
+                                <div
+                                    ref={editorRef}
+                                    contentEditable
+                                    onInput={handleInput}
+                                    placeholder={`Message ${activeChatUser.name.split(' ')[0]}...`}
+                                    className={`w-full bg-transparent focus:outline-none text-sm min-h-[40px] pb-2 overflow-y-auto max-h-[80px] empty:before:content-[attr(placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none break-words ${isDark ? 'text-white' : 'text-slate-900'}`}
+                                    style={{ whiteSpace: 'pre-wrap' }}
+                                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                                />
+                                <div className="flex items-center justify-between pt-2">
+                                    <div className="flex items-center gap-2">
+                                        <button type="button"
+                                                onMouseDown={e => { e.preventDefault(); document.execCommand('bold', false, null); editorRef.current?.focus(); }}
+                                                className={`p-1.5 rounded transition-colors ${isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}>
+                                            <Bold className="h-4 w-4" />
+                                        </button>
+                                        <button type="button"
+                                                onClick={() => setShowEmojiPicker(p => !p)}
+                                                className={`p-1.5 rounded transition-colors ${showEmojiPicker ? 'text-blue-500 bg-blue-50 dark:bg-blue-900/30' : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}>
+                                            <Smile className="h-4 w-4" />
+                                        </button>
+                                        <button type="button"
+                                                onMouseDown={e => { e.preventDefault(); editorRef.current?.focus(); document.execCommand('insertText', false, '@'); setShowMentionDropdown(true); }}
+                                                className={`p-1.5 rounded transition-colors ${showMentionDropdown ? 'text-blue-500 bg-blue-50 dark:bg-blue-900/30' : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}>
+                                            <AtSign className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                    <button type="button" onClick={handleSend} disabled={isSending}
+                                            className={`text-white p-2.5 rounded-full shadow-md transition-transform active:scale-95 ${isSending ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                                        <Send className="h-4 w-4 fill-current translate-x-px" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
         </div>
     );
 };
