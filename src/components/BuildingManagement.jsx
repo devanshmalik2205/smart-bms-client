@@ -1,820 +1,1257 @@
-/* eslint-disable react/no-unknown-property */
-import React, { useState, useEffect, useRef, useMemo, Suspense } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { 
-    OrbitControls, TransformControls, Grid, Edges, Html, 
-    Bounds, ContactShadows, Environment, Center
-} from '@react-three/drei';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import * as THREE from 'three';
 import { 
-    Building2, Activity, Zap, Layers, Thermometer, Users, 
-    AlertTriangle, Server, Network, ShieldAlert, Fan,
-    ArrowLeft, Loader2, Info, Search,
-    Settings, Edit3, Save, X, Maximize, Move, Scaling, RotateCw, Plus, Trash2, ChevronDown, Bot, CheckCircle, Image as ImageIcon
+    MapPin, Building2, Layers, Users, Thermometer, 
+    ShieldAlert, CheckCircle2, Activity, ChevronDown, 
+    Search, Server, Network, Loader2, Briefcase, Code, 
+    Calculator, Wrench, Headset, Home, DoorOpen,
+    ArrowRight, AlertCircle, Calendar as CalendarIcon,
+    Monitor, Wifi, Clock, Lock, QrCode, ScanLine, Printer, Download, X
 } from 'lucide-react';
 
-const TYPE_ICONS = {
-    reception: Users, workspace: Network, server_room: Server, 
-    conference_room: Users, corridor: Move, department: Layers,
-    cabin: Building2, storage: Layers, pantry: Zap, lobby: Users, gaming_room: Activity
+const getDepartmentIcon = (name) => {
+    const n = name.toLowerCase();
+    if (n.includes('hr') || n.includes('human')) return Briefcase;
+    if (n.includes('engineer') || n.includes('dev') || n.includes('it')) return Code;
+    if (n.includes('financ') || n.includes('account')) return Calculator;
+    if (n.includes('facilit') || n.includes('mainten')) return Wrench;
+    if (n.includes('operat')) return Activity;
+    if (n.includes('resident')) return Home;
+    if (n.includes('support') || n.includes('service')) return Headset;
+    return Users;
 };
 
-// --- R3F 3D COMPONENTS ---
-
-const FloorImage = ({ url }) => {
-    const texture = useMemo(() => url ? new THREE.TextureLoader().load(url) : null, [url]);
-    if (!texture) return null;
-    return (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}>
-            <planeGeometry args={[40, 26]} />
-            <meshBasicMaterial map={texture} transparent opacity={0.6} />
-        </mesh>
-    );
-};
-
-const SpaceBlock = ({ 
-    space, isSelected, isEditMode, transformMode, 
-    onSelect, onUpdateSpace, orbitControlsRef, isDark, isPreview
-}) => {
-    const transformRef = useRef();
-
-    // SAFETY: Force into floats
-    const w = parseFloat(space.width) || 1;
-    const h = parseFloat(space.height) || 3;
-    const l = parseFloat(space.length) || 1;
-    const x = parseFloat(space.x) || 0;
-    const y = parseFloat(space.y) || 0;
-    const z = parseFloat(space.z) || 0;
-
-    // Map DB Y to 3D Z, DB Z to 3D Y (elevation)
-    const position = useMemo(() => [x, z + h / 2, y], [x, y, z, h]);
-    const scale = useMemo(() => [w, h, l], [w, h, l]);
+const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDark, isLoading }) => {
+    const isSelected = !!value;
     
-    // Disable orbit controls while dragging
-    useEffect(() => {
-        if (transformRef.current && orbitControlsRef.current) {
-            const controls = transformRef.current;
-            const callback = (event) => {
-                orbitControlsRef.current.enabled = !event.value;
-            };
-            controls.addEventListener('dragging-changed', callback);
-            return () => controls.removeEventListener('dragging-changed', callback);
-        }
-    }, [isSelected, isEditMode, orbitControlsRef]);
-
-    const handleTransformEnd = () => {
-        const group = transformRef.current?.object;
-        if (!group) return;
-        
-        const newX = parseFloat(group.position.x) || 0;
-        const newY = parseFloat(group.position.z) || 0; 
-        const newZ = parseFloat(group.position.y) - (h * parseFloat(group.scale.y)) / 2;
-        
-        const newWidth = w * parseFloat(group.scale.x);
-        const newHeight = h * parseFloat(group.scale.y);
-        const newLength = l * parseFloat(group.scale.z);
-        const newRotation = parseFloat(group.rotation.y) || 0;
-
-        group.scale.set(1, 1, 1);
-        group.rotation.set(0, 0, 0);
-        group.position.set(position[0], position[1], position[2]);
-
-        onUpdateSpace(space.space_id, {
-            x: newX, y: newY, z: newZ,
-            width: newWidth, length: newLength, height: newHeight,
-            rotation: newRotation
-        });
-    };
-
-    const healthVal = parseFloat(space.health) ?? 100;
-    const isAlert = healthVal < 90;
-    const materialColor = isAlert ? '#ef4444' : (space.color || '#3b82f6');
-
-    const blockContent = (
-        <mesh 
-            position={position} 
-            rotation={[0, parseFloat(space.rotation) || 0, 0]}
-            onClick={(e) => { e.stopPropagation(); onSelect(space.space_id); }}
-            castShadow
-            receiveShadow
+    return (
+        <motion.div 
+            layout
+            initial={{ opacity: 0, x: -20, scale: 0.9 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9, filter: "blur(4px)" }}
+            transition={{ type: "spring", stiffness: 300, damping: 25 }}
+            className={`relative flex flex-col w-full md:w-56 lg:w-64 shrink-0 group`}
         >
-            <boxGeometry args={scale} />
-            <meshPhysicalMaterial 
-                color={materialColor} 
-                transparent 
-                opacity={isSelected ? 0.9 : (isPreview ? 0.75 : 0.6)}
-                roughness={0.2}
-                metalness={0.1}
-                clearcoat={isSelected ? 1 : 0}
-                emissive={isPreview ? materialColor : '#000000'}
-                emissiveIntensity={isPreview ? 0.15 : 0}
-            />
-            <Edges scale={1} threshold={15} color={isSelected ? "#ffffff" : (isDark ? "#ffffff" : "#000000")} opacity={isSelected ? 0.8 : 0.2} />
+            <div className={`absolute -inset-0.5 rounded-2xl blur opacity-0 group-hover:opacity-30 transition duration-500 ${
+                isSelected ? (isDark ? 'bg-emerald-500' : 'bg-emerald-400') : (isDark ? 'bg-indigo-500' : 'bg-indigo-400')
+            }`} />
             
-            {(!isEditMode || isSelected) && (
-                <Html position={[0, h / 2 + 0.5, 0]} center className="pointer-events-none transition-opacity duration-300" style={{ opacity: isSelected ? 1 : 0.4 }}>
-                    <div className="bg-slate-900/80 backdrop-blur border border-white/10 text-white px-3 py-1.5 rounded-lg shadow-xl flex items-center space-x-2 w-max">
-                        {isAlert && <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-pulse" />}
-                        <span className="text-xs font-bold tracking-wider">{space.name}</span>
+            <div className={`relative flex flex-col p-2.5 sm:p-3 rounded-2xl border backdrop-blur-xl transition-all duration-300 ${
+                isSelected 
+                    ? (isDark ? 'bg-slate-900/80 border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'bg-white/90 border-emerald-200 shadow-emerald-500/10')
+                    : (isDark ? 'bg-slate-900/60 border-indigo-500/30 shadow-[0_0_20px_rgba(99,102,241,0.15)]' : 'bg-white border-indigo-200 shadow-indigo-500/10')
+            }`}>
+                <div className="flex items-center gap-2 mb-1.5 sm:mb-2 px-1">
+                    <div className={`flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[9px] sm:text-[10px] font-bold ${
+                        isSelected 
+                            ? 'bg-emerald-500 text-white' 
+                            : 'bg-indigo-500 text-white animate-pulse'
+                    }`}>
+                        {isSelected ? '✓' : step}
                     </div>
-                </Html>
-            )}
-        </mesh>
+                    <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider ${
+                        isDark ? 'text-slate-300' : 'text-slate-600'
+                    }`}>
+                        {label}
+                    </span>
+                    {isLoading && <Loader2 className="w-3 h-3 ml-auto animate-spin text-indigo-500" />}
+                </div>
+
+                <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <Icon className={`h-4 w-4 ${
+                            isSelected ? 'text-emerald-500' : 'text-indigo-500'
+                        }`} />
+                    </div>
+                    <select
+                        value={value || ''}
+                        onChange={(e) => onChange(e.target.value)}
+                        className={`w-full pl-9 pr-10 py-2 sm:py-2.5 rounded-xl appearance-none text-xs sm:text-sm font-semibold focus:outline-none transition-all cursor-pointer bg-transparent
+                            ${isDark ? 'text-white' : 'text-slate-900'}
+                            hover:bg-slate-500/5 focus:bg-slate-500/10`}
+                    >
+                        <option value="" disabled className={isDark ? 'bg-slate-900' : 'bg-white'}>
+                            Select {label.split(' / ')[0]}...
+                        </option>
+                        {options.map((opt) => (
+                            <option key={opt.id} value={opt.id} className={isDark ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                        <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${isSelected ? 'text-emerald-500' : 'text-indigo-500'}`} />
+                    </div>
+                </div>
+            </div>
+        </motion.div>
     );
-
-    if (isSelected && isEditMode) {
-        return (
-            <TransformControls 
-                ref={transformRef}
-                mode={transformMode} 
-                onMouseUp={handleTransformEnd}
-                size={0.6}
-            >
-                {blockContent}
-            </TransformControls>
-        );
-    }
-
-    return blockContent;
 };
 
-const DigitalTwinScene = ({ 
-    spaces, selectedSpaceId, isEditMode, transformMode, 
-    onSelectSpace, onUpdateSpace, setOrbitRef, isDark, isPreview, floorTextureUrl
-}) => {
-    const orbitControlsRef = useRef();
+const Connector = ({ isDark }) => (
+    <motion.div 
+        layout
+        initial={{ opacity: 0, scale: 0 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0 }}
+        className="hidden lg:flex items-center justify-center shrink-0 px-2"
+    >
+        <ArrowRight className={`w-5 h-5 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
+    </motion.div>
+);
 
-    useEffect(() => {
-        if (orbitControlsRef.current) setOrbitRef(orbitControlsRef.current);
-    }, [setOrbitRef]);
+const DynamicPrompt = ({ step, isDark }) => {
+    const prompts = {
+        1: { icon: MapPin, title: "Locate Region", desc: "Select a regional branch to begin mapping your facility operations." },
+        2: { icon: Building2, title: "Select Facility", desc: "Region confirmed. Now, identify the specific building to monitor." },
+        3: { icon: Layers, title: "Target Floor Level", desc: "Facility locked. Choose a specific floor level to view telemetry & spaces." }
+    };
+    const current = prompts[step] || prompts[1];
+    const Icon = current.icon;
 
     return (
-        <>
-            <OrbitControls 
-                ref={orbitControlsRef}
-                makeDefault 
-                maxPolarAngle={Math.PI / 2 - 0.05}
-                minDistance={10} 
-                maxDistance={150} 
-                dampingFactor={0.05}
-            />
-            
-            <ambientLight intensity={0.4} />
-            <directionalLight 
-                position={[50, 100, 50]} 
-                intensity={1.2} 
-                castShadow 
-                shadow-mapSize={[2048, 2048]} 
-                shadow-camera-left={-50}
-                shadow-camera-right={50}
-                shadow-camera-top={50}
-                shadow-camera-bottom={-50}
-            />
-            <Environment preset="city" />
-            
-            <Grid infiniteGrid fadeDistance={100} sectionColor="#3b82f6" cellColor="#64748b" sectionSize={10} cellSize={2} position={[0, -0.01, 0]} />
-            <ContactShadows position={[0, 0, 0]} opacity={0.4} scale={100} blur={2} far={10} />
-            
-            {/* Renders uploaded 2D Blueprint mapped to the 3D Grid */}
-            <FloorImage url={floorTextureUrl} />
-            
-            <Bounds fit clip observe margin={1.2}>
-                <Center position={[0, 0, 0]} disableY>
-                    <group>
-                        {spaces.map(space => (
-                            <SpaceBlock 
-                                key={space.space_id} space={space} 
-                                isSelected={selectedSpaceId === space.space_id}
-                                isEditMode={isEditMode} transformMode={transformMode}
-                                onSelect={onSelectSpace} onUpdateSpace={onUpdateSpace}
-                                orbitControlsRef={orbitControlsRef} isDark={isDark}
-                                isPreview={isPreview}
-                            />
-                        ))}
-                    </group>
-                </Center>
-            </Bounds>
-        </>
+        <motion.div 
+            key={step}
+            initial={{ opacity: 0, y: 20, filter: "blur(10px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -20, filter: "blur(10px)" }}
+            transition={{ duration: 0.5 }}
+            className={`flex flex-col items-center justify-center py-20 sm:py-32 lg:py-40 rounded-[2rem] sm:rounded-[2.5rem] border backdrop-blur-sm transition-all duration-500 ${
+                isDark ? 'border-indigo-500/10 bg-indigo-500/[0.02] shadow-[inset_0_0_100px_rgba(99,102,241,0.03)]' : 'border-indigo-100 bg-indigo-50/30'
+            }`}
+        >
+            <div className="relative mb-6 sm:mb-8">
+                <div className={`absolute -inset-6 rounded-full blur-2xl animate-pulse opacity-60 ${isDark ? 'bg-indigo-500/20' : 'bg-indigo-300/40'}`} />
+                <motion.div 
+                    animate={{ y: [0, -10, 0] }} 
+                    transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-[1.25rem] sm:rounded-[1.5rem] flex items-center justify-center shadow-2xl ${
+                        isDark ? 'bg-slate-900 border border-indigo-500/30 text-indigo-400' : 'bg-white border border-indigo-200 text-indigo-600'
+                    }`}
+                >
+                    <Icon className="w-8 h-8 sm:w-10 sm:h-10" />
+                </motion.div>
+                <div className="absolute -bottom-2 -right-2 sm:-bottom-3 sm:-right-3 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-indigo-500 text-white flex items-center justify-center text-xs sm:text-sm font-black border-4 border-white dark:border-[#070b14] shadow-lg">
+                    {step}
+                </div>
+            </div>
+            <h3 className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight mb-2 sm:mb-3 text-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                {current.title}
+            </h3>
+            <p className={`text-xs sm:text-sm text-center max-w-[280px] sm:max-w-sm px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                {current.desc}
+            </p>
+        </motion.div>
     );
 };
 
-// --- MAIN DASHBOARD COMPONENT ---
+const DepartmentCard = ({ department, index, isDark }) => {
+    const Icon = getDepartmentIcon(department.department_name);
+    const idNum = parseInt(department.department_id) || index + 1;
+    const isAlert = idNum % 7 === 0;
+    
+    const currentOccupancy = 12 + (idNum * 7 % 45); 
+    const maxOccupancy = currentOccupancy + 5 + (idNum % 15);
+    const occupancyPercent = Math.min(100, Math.max(0, (currentOccupancy / maxOccupancy) * 100));
 
-export default function BuildingManagement({ user, onBack, isDark, targetOrgId }) {
+    const temp = 21 + (idNum % 4) + (isAlert ? 3 : 0);
+    const networkStatus = idNum % 5 === 0 ? 'Degraded' : 'Optimal';
+
+    return (
+        <motion.div 
+            layout
+            initial={{ opacity: 0, y: 30, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ delay: index * 0.05, duration: 0.4, ease: "easeOut" }}
+            whileHover={{ y: -4, scale: 1.01 }}
+            className={`relative overflow-hidden rounded-3xl border backdrop-blur-xl transition-all duration-300 group flex flex-col h-full
+                ${isAlert 
+                    ? (isDark 
+                        ? 'bg-rose-950/20 border-rose-500/40 hover:border-rose-500/80 hover:shadow-[0_8px_40px_rgb(225,29,72,0.2)]' 
+                        : 'bg-rose-50 border-rose-300 hover:border-rose-400 hover:shadow-[0_8px_40px_rgb(225,29,72,0.15)]')
+                    : (isDark 
+                        ? 'bg-white/5 border-white/10 hover:border-white/20 hover:shadow-[0_8px_40px_rgb(255,255,255,0.08)]'
+                        : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-[0_8px_40px_rgb(0,0,0,0.08)]')
+                }`}
+        >
+            <div className={`absolute -inset-1 opacity-0 blur-2xl transition-all duration-700 group-hover:opacity-50 
+                ${isAlert 
+                    ? (isDark ? 'bg-gradient-to-br from-rose-500/40 to-transparent' : 'bg-gradient-to-br from-rose-400/30 to-transparent')
+                    : (isDark ? 'bg-gradient-to-br from-indigo-500/30 to-transparent' : 'bg-gradient-to-br from-indigo-400/20 to-transparent')
+                }`} 
+            />
+
+            <div className="relative p-5 sm:p-6 flex flex-col flex-grow">
+                <div className="flex justify-between items-start mb-4 sm:mb-5">
+                    <div className={`p-2.5 sm:p-3 rounded-2xl shadow-inner ${isAlert 
+                        ? (isDark ? 'bg-rose-500/20 text-rose-400' : 'bg-rose-100 text-rose-600') 
+                        : (isDark ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-100 text-indigo-600')}`}>
+                        <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </div>
+                    
+                    <div className={`px-2.5 py-1 sm:py-1.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase border flex items-center shadow-sm backdrop-blur-md
+                        ${isAlert 
+                            ? (isDark ? 'bg-rose-500/20 border-rose-500/50 text-rose-300' : 'bg-rose-100 border-rose-300 text-rose-700') 
+                            : (isDark ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700')}`}>
+                        {isAlert ? <ShieldAlert className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1 sm:mr-1.5" /> : <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1 sm:mr-1.5" />}
+                        {isAlert ? 'Action Req' : 'Nominal'}
+                    </div>
+                </div>
+
+                <div className="mb-6 sm:mb-8 flex-grow">
+                    <h3 className={`text-lg sm:text-xl font-black tracking-tight leading-tight mb-1.5 sm:mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        {department.department_name}
+                    </h3>
+                    <p className={`text-xs sm:text-sm leading-relaxed line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {department.description}
+                    </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 mb-5 sm:mb-6 mt-auto">
+                    <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 border backdrop-blur-sm ${isDark ? 'bg-black/40 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
+                        <div className={`flex items-center mb-1 sm:mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <Thermometer className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-1.5 text-amber-500" />
+                            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Temp</span>
+                        </div>
+                        <span className={`text-sm sm:text-base font-black ${temp > 24 ? 'text-amber-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
+                            {temp}°C
+                        </span>
+                    </div>
+                    <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 border backdrop-blur-sm ${isDark ? 'bg-black/40 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
+                        <div className={`flex items-center mb-1 sm:mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <Network className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-1.5 text-cyan-500" />
+                            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Net</span>
+                        </div>
+                        <span className={`text-sm sm:text-base font-black truncate ${networkStatus === 'Degraded' ? 'text-rose-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
+                            {networkStatus}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="mt-auto">
+                    <div className="flex justify-between items-end mb-2 sm:mb-3">
+                        <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1 sm:mr-1.5" /> Occupancy
+                        </span>
+                        <span className={`text-base sm:text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {currentOccupancy} <span className={`text-xs sm:text-sm font-semibold ${isDark ? 'text-slate-600' : 'text-slate-400'}`}>/ {maxOccupancy}</span>
+                        </span>
+                    </div>
+                    <div className={`h-2 sm:h-2.5 w-full rounded-full overflow-hidden shadow-inner ${isDark ? 'bg-slate-900/80' : 'bg-slate-200'}`}>
+                        <motion.div 
+                            initial={{ width: 0 }}
+                            animate={{ width: `${occupancyPercent}%` }}
+                            transition={{ duration: 1.5, ease: "easeOut", delay: index * 0.1 }}
+                            className={`h-full rounded-full relative ${
+                                occupancyPercent > 85 ? 'bg-rose-500' : 
+                                occupancyPercent > 60 ? 'bg-amber-500' : 'bg-indigo-500'
+                            }`}
+                        >
+                            <div className="absolute inset-0 bg-white/30 w-full animate-[shimmer_2s_infinite]" />
+                        </motion.div>
+                    </div>
+                </div>
+            </div>
+        </motion.div>
+    );
+};
+
+export default function BuildingManagement({ user, targetOrgId, isDark }) {
+    const [branches, setBranches] = useState([]);
+    const [activeBranchId, setActiveBranchId] = useState(null);
+    
     const [buildings, setBuildings] = useState([]);
-    const [activeBuilding, setActiveBuilding] = useState(null);
+    const [activeBuildingId, setActiveBuildingId] = useState(null);
+    
     const [floors, setFloors] = useState([]);
-    const [activeFloor, setActiveFloor] = useState(null);
-    const [spaces, setSpaces] = useState([]);
+    const [activeFloorId, setActiveFloorId] = useState(null);
     
-    const [isLoading, setIsLoading] = useState(true);
+    const [departments, setDepartments] = useState([]);
+    const [rooms, setRooms] = useState([]);
+    const [bookings, setBookings] = useState([]);
+    
+    const [activeTab, setActiveTab] = useState('space'); 
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedSpaceId, setSelectedSpaceId] = useState(null);
-    const [orbitRef, setOrbitRef] = useState(null);
+    const [fetchError, setFetchError] = useState(null);
     
-    const [isEditMode, setIsEditMode] = useState(false);
-    const [transformMode, setTransformMode] = useState('translate'); 
+    // Initial loading states, we suppress loader for silent real-time updates
+    const [isLoading, setIsLoading] = useState({ branches: true, buildings: false, floors: false, data: false });
+    const [loadedFloorId, setLoadedFloorId] = useState(null);
     
-    // AI Feature State
-    const [isAIGenerating, setIsAIGenerating] = useState(false);
-    const [aiPreviewSpaces, setAiPreviewSpaces] = useState(null);
-    const [floorTextureUrl, setFloorTextureUrl] = useState(null);
-    const [isApplyingAI, setIsApplyingAI] = useState(false);
-    const fileInputRef = useRef(null);
+    const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+    const [selectedRoom, setSelectedRoom] = useState(null);
+    const [bookingPurpose, setBookingPurpose] = useState('Quick Sync');
+    const [isBookingLoading, setIsBookingLoading] = useState(false);
+    const [bookingSuccess, setBookingSuccess] = useState(null);
+
+    // QR Features State
+    const [showQRModal, setShowQRModal] = useState(false);
+    const [showScannerModal, setShowScannerModal] = useState(false);
+    const [pendingScannedRoom, setPendingScannedRoom] = useState(null);
+    const [scannerError, setScannerError] = useState(null);
 
     const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-    const authHeaders = useMemo(() => ({
-        'x-user-role': user.roleCode, 
-        'x-org-id': user.orgId,
-        'Content-Type': 'application/json'
-    }), [user.roleCode, user.orgId]);
+    const activeOrgId = targetOrgId || user?.orgId || 1; 
 
-    // Data Loaders
+    // Authorization evaluation for dedicated spaces & QR tools
+    const canManageDedicated = ['SA', 'CEO', 'PA'].includes(user?.roleCode); // Higher authorities
+    const needsApproval = ['EMP', 'SS', 'MS'].includes(user?.roleCode); // Standard employees
+
+    const authHeaders = useMemo(() => ({
+        'x-user-role': user?.roleCode || 'SA', 
+        'x-org-id': String(activeOrgId), 
+        'Content-Type': 'application/json'
+    }), [user, activeOrgId]);
+
+    useEffect(() => {
+        const fetchBranches = async () => {
+            setIsLoading(prev => ({ ...prev, branches: true }));
+            setFetchError(null);
+            try {
+                const res = await fetch(`${apiUrl}/api/branches`, { headers: authHeaders });
+                if (res.ok) setBranches(await res.json());
+                else setBranches([]);
+            } catch (err) {
+                setFetchError(`Network Error: ${err.message}`);
+            } finally {
+                setIsLoading(prev => ({ ...prev, branches: false }));
+            }
+        };
+        fetchBranches();
+    }, [authHeaders, apiUrl]);
+
     useEffect(() => {
         const fetchBuildings = async () => {
-            setIsLoading(true);
+            if (!activeBranchId) { setBuildings([]); return; }
+            setIsLoading(prev => ({ ...prev, buildings: true }));
             try {
-                const queryParam = targetOrgId ? `?orgId=${targetOrgId}` : '';
-                const res = await fetch(`${apiUrl}/api/buildings${queryParam}`, { headers: authHeaders });
+                const res = await fetch(`${apiUrl}/api/buildings?orgId=${activeOrgId}`, { headers: authHeaders });
                 if (res.ok) {
                     const data = await res.json();
-                    setBuildings(data);
-                    if (data.length > 0) setActiveBuilding(data[0]);
+                    setBuildings(data.filter(b => String(b.branch_id) === String(activeBranchId)));
                 }
             } catch (err) {
-                console.error("Initialization error:", err);
+                setFetchError(`Network Error: ${err.message}`);
             } finally {
-                setIsLoading(false);
+                setIsLoading(prev => ({ ...prev, buildings: false }));
             }
         };
         fetchBuildings();
-    }, [targetOrgId, authHeaders, apiUrl]);
+    }, [activeBranchId, activeOrgId, authHeaders, apiUrl]);
 
     useEffect(() => {
         const fetchFloors = async () => {
-            if (!activeBuilding) return;
+            if (!activeBuildingId) { setFloors([]); return; }
+            setIsLoading(prev => ({ ...prev, floors: true }));
             try {
-                const res = await fetch(`${apiUrl}/api/floors/building/${activeBuilding.building_id}`, { headers: authHeaders });
-                if (res.ok) {
-                    const data = await res.json();
-                    setFloors(data);
-                    setActiveFloor(data.length > 0 ? data[0] : null);
-                } else {
-                    setFloors([]);
-                    setActiveFloor(null);
-                }
+                const res = await fetch(`${apiUrl}/api/floors/building/${activeBuildingId}`, { headers: authHeaders });
+                if (res.ok) setFloors(await res.json());
             } catch (err) {
-                console.error("Floor fetch error:", err);
+                setFetchError(`Network Error: ${err.message}`);
+            } finally {
+                setIsLoading(prev => ({ ...prev, floors: false }));
             }
         };
         fetchFloors();
-    }, [activeBuilding, authHeaders, apiUrl]);
+    }, [activeBuildingId, authHeaders, apiUrl]);
 
-    const fetchSpaces = async () => {
-        if (!activeFloor) return;
-        try {
-            const res = await fetch(`${apiUrl}/api/spaces?floorId=${activeFloor.id}`, { headers: authHeaders });
-            if (res.ok) {
-                const data = await res.json();
-                setSpaces(Array.isArray(data) ? data : []);
-            }
-        } catch (err) {
-            console.error("Space fetch error", err);
-        }
-        setSelectedSpaceId(null);
-        setIsEditMode(false);
-    };
-
+    // Real-time polling for Floor Data
     useEffect(() => {
-        fetchSpaces();
-        setAiPreviewSpaces(null);
-        setFloorTextureUrl(null);
-    }, [activeFloor, authHeaders, apiUrl]);
-
-    // --- CRUD Handlers ---
-
-    const handleAddSpace = async () => {
-        if (!activeFloor || aiPreviewSpaces) return;
+        if (!activeFloorId) { 
+            setDepartments([]); setRooms([]); setBookings([]); setLoadedFloorId(null);
+            if (!pendingScannedRoom) setSelectedRoom(null); 
+            return; 
+        }
         
-        const offsetX = Math.floor(Math.random() * 20) - 10;
-        const offsetY = Math.floor(Math.random() * 20) - 10;
+        let isMounted = true;
+        
+        const fetchFloorData = async (isSilent = false) => {
+            if (!isSilent) setIsLoading(prev => ({ ...prev, data: true }));
+            try {
+                const [dRes, rRes, bkRes] = await Promise.all([
+                    fetch(`${apiUrl}/api/departments?floorId=${activeFloorId}`, { headers: authHeaders }),
+                    fetch(`${apiUrl}/api/rooms?floorId=${activeFloorId}`, { headers: authHeaders }),
+                    fetch(`${apiUrl}/api/bookings`, { headers: authHeaders })
+                ]);
+                
+                if (!isMounted) return;
 
-        const newSpace = {
-            floor_id: activeFloor.id,
-            name: 'New Space',
-            space_type: 'workspace',
-            color: '#8b5cf6',
-            x: offsetX, y: offsetY, z: 0,
-            width: 8, length: 8, height: 3,
-            rotation: 0
+                if (dRes.ok) setDepartments(await dRes.json());
+                if (rRes.ok) {
+                    setRooms(await rRes.json());
+                    setLoadedFloorId(activeFloorId);
+                }
+                if (bkRes.ok) setBookings(await bkRes.json());
+                
+            } catch (err) {
+                if (!isSilent) setFetchError(`Network Error: ${err.message}`);
+            } finally {
+                if (isMounted && !isSilent) setIsLoading(prev => ({ ...prev, data: false }));
+            }
+        };
+
+        fetchFloorData(false); // Initial load with spinner
+        
+        // Setup 5-second polling for real-time updates
+        const intervalId = setInterval(() => {
+            fetchFloorData(true);
+        }, 5000);
+
+        return () => {
+            isMounted = false;
+            clearInterval(intervalId);
+        };
+    }, [activeFloorId, authHeaders, apiUrl, pendingScannedRoom]);
+
+    // Process pending scanned room once rooms are loaded
+    useEffect(() => {
+        if (pendingScannedRoom && String(loadedFloorId) === String(pendingScannedRoom.floor)) {
+            const room = rooms.find(r => String(r.room_id) === String(pendingScannedRoom.id));
+            if (room) {
+                setSelectedRoom(room);
+                setActiveTab('space');
+                setPendingScannedRoom(null);
+            } else {
+                setFetchError("The scanned room does not exist on this floor.");
+                setPendingScannedRoom(null);
+            }
+        }
+    }, [rooms, pendingScannedRoom, loadedFloorId]);
+
+    // HTML5 QR Code Scanner Script Loader and Initialization
+    useEffect(() => {
+        if (!showScannerModal) return;
+
+        setScannerError(null);
+        let html5QrCode;
+        let isComponentMounted = true;
+        
+        const loadScanner = async () => {
+            if (!window.Html5Qrcode) {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = 'https://unpkg.com/html5-qrcode';
+                    script.onload = resolve;
+                    script.onerror = () => reject(new Error("Failed to load QR scanner library."));
+                    document.body.appendChild(script);
+                });
+            }
+            
+            if (!isComponentMounted) return;
+            
+            // Initialize the raw Html5Qrcode class instead of Html5QrcodeScanner
+            // This gives us full control over the UI and bypasses the manual permission button wrapper
+            html5QrCode = new window.Html5Qrcode("qr-reader");
+            
+            try {
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
+                    (decodedText) => {
+                        if (html5QrCode) {
+                            html5QrCode.stop().then(() => {
+                                html5QrCode.clear();
+                                setShowScannerModal(false);
+                                
+                                try {
+                                    const data = JSON.parse(decodedText);
+                                    if (data.type === 'room' && data.id) {
+                                        // Automatically navigate hierarchy
+                                        if (data.branch) setActiveBranchId(data.branch);
+                                        if (data.building) setActiveBuildingId(data.building);
+                                        if (data.floor) setActiveFloorId(data.floor);
+                                        
+                                        setPendingScannedRoom({ id: data.id, floor: data.floor });
+                                        setSelectedDate(new Date().toISOString().split('T')[0]); // Default to today
+                                        setBookingSuccess("QR Validated! Room selected for instant booking.");
+                                        setTimeout(() => setBookingSuccess(null), 4000);
+                                    } else {
+                                        setFetchError("Invalid Facility QR Code format.");
+                                    }
+                                } catch(e) {
+                                    setFetchError("Unrecognized QR Code. Please ensure it is a valid Building Management QR.");
+                                }
+                            }).catch(e => console.error("Error stopping scanner:", e));
+                        }
+                    },
+                    (error) => {
+                        // Suppress continuous frame processing errors silently
+                    }
+                );
+            } catch (err) {
+                if (isComponentMounted) {
+                    setScannerError("Camera access denied or unavailable. Please ensure permissions are granted.");
+                }
+            }
         };
         
+        loadScanner().catch(err => {
+            if (isComponentMounted) setScannerError(err.message);
+        });
+        
+        return () => {
+            isComponentMounted = false;
+            if (html5QrCode) {
+                try {
+                    html5QrCode.stop().then(() => {
+                        html5QrCode.clear();
+                    }).catch(() => {
+                        html5QrCode.clear();
+                    });
+                } catch(e) {
+                    try { html5QrCode.clear(); } catch(err) {}
+                }
+            }
+        };
+        
+    }, [showScannerModal]);
+
+
+    const handleBranchChange = (val) => { setActiveBranchId(val); setActiveBuildingId(null); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); };
+    const handleBuildingChange = (val) => { setActiveBuildingId(val); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); };
+    const handleFloorChange = (val) => { setActiveFloorId(val); setSelectedRoom(null); setPendingScannedRoom(null); };
+
+    const filteredDepartments = departments.filter(d => 
+        d.department_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        d.description?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    const getRoomBookings = (roomId) => bookings.filter(b => b.room_id === roomId && new Date(b.start_time).toISOString().split('T')[0] === selectedDate);
+    const getDepartmentsForRoom = (room) => (room.room_type === 'office' || room.room_type === 'workspace') ? departments.filter(d => String(d.floor_id) === String(room.floor_id)) : [];
+
+    const isRoomCurrentlyOccupied = (roomId) => {
+        const roomBookings = getRoomBookings(roomId);
+        const checkHour = 10.5; // Mocking visual layout logic
+        return roomBookings.some(b => {
+            const start = new Date(b.start_time).getUTCHours();
+            const end = new Date(b.end_time).getUTCHours();
+            return checkHour >= start && checkHour <= end;
+        });
+    };
+
+    const handleQuickBook = async () => {
+        if (!selectedRoom) return;
+        setIsBookingLoading(true); setBookingSuccess(null); setFetchError(null);
+
+        const start = `${selectedDate}T10:00:00.000Z`;
+        const end = `${selectedDate}T11:00:00.000Z`;
+
         try {
-            const res = await fetch(`${apiUrl}/api/spaces`, {
+            const res = await fetch(`${apiUrl}/api/bookings`, {
                 method: 'POST',
                 headers: authHeaders,
-                body: JSON.stringify(newSpace)
+                body: JSON.stringify({
+                    room_id: selectedRoom.room_id, 
+                    employee_id: user?.id || 1, 
+                    start_time: start, 
+                    end_time: end, 
+                    purpose: bookingPurpose
+                })
             });
+
             if (res.ok) {
-                const saved = await res.json();
-                setSpaces([...spaces, saved]);
-                setSelectedSpaceId(saved.space_id);
-                setIsEditMode(true);
-            }
+                const newBooking = await res.json();
+                setBookings(prev => [...prev, newBooking]);
+                setBookingSuccess(needsApproval ? "Space requested! Pending manager approval." : "Space successfully booked instantly!");
+                setTimeout(() => setBookingSuccess(null), 4000);
+            } else throw new Error("Failed to book space");
         } catch (err) {
-            console.error("Failed to add space:", err);
+            setFetchError(err.message);
+        } finally {
+            setIsBookingLoading(false);
         }
     };
 
-    const handleUpdateSpace = async (id, newProps) => {
-        if (aiPreviewSpaces) {
-            // Live-editing AI preview polygons BEFORE committing to database
-            setAiPreviewSpaces(prev => prev.map(s => s.space_id === id ? { ...s, ...newProps } : s));
-            return;
-        }
-
-        // Optimistic UI update
-        setSpaces(prev => prev.map(s => s.space_id === id ? { ...s, ...newProps } : s));
+    const getBookingStyle = (start, end) => {
+        const startDate = new Date(start); const endDate = new Date(end);
+        const startHour = startDate.getUTCHours() + (startDate.getUTCMinutes() / 60);
+        const endHour = endDate.getUTCHours() + (endDate.getUTCMinutes() / 60);
         
+        const timelineStart = 9; const timelineEnd = 18; const duration = timelineEnd - timelineStart;
+        const clampedStart = Math.max(timelineStart, Math.min(startHour, timelineEnd));
+        const clampedEnd = Math.max(timelineStart, Math.min(endHour, timelineEnd));
+
+        const leftPct = ((clampedStart - timelineStart) / duration) * 100;
+        const widthPct = ((clampedEnd - clampedStart) / duration) * 100;
+
+        return { left: `${leftPct}%`, width: `${widthPct}%`, display: widthPct > 0 ? 'block' : 'none' };
+    };
+
+    const currentQrUrl = useMemo(() => {
+        if (!selectedRoom) return '';
+        const qrDataObj = {
+            type: 'room', 
+            id: selectedRoom.room_id, 
+            floor: activeFloorId, 
+            building: activeBuildingId, 
+            branch: activeBranchId
+        };
+        const qrDataStr = encodeURIComponent(JSON.stringify(qrDataObj));
+        return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${qrDataStr}`;
+    }, [selectedRoom, activeFloorId, activeBuildingId, activeBranchId]);
+
+    const handleDownloadQR = async () => {
+        if (!currentQrUrl) return;
         try {
-            await fetch(`${apiUrl}/api/spaces/${id}`, {
-                method: 'PUT',
-                headers: authHeaders,
-                body: JSON.stringify(newProps)
-            });
-        } catch (err) {
-            console.error("Failed to save space update:", err);
+            const response = await fetch(currentQrUrl);
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `${selectedRoom.room_name.replace(/\s+/g, '_')}_QR.png`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+        } catch (e) {
+            setFetchError("Failed to download QR code. You can right-click and save the image directly.");
         }
     };
 
-    const handleDeleteSpace = async (id) => {
-        if (aiPreviewSpaces) {
-            setAiPreviewSpaces(prev => prev.filter(s => s.space_id !== id));
-            setSelectedSpaceId(null);
-            return;
-        }
-
-        if (!window.confirm("Are you sure you want to permanently delete this space block?")) return;
-        setSpaces(prev => prev.filter(s => s.space_id !== id));
-        setSelectedSpaceId(null);
-        try {
-            await fetch(`${apiUrl}/api/spaces/${id}`, {
-                method: 'DELETE',
-                headers: authHeaders
-            });
-        } catch (err) {
-            console.error("Failed to delete space:", err);
-        }
+    const handlePrintQR = () => {
+         if (!currentQrUrl) return;
+         const printWin = window.open('', '_blank');
+         printWin.document.write(`
+             <html>
+                 <head><title>Print QR - ${selectedRoom.room_name}</title></head>
+                 <body style="display:flex; flex-direction:column; justify-content:center; align-items:center; height:100vh; margin:0; font-family:sans-serif;">
+                     <h1 style="margin-bottom: 5px;">${selectedRoom.room_name}</h1>
+                     <h3 style="margin-top: 0; color: #555;">Room Code: ${selectedRoom.room_code}</h3>
+                     <img src="${currentQrUrl}" style="width:350px; height:350px; margin: 20px 0;" />
+                     <p style="font-size: 1.2rem; max-width: 400px; text-align: center;">Scan this QR code using the Smart BMS Portal to instantly book or view space availability.</p>
+                 </body>
+             </html>
+         `);
+         printWin.document.close();
+         printWin.focus();
+         setTimeout(() => { printWin.print(); printWin.close(); }, 500);
     };
 
-    // --- AI Floorplan Generator ---
-    
-    const handleAIGenerateUpload = async (e) => {
-        const file = e.target.files[0];
-        if (!file || !activeFloor) return;
-
-        // Display the uploaded image as floor texture
-        const imageUrl = URL.createObjectURL(file);
-        setFloorTextureUrl(imageUrl);
-
-        setIsAIGenerating(true);
-        setSelectedSpaceId(null);
-        setIsEditMode(false);
-
-        // Mock Neural Engine - Mapped Precisely to provided image_ca277e.png
-        setTimeout(() => {
-            const mappedLayout = [
-                { space_id: 'ai-1', name: 'Meetings / Creative Space', space_type: 'workspace', color: '#8b5cf6', x: -10, y: -7, width: 12, length: 7, height: 3, rotation: 0, occupancy: 10, health: 100, metadata: {} },
-                { space_id: 'ai-2', name: 'Conference / Lab', space_type: 'conference_room', color: '#10b981', x: -10, y: 1, width: 12, length: 8, height: 3, rotation: 0, occupancy: 12, health: 100, metadata: {} },
-                { space_id: 'ai-3', name: 'Kitchen Area', space_type: 'pantry', color: '#f59e0b', x: -9, y: 9.5, width: 14, length: 7, height: 3, rotation: 0, occupancy: 5, health: 100, metadata: {} },
-                { space_id: 'ai-4', name: 'Open Workspace', space_type: 'workspace', color: '#3b82f6', x: 3, y: -3, width: 14, length: 16, height: 3, rotation: 0, occupancy: 24, health: 100, metadata: {} },
-                { space_id: 'ai-5', name: 'Retreat', space_type: 'lobby', color: '#ec4899', x: 5, y: 9.5, width: 14, length: 7, height: 3, rotation: 0, occupancy: 15, health: 100, metadata: {} },
-                { space_id: 'ai-6', name: 'Private Offices', space_type: 'cabin', color: '#6366f1', x: 15, y: -7, width: 8, length: 7, height: 3, rotation: 0, occupancy: 4, health: 100, metadata: {} },
-                { space_id: 'ai-7', name: 'Support', space_type: 'department', color: '#06b6d4', x: 15, y: 1, width: 8, length: 8, height: 3, rotation: 0, occupancy: 6, health: 100, metadata: {} },
-                { space_id: 'ai-8', name: 'Server / Washrooms', space_type: 'server_room', color: '#ef4444', x: 15, y: 9.5, width: 8, length: 7, height: 3, rotation: 0, occupancy: 2, health: 100, metadata: {} }
-            ];
-
-            setAiPreviewSpaces(mappedLayout);
-            setIsAIGenerating(false);
-            if (fileInputRef.current) fileInputRef.current.value = ""; 
-        }, 3500); 
-    };
-
-    const confirmAILayout = async () => {
-        if (!activeFloor || !aiPreviewSpaces) return;
-        setIsApplyingAI(true);
-        
-        try {
-            // Erase old spaces safely
-            for (let sp of spaces) {
-                await fetch(`${apiUrl}/api/spaces/${sp.space_id}`, {
-                    method: 'DELETE',
-                    headers: authHeaders
-                });
-            }
-
-            // Commit edited preview polygons as actual DB records
-            for (let sp of aiPreviewSpaces) {
-                const { space_id, ...newSpaceData } = sp; // omit the temporary 'ai-x' id
-                await fetch(`${apiUrl}/api/spaces`, {
-                    method: 'POST',
-                    headers: authHeaders,
-                    body: JSON.stringify({ ...newSpaceData, floor_id: activeFloor.id })
-                });
-            }
-
-            // Sync with backend
-            await fetchSpaces();
-        } catch (err) {
-            console.error("Failed to apply AI Layout:", err);
-        }
-
-        setIsApplyingAI(false);
-        setAiPreviewSpaces(null);
-        setFloorTextureUrl(null);
-    };
-
-    const cancelAILayout = () => {
-        setAiPreviewSpaces(null);
-        setFloorTextureUrl(null);
-        setSelectedSpaceId(null);
-    };
-
-    // Use AI Preview spaces if they exist, otherwise use DB spaces
-    const displayedSpaces = aiPreviewSpaces || spaces;
-    const isPreviewMode = aiPreviewSpaces !== null;
-
-    const selectedSpace = displayedSpaces.find(s => s.space_id === selectedSpaceId);
-    const totalOccupancy = displayedSpaces.reduce((acc, s) => acc + (parseInt(s.occupancy) || 0), 0);
-    const avgHealth = displayedSpaces.length ? Math.round(displayedSpaces.reduce((acc, s) => acc + (parseFloat(s.health) || 100), 0) / displayedSpaces.length) : 100;
-    const canEdit = ['PA', 'SA', 'BM', 'CEO'].includes(user.roleCode);
-
-    if (isLoading) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[600px] w-full text-slate-400">
-                <Loader2 className="animate-spin h-10 w-10 mb-4 text-blue-500" />
-                <p className="font-medium tracking-widest uppercase text-xs">Initializing Digital Twin Engine...</p>
-            </div>
-        );
-    }
-
-    if (buildings.length === 0) {
-        return (
-            <div className="p-8 text-center animate-in fade-in duration-500">
-                <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
-                <h3 className="text-xl font-bold text-white">No Spatial Data</h3>
-                <p className="mt-2 text-slate-400">No building models are registered for this context.</p>
-                <button onClick={onBack} className="mt-6 text-blue-400 hover:text-blue-300">Return to Directory</button>
-            </div>
-        );
-    }
+    const currentStep = !activeBranchId ? 1 : !activeBuildingId ? 2 : !activeFloorId ? 3 : 4;
 
     return (
-        <div className="relative -m-8 h-[calc(100vh-4rem)] overflow-hidden bg-slate-950 text-slate-100 font-sans select-none">
+        <div className={`min-h-[calc(100vh-4rem)] -m-4 sm:-m-6 lg:-m-8 transition-colors duration-500 font-sans selection:bg-indigo-500/30 overflow-x-hidden relative ${
+            isDark ? 'bg-[#030712] text-slate-100' : 'bg-slate-50 text-slate-900'
+        }`}>
+            {/* Cinematic Background Elements */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                <div className={`absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full blur-[100px] sm:blur-[150px] transition-colors duration-1000 ${isDark ? 'bg-indigo-900/20' : 'bg-indigo-300/30'}`} />
+                <div className={`absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] rounded-full blur-[100px] sm:blur-[150px] transition-colors duration-1000 ${isDark ? 'bg-blue-900/10' : 'bg-blue-200/40'}`} />
+                <div className={`absolute top-[30%] left-[50%] w-[40%] h-[40%] rounded-full blur-[80px] sm:blur-[120px] transition-colors duration-1000 ${isDark ? 'bg-emerald-900/10' : 'bg-emerald-200/30'}`} />
+                <div className={`absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMTUwLCAxNTAsIDE1MCwgMC4xKSIvPjwvc3ZnPg==')] opacity-[0.2] dark:opacity-[0.1]`} />
+            </div>
+
+            <div className="max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-10 relative z-10 flex flex-col h-full">
+                
+                {/* Header & Progressive Navigation */}
+                <div className="mb-6 sm:mb-10">
+                    <div className="mb-6 sm:mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                        <div>
+                            <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-2 sm:mb-3 flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                <Activity className="w-6 h-6 sm:w-10 sm:h-10 lg:w-12 lg:h-12 mr-3 sm:mr-4 text-indigo-500 shrink-0" /> 
+                                Operations Center
+                            </h1>
+                            <p className={`text-xs sm:text-base max-w-2xl ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                Navigate through your organizational hierarchy to monitor telemetry and manage spatial allocation in real-time.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Alerts */}
+                    <AnimatePresence>
+                        {fetchError && (
+                            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
+                                className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-2xl flex items-start gap-3 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400"
+                            >
+                                <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />
+                                <div className="text-xs sm:text-sm font-medium">{fetchError}</div>
+                            </motion.div>
+                        )}
+                        {bookingSuccess && (
+                            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                                className="mb-4 sm:mb-6 p-3 sm:p-4 rounded-2xl flex items-start gap-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                            >
+                                <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5" />
+                                <div className="text-xs sm:text-sm font-medium">{bookingSuccess}</div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* Progressive Breadcrumb Selectors */}
+                    <motion.div layout className="flex flex-col lg:flex-row gap-3 lg:gap-2 items-start lg:items-center bg-transparent">
+                        <SelectorNode 
+                            icon={MapPin} step={1} label="Region / Branch" 
+                            options={branches.map(b => ({ id: b.branch_id, label: b.branch_name }))}
+                            value={activeBranchId} onChange={handleBranchChange}
+                            isDark={isDark} isLoading={isLoading.branches}
+                        />
+                        
+                        <AnimatePresence>
+                            {activeBranchId && (
+                                <>
+                                    <Connector isDark={isDark} key="c1" />
+                                    <SelectorNode 
+                                        key="step2" icon={Building2} step={2} label="Facility" 
+                                        options={buildings.map(b => ({ id: b.building_id, label: b.building_name }))}
+                                        value={activeBuildingId} onChange={handleBuildingChange}
+                                        isDark={isDark} isLoading={isLoading.buildings}
+                                    />
+                                </>
+                            )}
+                        </AnimatePresence>
+
+                        <AnimatePresence>
+                            {activeBuildingId && (
+                                <>
+                                    <Connector isDark={isDark} key="c2" />
+                                    <SelectorNode 
+                                        key="step3" icon={Layers} step={3} label="Floor Level" 
+                                        options={floors.map(f => ({ id: f.id, label: f.name || `Floor ${f.floor_number}` }))}
+                                        value={activeFloorId} onChange={handleFloorChange}
+                                        isDark={isDark} isLoading={isLoading.floors}
+                                    />
+                                </>
+                            )}
+                        </AnimatePresence>
+                    </motion.div>
+                </div>
+
+                {/* Main Content Area */}
+                <div className="flex-grow mt-4 sm:mt-6">
+                    <AnimatePresence mode="wait">
+                        {currentStep < 4 ? (
+                            <DynamicPrompt key={`prompt-${currentStep}`} step={currentStep} isDark={isDark} />
+                        ) : isLoading.data && departments.length === 0 ? (
+                            <motion.div 
+                                key="loading"
+                                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                className="flex flex-col items-center justify-center py-20 sm:py-32"
+                            >
+                                <div className="relative">
+                                    <div className="absolute inset-0 blur-xl bg-indigo-500/30 rounded-full animate-pulse" />
+                                    <Loader2 className="relative w-10 h-10 sm:w-12 sm:h-12 animate-spin text-indigo-500 mb-4 sm:mb-6" />
+                                </div>
+                                <p className={`text-xs sm:text-sm tracking-[0.2em] uppercase font-black ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>
+                                    Connecting to Live Data Stream...
+                                </p>
+                            </motion.div>
+                        ) : (
+                            <motion.div key="data" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.5 }}>
+                                
+                                {/* Tabs */}
+                                <div className={`flex flex-col sm:flex-row items-center p-1.5 rounded-2xl sm:rounded-[1.25rem] w-full sm:w-fit mb-6 sm:mb-8 shadow-sm gap-1 sm:gap-0 ${isDark ? 'bg-slate-900/60 border border-slate-800' : 'bg-slate-200/50 border border-slate-300'}`}>
+                                    <button 
+                                        onClick={() => setActiveTab('space')} 
+                                        className={`w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                                            activeTab === 'space' 
+                                                ? (isDark ? 'bg-blue-600 text-white shadow-lg' : 'bg-white text-blue-700 shadow-md')
+                                                : (isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-300/50')
+                                        }`}
+                                    >
+                                        <CalendarIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2" /> Space & Bookings
+                                    </button>
+                                    <button 
+                                        onClick={() => setActiveTab('departments')} 
+                                        className={`w-full sm:w-auto flex-1 sm:flex-none flex items-center justify-center px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                                            activeTab === 'departments' 
+                                                ? (isDark ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white text-indigo-700 shadow-md')
+                                                : (isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-300/50')
+                                        }`}
+                                    >
+                                        <DoorOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2" /> Active Departments
+                                    </button>
+                                </div>
+
+                                {}
+                                {activeTab === 'space' ? (
+                                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pb-20">
+                                        
+                                        {/* Filters */}
+                                        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-6 sm:mb-8">
+                                            <div className="flex items-center gap-3">
+                                                <div>
+                                                    <h2 className={`text-xl sm:text-2xl font-black mb-1 flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                        Space Management <span className="relative flex h-3 w-3"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span></span>
+                                                    </h2>
+                                                    <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                        Manage real-time availability for <span className={`font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                        {floors.find(f => String(f.id) === String(activeFloorId))?.name || `Floor ${activeFloorId}`}</span>.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="w-full md:w-auto flex gap-3">
+                                                <input 
+                                                    type="date" 
+                                                    value={selectedDate}
+                                                    onChange={(e) => setSelectedDate(e.target.value)}
+                                                    className={`w-full sm:w-auto px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border shadow-sm ${
+                                                        isDark ? 'bg-slate-900/80 border-slate-700 text-white [color-scheme:dark]' : 'bg-white border-slate-200 text-slate-900'
+                                                    }`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+                                            {/* Timeline Overview */}
+                                            <div className={`xl:col-span-3 rounded-[1.5rem] sm:rounded-[2rem] border overflow-hidden flex flex-col shadow-xl backdrop-blur-md ${isDark ? 'bg-slate-900/30 border-white/10' : 'bg-white border-slate-200'}`}>
+                                                <div className={`p-4 sm:p-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDark ? 'border-white/10' : 'border-slate-100'}`}>
+                                                    <h3 className={`text-base sm:text-lg font-bold flex items-center ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                                                        <Layers className="w-4 h-4 sm:w-5 sm:h-5 mr-2 text-indigo-500" /> Live Schedule
+                                                    </h3>
+                                                    <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-[10px] sm:text-xs font-semibold">
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-emerald-500" /> Avail</div>
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-blue-500" /> Occupied</div>
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-red-500" /> Maint.</div>
+                                                        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-indigo-500" /> Dedicated</div>
+                                                        {!canManageDedicated && <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded bg-slate-500" /> Restricted</div>}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex-1 overflow-x-auto">
+                                                    <div className="min-w-[700px] sm:min-w-[800px]">
+                                                        {/* Timeline Headers */}
+                                                        <div className={`flex border-b pl-48 sm:pl-64 ${isDark ? 'border-white/5 bg-slate-900/50' : 'border-slate-100 bg-slate-50'}`}>
+                                                            {[9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => (
+                                                                <div key={h} className={`flex-1 py-2 sm:py-3 text-[10px] sm:text-xs font-bold text-center border-l ${isDark ? 'border-white/5 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                                                                    {h < 10 ? `0${h}` : h}:00
+                                                                </div>
+                                                            ))}
+                                                        </div>
+
+                                                        {/* Room Iteration */}
+                                                        {rooms.length === 0 ? (
+                                                            <div className="p-12 text-center text-slate-500 font-medium flex flex-col items-center">
+                                                                <Layers className="w-8 h-8 sm:w-10 sm:h-10 mb-3 opacity-30" />
+                                                                No spaces configured for this specific floor.
+                                                            </div>
+                                                        ) : (
+                                                            rooms.map((room) => {
+                                                                // Status Evaluation Logic
+                                                                const isOffice = room.room_type === 'office' || room.room_type === 'workspace';
+                                                                const isDedicatedRestricted = isOffice && !canManageDedicated;
+                                                                const isUnderMaintenance = room.status === 'under_maintenance';
+                                                                const roomBookings = getRoomBookings(room.room_id);
+                                                                const isOccupied = isRoomCurrentlyOccupied(room.room_id);
+                                                                const occupants = getDepartmentsForRoom(room);
+                                                                const isSelected = selectedRoom?.room_id === room.room_id;
+
+                                                                let statusColor = 'emerald-500';
+                                                                
+                                                                if (isUnderMaintenance) {
+                                                                    statusColor = 'red-500';
+                                                                } else if (isDedicatedRestricted) {
+                                                                    statusColor = 'slate-500';
+                                                                } else if (isOffice) {
+                                                                    statusColor = 'indigo-500';
+                                                                } else if (isOccupied) {
+                                                                    statusColor = 'blue-500';
+                                                                }
+
+                                                                return (
+                                                                    <div 
+                                                                        key={room.room_id} 
+                                                                        onClick={() => setSelectedRoom(room)}
+                                                                        className={`flex border-b relative group cursor-pointer transition-colors ${
+                                                                            isDark ? 'border-white/5 hover:bg-slate-800/50' : 'border-slate-100 hover:bg-slate-50'
+                                                                        } ${isSelected ? (isDark ? 'bg-blue-500/10' : 'bg-blue-50') : ''}`}
+                                                                    >
+                                                                        {/* Room Meta Info */}
+                                                                        <div className={`w-48 sm:w-64 p-3 sm:p-4 flex flex-col justify-center border-r z-10 shrink-0 ${isDark ? 'border-white/5 bg-slate-900/80' : 'border-slate-100 bg-white'}`}>
+                                                                            <div className="flex items-start justify-between">
+                                                                                <div className="flex items-center">
+                                                                                    <div className={`w-2 h-2 rounded-full mr-2 shrink-0 bg-${statusColor} shadow-[0_0_8px_currentColor] opacity-80`} />
+                                                                                    <h4 className={`text-xs sm:text-sm font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'} ${isDedicatedRestricted ? 'opacity-50' : ''}`}>
+                                                                                        {room.room_name}
+                                                                                    </h4>
+                                                                                </div>
+                                                                                {isDedicatedRestricted && <Lock className="w-3 h-3 text-slate-500 shrink-0 ml-1" />}
+                                                                            </div>
+                                                                            <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                                Cap: {room.capacity} • {room.room_code}
+                                                                            </p>
+                                                                            
+                                                                            {isOffice && occupants.length > 0 && (
+                                                                                <div className={`mt-2 flex flex-wrap gap-1 ${isDedicatedRestricted ? 'opacity-50' : ''}`}>
+                                                                                    {occupants.slice(0, 2).map(d => (
+                                                                                        <span key={d.department_id} className={`text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded font-bold uppercase truncate max-w-[80px] sm:max-w-[120px] ${isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
+                                                                                            {d.department_code || d.department_name}
+                                                                                        </span>
+                                                                                    ))}
+                                                                                    {occupants.length > 2 && <span className="text-[9px] sm:text-[10px] text-slate-400">+{occupants.length - 2}</span>}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+
+                                                                        {/* Timeline View */}
+                                                                        <div className="flex-1 relative min-h-[64px] sm:min-h-[72px]">
+                                                                            <div className="absolute inset-0 flex pointer-events-none">
+                                                                                {[9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => (
+                                                                                    <div key={h} className={`flex-1 border-l ${isDark ? 'border-white/5' : 'border-slate-100'}`} />
+                                                                                ))}
+                                                                            </div>
+
+                                                                            {isUnderMaintenance ? (
+                                                                                 <div className="absolute inset-y-2 inset-x-2 rounded-lg flex items-center justify-center border border-red-500/30 overflow-hidden">
+                                                                                     <div className="absolute inset-0 opacity-20 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,#ef4444_10px,#ef4444_20px)]" />
+                                                                                     <span className="relative text-[10px] sm:text-xs font-bold uppercase tracking-widest text-red-500">Under Maintenance</span>
+                                                                                 </div>
+                                                                            ) : isOffice ? (
+                                                                                <div className={`absolute inset-y-2 inset-x-2 rounded-lg flex items-center justify-center border border-dashed ${isDedicatedRestricted ? 'border-slate-600 bg-slate-500/5 text-slate-500' : (isDark ? 'border-indigo-700 bg-indigo-500/10 text-indigo-400' : 'border-indigo-300 bg-indigo-50/50 text-indigo-600')}`}>
+                                                                                    {isDedicatedRestricted && <Lock className="w-3.5 h-3.5 mr-1.5" />}
+                                                                                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">
+                                                                                        {isDedicatedRestricted ? 'Dedicated - Unavailable' : 'Dedicated Space - Admin Access'}
+                                                                                    </span>
+                                                                                </div>
+                                                                            ) : (
+                                                                                roomBookings.map(b => (
+                                                                                    <div 
+                                                                                        key={b.booking_id} 
+                                                                                        style={getBookingStyle(b.start_time, b.end_time)} 
+                                                                                        className={`absolute top-2.5 bottom-2.5 sm:top-3 sm:bottom-3 rounded-md px-2 sm:px-3 py-1 sm:py-1.5 overflow-hidden flex flex-col justify-center shadow-sm cursor-default hover:opacity-90 ${
+                                                                                            b.status === 'completed' 
+                                                                                                ? (isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-300 text-slate-700')
+                                                                                                : b.status === 'pending'
+                                                                                                    ? 'bg-amber-500 text-white'
+                                                                                                    : 'bg-blue-600 text-white' 
+                                                                                        }`}
+                                                                                    >
+                                                                                        <span className="text-[9px] sm:text-[11px] font-bold truncate leading-tight">{b.purpose}</span>
+                                                                                    </div>
+                                                                                ))
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Action Sidebar / Details Panel */}
+                                            <div className="flex flex-col gap-6">
+                                                <AnimatePresence mode="wait">
+                                                    {selectedRoom ? (
+                                                        <motion.div 
+                                                            key="selected-room"
+                                                            initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
+                                                            className={`p-5 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] border shadow-xl backdrop-blur-md ${isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white border-slate-200'}`}
+                                                        >
+                                                            {(() => {
+                                                                const isOffice = selectedRoom.room_type === 'office' || selectedRoom.room_type === 'workspace';
+                                                                const isRestricted = isOffice && !canManageDedicated;
+                                                                const isMaint = selectedRoom.status === 'under_maintenance';
+                                                                const isOccupied = isRoomCurrentlyOccupied(selectedRoom.room_id);
+                                                                
+                                                                let badgeConfig = { label: 'Available Now', color: 'emerald', dot: 'bg-emerald-500' };
+                                                                if (isMaint) badgeConfig = { label: 'Maintenance', color: 'red', dot: 'bg-red-500' };
+                                                                else if (isRestricted) badgeConfig = { label: 'Restricted', color: 'slate', dot: 'bg-slate-500' };
+                                                                else if (isOffice) badgeConfig = { label: 'Dedicated', color: 'indigo', dot: 'bg-indigo-500' };
+                                                                else if (isOccupied) badgeConfig = { label: 'Occupied', color: 'blue', dot: 'bg-blue-500' };
+
+                                                                return (
+                                                                    <>
+                                                                        <div className="flex justify-between items-start mb-3 sm:mb-4">
+                                                                            <span className={`px-2 sm:px-2.5 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase flex items-center border ${
+                                                                                isDark ? `bg-${badgeConfig.color}-500/10 border-${badgeConfig.color}-500/30 text-${badgeConfig.color}-400` 
+                                                                                       : `bg-${badgeConfig.color}-50 border-${badgeConfig.color}-200 text-${badgeConfig.color}-700`
+                                                                            }`}>
+                                                                                <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${badgeConfig.dot}`} />
+                                                                                {badgeConfig.label}
+                                                                            </span>
+                                                                        </div>
+                                                                        
+                                                                        <h3 className={`text-lg sm:text-xl font-black mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedRoom.room_name}</h3>
+                                                                        <p className={`text-xs sm:text-sm mb-5 sm:mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                            Floor {selectedRoom.floor_number || activeFloorId} • {buildings.find(b => String(b.building_id) === String(activeBuildingId))?.building_name}
+                                                                        </p>
+
+                                                                        <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-5 sm:mb-6">
+                                                                            <div className={`p-2.5 sm:p-3 rounded-xl border ${isDark ? 'bg-slate-800/50 border-white/5' : 'bg-slate-50 border-slate-200'}`}>
+                                                                                <div className={`text-[9px] sm:text-[10px] font-bold uppercase mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Capacity</div>
+                                                                                <div className={`text-sm sm:text-base font-bold flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                                                    <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5" /> {selectedRoom.capacity}
+                                                                                </div>
+                                                                            </div>
+                                                                            <div className={`p-2.5 sm:p-3 rounded-xl border ${isDark ? 'bg-slate-800/50 border-white/5' : 'bg-slate-50 border-slate-200'}`}>
+                                                                                <div className={`text-[9px] sm:text-[10px] font-bold uppercase mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Temp</div>
+                                                                                <div className={`text-sm sm:text-base font-bold flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                                                    <Thermometer className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5" /> 21°C
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div className="mb-5 sm:mb-6">
+                                                                            <div className={`text-[10px] sm:text-xs font-bold mb-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Amenities</div>
+                                                                            <div className="flex gap-1.5 sm:gap-2 flex-wrap">
+                                                                                <span className={`px-2 py-1 rounded text-[9px] sm:text-[11px] font-semibold flex items-center border ${isDark ? 'bg-slate-800 border-white/5 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                                                                    <Monitor className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-1" /> Display
+                                                                                </span>
+                                                                                <span className={`px-2 py-1 rounded text-[9px] sm:text-[11px] font-semibold flex items-center border ${isDark ? 'bg-slate-800 border-white/5 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                                                                    <Wifi className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-1" /> Wi-Fi
+                                                                                </span>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        {/* QR Code Generator (Higher Authorities Only) */}
+                                                                        {canManageDedicated && (
+                                                                            <button 
+                                                                                onClick={() => setShowQRModal(true)}
+                                                                                className={`w-full mb-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm border-2 transition-all flex items-center justify-center ${
+                                                                                    isDark ? 'border-indigo-500/50 text-indigo-400 hover:bg-indigo-500/10' : 'border-indigo-200 text-indigo-600 hover:bg-indigo-50'
+                                                                                }`}
+                                                                            >
+                                                                                <QrCode className="w-4 h-4 mr-2" /> Generate Room QR
+                                                                            </button>
+                                                                        )}
+
+                                                                        <div className="mb-4">
+                                                                            <label className={`text-[10px] sm:text-xs font-bold mb-1.5 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Meeting Purpose</label>
+                                                                            <input 
+                                                                                type="text" 
+                                                                                value={bookingPurpose}
+                                                                                onChange={(e) => setBookingPurpose(e.target.value)}
+                                                                                placeholder="e.g. Sync"
+                                                                                disabled={isRestricted || isMaint}
+                                                                                className={`w-full px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                                                                                    isRestricted || isMaint 
+                                                                                        ? (isDark ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed')
+                                                                                        : (isDark ? 'bg-slate-900/50 border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900')
+                                                                                }`}
+                                                                            />
+                                                                        </div>
+
+                                                                        <button 
+                                                                            onClick={handleQuickBook}
+                                                                            disabled={isBookingLoading || isRestricted || isMaint}
+                                                                            className={`w-full py-3 sm:py-3.5 rounded-xl font-bold text-xs sm:text-sm border-2 transition-all flex items-center justify-center ${
+                                                                                (isRestricted || isMaint)
+                                                                                    ? 'border-slate-300 text-slate-400 cursor-not-allowed bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500'
+                                                                                    : (isDark 
+                                                                                        ? (needsApproval ? 'border-indigo-500 text-indigo-400 hover:bg-indigo-500/10' : 'border-blue-500 text-blue-400 hover:bg-blue-500/10')
+                                                                                        : (needsApproval ? 'border-indigo-600 text-indigo-700 hover:bg-indigo-50' : 'border-blue-600 text-blue-700 hover:bg-blue-50'))
+                                                                            }`}
+                                                                        >
+                                                                            {isBookingLoading ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" /> : 
+                                                                                isRestricted ? 'Restricted Access' :
+                                                                                isMaint ? 'Under Maintenance' :
+                                                                                (needsApproval ? 'Request Space (Requires Approval)' : 'Instant Book (Auto-Confirm)')
+                                                                            }
+                                                                        </button>
+                                                                    </>
+                                                                );
+                                                            })()}
+                                                        </motion.div>
+                                                    ) : (
+                                                        <motion.div 
+                                                            key="my-upcoming"
+                                                            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                                            className={`p-6 rounded-[1.5rem] sm:rounded-[2rem] border shadow-xl backdrop-blur-md flex flex-col justify-center items-center h-full min-h-[250px] sm:min-h-[300px] text-center ${isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white border-slate-200'}`}
+                                                        >
+                                                            <CalendarIcon className={`w-10 h-10 sm:w-12 sm:h-12 mb-4 opacity-50 ${isDark ? 'text-blue-400' : 'text-blue-500'}`} />
+                                                            <h3 className={`text-base sm:text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>Select a Space</h3>
+                                                            <p className={`text-xs sm:text-sm max-w-[200px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                Click on any available room in the timeline to view details and book.
+                                                            </p>
+                                                        </motion.div>
+                                                    )}
+                                                </AnimatePresence>
+                                            </div>
+                                        </div>
+                                    </motion.div>
+                                ) : (
+                                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pb-20">
+                                        <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 mb-6 sm:mb-8 p-4 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] border backdrop-blur-md shadow-xl ${
+                                            isDark ? 'bg-white/[0.02] border-white/5' : 'bg-white/60 border-slate-200'
+                                        }`}>
+                                            <div>
+                                                <h2 className={`text-xl sm:text-2xl font-black mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                                    Active Departments
+                                                </h2>
+                                                <p className={`text-xs sm:text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                    Viewing live assignments for <span className={isDark ? 'text-white' : 'text-slate-900'}>
+                                                        {floors.find(f => String(f.id) === String(activeFloorId))?.name || `Floor ${activeFloorId}`}
+                                                    </span>
+                                                </p>
+                                            </div>
+                                            
+                                            <div className="relative w-full lg:w-80 group">
+                                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                                    <Search className={`h-4 w-4 sm:h-5 sm:w-5 transition-colors ${isDark ? 'text-slate-400 group-focus-within:text-indigo-400' : 'text-slate-400 group-focus-within:text-indigo-500'}`} />
+                                                </div>
+                                                <input
+                                                    type="text"
+                                                    placeholder="Search..."
+                                                    value={searchQuery}
+                                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                                    className={`w-full pl-10 sm:pl-12 pr-4 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all shadow-sm
+                                                        ${isDark 
+                                                            ? 'bg-slate-900/50 border border-white/10 text-white placeholder-slate-500 focus:border-indigo-500 hover:border-white/20' 
+                                                            : 'bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:border-indigo-500 hover:border-slate-300'
+                                                        }`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {filteredDepartments.length > 0 ? (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 md:gap-6">
+                                                <AnimatePresence mode="popLayout">
+                                                    {filteredDepartments.map((dept, idx) => (
+                                                        <DepartmentCard key={dept.department_id || idx} department={dept} index={idx} isDark={isDark} />
+                                                    ))}
+                                                </AnimatePresence>
+                                            </div>
+                                        ) : (
+                                            <motion.div 
+                                                initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
+                                                className={`flex flex-col items-center justify-center py-20 sm:py-32 border-2 border-dashed rounded-[2rem] sm:rounded-[2.5rem] transition-colors ${
+                                                    isDark ? 'border-white/10 bg-white/[0.01]' : 'border-slate-300 bg-slate-50/50'
+                                                }`}
+                                            >
+                                                <Server className={`w-12 h-12 sm:w-16 sm:h-16 mb-4 sm:mb-5 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
+                                                <h3 className={`text-lg sm:text-xl font-black mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                                                    No Deployments Found
+                                                </h3>
+                                            </motion.div>
+                                        )}
+                                    </motion.div>
+                                )}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            </div>
+
+            {}
             
-            {/* AI Overlay Modal (Generating or Applying) */}
+            {/* Floating Action Button for Scanning */}
+            <button
+                onClick={() => setShowScannerModal(true)}
+                className={`fixed bottom-6 right-6 z-40 p-4 rounded-full shadow-[0_8px_30px_rgb(79,70,229,0.4)] hover:scale-105 transition-transform flex items-center justify-center group ${
+                    isDark ? 'bg-indigo-500 text-white' : 'bg-indigo-600 text-white'
+                }`}
+            >
+                <ScanLine className="w-6 h-6" />
+                <span className="max-w-0 overflow-hidden whitespace-nowrap group-hover:max-w-[150px] transition-all duration-300 ease-in-out font-bold pl-0 group-hover:pl-3 text-sm">
+                    Scan QR to Book
+                </span>
+            </button>
+
+            {/* QR Generator Modal */}
             <AnimatePresence>
-                {(isAIGenerating || isApplyingAI) && (
+                {showQRModal && selectedRoom && (
                     <motion.div 
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-md"
+                        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
                     >
-                        <div className="relative w-32 h-32 mb-8">
-                            <div className="absolute inset-0 border-t-4 border-blue-500 rounded-full animate-spin shadow-[0_0_15px_rgba(59,130,246,0.5)]"></div>
-                            <div className="absolute inset-2 border-r-4 border-indigo-500 rounded-full animate-spin direction-reverse"></div>
-                            <Bot className="absolute inset-0 m-auto w-10 h-10 text-blue-400 animate-pulse" />
-                        </div>
-                        <h3 className="text-2xl font-black text-white tracking-widest uppercase mb-2">
-                            {isApplyingAI ? "Writing to Database" : "Neural Engine Active"}
-                        </h3>
-                        <p className="text-slate-400 font-mono text-sm max-w-md text-center">
-                            {isApplyingAI 
-                                ? "Replacing old layout. Building structural integrity..." 
-                                : "Processing 2D architectural blueprint and extracting spatial bounding boxes. Ignoring soft assets (furniture) and projecting structural polygons..."}
-                        </p>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* 3D CANVAS */}
-            <div className="absolute inset-0">
-                <Canvas shadows camera={{ position: [40, 50, 40], fov: 45 }}>
-                    <Suspense fallback={null}>
-                        <DigitalTwinScene 
-                            spaces={displayedSpaces}
-                            selectedSpaceId={selectedSpaceId}
-                            isEditMode={isEditMode}
-                            transformMode={transformMode}
-                            onSelectSpace={setSelectedSpaceId}
-                            onUpdateSpace={handleUpdateSpace}
-                            setOrbitRef={setOrbitRef}
-                            isDark={isDark}
-                            isPreview={isPreviewMode}
-                            floorTextureUrl={floorTextureUrl}
-                        />
-                    </Suspense>
-                </Canvas>
-            </div>
-
-            {/* TOP BAR / BREADCRUMBS */}
-            <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-b from-slate-950/80 to-transparent pointer-events-none z-10">
-                <div className="flex items-center p-4 pointer-events-auto">
-                    <button onClick={onBack} disabled={isPreviewMode} className="flex items-center text-sm text-slate-400 hover:text-white transition-colors bg-slate-900/50 px-3 py-1.5 rounded-full backdrop-blur-md border border-white/5 disabled:opacity-50 disabled:cursor-not-allowed">
-                        <ArrowLeft className="h-4 w-4 mr-2" /> Modules
-                    </button>
-                    <div className="mx-4 h-4 w-px bg-slate-700"></div>
-                    <div className="flex items-center space-x-2 bg-slate-900/50 px-4 py-1.5 rounded-full backdrop-blur-md border border-white/5">
-                        <Building2 className="h-4 w-4 text-blue-400" />
-                        <span className="text-sm font-bold">{activeBuilding?.building_name}</span>
-                        <span className="text-slate-500">/</span>
-                        <span className="text-sm font-medium text-slate-300">{activeFloor?.name || 'No Floor Selected'}</span>
-                        {isPreviewMode && (
-                            <span className="ml-3 px-2 py-0.5 bg-indigo-500 text-white text-[10px] uppercase font-bold rounded-md animate-pulse flex items-center">
-                                <ImageIcon className="w-3 h-3 mr-1" /> Live Preview
-                            </span>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* LEFT PANEL: HIERARCHY */}
-            <motion.div 
-                initial={{ x: -400 }} animate={{ x: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                className="absolute left-4 top-20 bottom-28 w-80 bg-slate-900/70 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl flex flex-col z-20 overflow-hidden"
-            >
-                {/* Headers & KPI */}
-                <div className="p-5 border-b border-white/5">
-                    <h2 className="text-lg font-black tracking-tight mb-4 flex items-center">
-                        <Layers className="w-5 h-5 mr-2 text-blue-500" /> Facility Overview
-                    </h2>
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="bg-slate-800/50 rounded-xl p-3 border border-white/5">
-                            <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center"><Users className="w-3 h-3 mr-1"/> Occupants</p>
-                            <p className="text-xl font-black mt-1">{totalOccupancy}</p>
-                        </div>
-                        <div className="bg-slate-800/50 rounded-xl p-3 border border-white/5">
-                            <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center"><Zap className="w-3 h-3 mr-1"/> Avg Health</p>
-                            <p className={`text-xl font-black mt-1 ${avgHealth < 90 ? 'text-amber-400' : 'text-emerald-400'}`}>{avgHealth}%</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Cross-Branch Building Selector */}
-                <div className="px-5 py-3 border-b border-white/5 bg-slate-950/40">
-                    <p className="text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-wider">Facility / Building</p>
-                    <div className="relative">
-                        <select 
-                            disabled={isPreviewMode}
-                            value={activeBuilding?.building_id || ''} 
-                            onChange={(e) => setActiveBuilding(buildings.find(b => b.building_id == e.target.value))}
-                            className="w-full bg-slate-800/80 border border-white/10 rounded-lg pl-3 pr-8 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none cursor-pointer disabled:opacity-50"
+                        <motion.div 
+                            initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
+                            className={`w-full max-w-sm rounded-[2rem] p-6 shadow-2xl relative ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'}`}
                         >
-                            {buildings.map(b => (
-                                <option key={b.building_id} value={b.building_id}>{b.building_name}</option>
-                            ))}
-                        </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
-                </div>
-
-                {/* Floor Selector */}
-                <div className="px-5 py-3 border-b border-white/5 bg-slate-950/30">
-                    <p className="text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-wider">Floor Level</p>
-                    <div className="flex space-x-2 overflow-x-auto hide-scrollbar pb-1">
-                        {floors.map(f => (
-                            <button 
-                                key={f.id} onClick={() => setActiveFloor(f)} disabled={isPreviewMode}
-                                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeFloor?.id === f.id ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/30' : 'bg-slate-800 text-slate-400 hover:bg-slate-700 disabled:opacity-50'}`}
-                            >
-                                {f.short_name}
+                            <button onClick={() => setShowQRModal(false)} className={`absolute top-4 right-4 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}>
+                                <X className="w-5 h-5" />
                             </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Space List & AI Upload */}
-                <div className="flex-1 overflow-y-auto p-3 space-y-1 custom-scrollbar">
-                    <div className="relative mb-3 px-2 flex space-x-2">
-                        <div className="relative flex-1">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
-                            <input 
-                                type="text" placeholder="Search spaces..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-slate-800/50 border border-white/5 rounded-lg pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors placeholder-slate-500"
-                            />
-                        </div>
-                        {canEdit && !isPreviewMode && (
-                            <button onClick={handleAddSpace} className="bg-blue-600 hover:bg-blue-500 text-white p-2 rounded-lg transition-colors flex-shrink-0" title="Add Space Manually">
-                                <Plus className="w-4 h-4" />
-                            </button>
-                        )}
-                    </div>
-
-                    {canEdit && !isPreviewMode && (
-                        <div className="mb-4 px-2">
-                            <input type="file" ref={fileInputRef} className="hidden" accept="image/png, image/jpeg" onChange={handleAIGenerateUpload} />
-                            <button 
-                                onClick={() => fileInputRef.current?.click()} 
-                                disabled={isAIGenerating || !activeFloor}
-                                className="w-full bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center transition-all disabled:opacity-50"
-                            >
-                                <Bot className="w-4 h-4 mr-2" /> AI 2D-to-3D Floorplan
-                            </button>
-                        </div>
-                    )}
-                    
-                    {displayedSpaces.filter(s => s.name.toLowerCase().includes(searchQuery.toLowerCase())).map(space => {
-                        const Icon = TYPE_ICONS[space.space_type] || Building2;
-                        const isSelected = selectedSpaceId === space.space_id;
-                        const isAlert = (space.health ?? 100) < 90;
-
-                        return (
-                            <button 
-                                key={space.space_id} onClick={() => setSelectedSpaceId(space.space_id)}
-                                className={`w-full text-left flex items-center p-2.5 rounded-xl transition-all ${isSelected ? 'bg-blue-900/30 border border-blue-500/30' : 'hover:bg-slate-800/50 border border-transparent'}`}
-                            >
-                                <div className={`p-1.5 rounded-lg mr-3 ${isAlert ? 'bg-rose-900/50 text-rose-400' : 'bg-slate-800 text-blue-400'}`}>
-                                    <Icon className="w-4 h-4" />
-                                </div>
-                                <div className="flex-1 overflow-hidden">
-                                    <p className={`text-sm font-bold truncate ${isSelected ? 'text-white' : 'text-slate-300'}`}>{space.name}</p>
-                                    <p className="text-[10px] text-slate-500 uppercase tracking-wider">{space.space_type.replace('_', ' ')}</p>
-                                </div>
-                                {isAlert && <AlertTriangle className="w-4 h-4 text-rose-500" />}
-                            </button>
-                        );
-                    })}
-                </div>
-            </motion.div>
-
-            {/* RIGHT PANEL: INSPECTOR & EDITOR */}
-            <AnimatePresence>
-                {selectedSpace && (
-                    <motion.div 
-                        initial={{ x: 400, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 400, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                        className="absolute right-4 top-20 bottom-28 w-80 bg-slate-900/70 backdrop-blur-xl rounded-2xl border border-white/10 shadow-2xl flex flex-col z-20 overflow-hidden"
-                    >
-                        {/* Header Editor */}
-                        <div className="p-5 border-b border-white/5 bg-slate-950/30 relative">
-                            <div className="absolute top-4 right-4 flex space-x-2">
-                                {canEdit && (
-                                    <button onClick={() => handleDeleteSpace(selectedSpace.space_id)} className="text-rose-500 hover:text-rose-400 transition-colors p-1.5 bg-rose-500/10 hover:bg-rose-500/20 rounded" title="Delete Space">
-                                        <Trash2 className="w-4 h-4" />
-                                    </button>
-                                )}
-                                <button onClick={() => setSelectedSpaceId(null)} className="text-slate-500 hover:text-white transition-colors p-1.5 bg-slate-800 hover:bg-slate-700 rounded">
-                                    <X className="w-4 h-4" />
+                            <h3 className={`text-xl font-black mb-4 text-center ${isDark ? 'text-white' : 'text-slate-900'}`}>Room Access QR</h3>
+                            <p className={`text-xs text-center mb-6 px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>This QR code contains location data for <span className="font-bold">{selectedRoom.room_name}</span>.</p>
+                            
+                            <div className="bg-white p-4 rounded-2xl flex justify-center mb-6 mx-auto shadow-inner border border-slate-200" style={{ width: 'fit-content' }}>
+                                 <img
+                                     src={currentQrUrl}
+                                     alt="Room QR"
+                                     className="w-48 h-48 rounded-lg"
+                                 />
+                            </div>
+                            
+                            <div className="flex gap-3">
+                                <button onClick={handleDownloadQR} className={`flex-1 py-3 rounded-xl font-bold flex items-center justify-center text-sm transition-colors ${isDark ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}>
+                                    <Download className="w-4 h-4 mr-2" /> Download
+                                </button>
+                                <button onClick={handlePrintQR} className={`flex-1 py-3 border-2 rounded-xl font-bold flex items-center justify-center text-sm transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-800 text-white' : 'border-slate-200 hover:bg-slate-50 text-slate-700'}`}>
+                                    <Printer className="w-4 h-4 mr-2" /> Print
                                 </button>
                             </div>
-
-                            <div className="flex items-center space-x-2 mb-2 mt-1">
-                                <input 
-                                    type="color" 
-                                    value={selectedSpace.color || '#3b82f6'} 
-                                    onChange={(e) => handleUpdateSpace(selectedSpace.space_id, { color: e.target.value })}
-                                    className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
-                                    disabled={!canEdit}
-                                />
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">ID: {selectedSpace.space_id}</span>
-                            </div>
-                            
-                            <input 
-                                type="text"
-                                value={selectedSpace.name}
-                                onChange={(e) => handleUpdateSpace(selectedSpace.space_id, { name: e.target.value })}
-                                className="text-xl font-black text-white bg-transparent border-b border-transparent hover:border-white/20 focus:border-blue-500 focus:outline-none w-[80%] mb-1 truncate"
-                                disabled={!canEdit}
-                            />
-                            
-                            <select
-                                value={selectedSpace.space_type}
-                                onChange={(e) => handleUpdateSpace(selectedSpace.space_id, { space_type: e.target.value })}
-                                className="text-xs text-slate-400 capitalize bg-transparent border-b border-transparent hover:border-white/20 focus:border-blue-500 focus:outline-none cursor-pointer w-full"
-                                disabled={!canEdit}
-                            >
-                                {Object.keys(TYPE_ICONS).map(type => (
-                                    <option key={type} value={type}>{type.replace('_', ' ')}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto p-5 custom-scrollbar space-y-6">
-                            
-                            {/* Transform Admin Controls - UNLOCKED IN PREVIEW MODE FOR EDITING */}
-                            {canEdit && (
-                                <div className="p-4 bg-slate-800/40 rounded-xl border border-blue-500/20">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <p className="text-xs font-bold text-blue-400 uppercase tracking-wider">Spatial Editor</p>
-                                        <button onClick={() => setIsEditMode(!isEditMode)} className={`p-1.5 rounded-lg transition-colors ${isEditMode ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
-                                            {isEditMode ? <Save className="w-4 h-4" /> : <Edit3 className="w-4 h-4" />}
-                                        </button>
-                                    </div>
-                                    
-                                    {isEditMode ? (
-                                        <div className="grid grid-cols-3 gap-2">
-                                            <button onClick={() => setTransformMode('translate')} className={`flex flex-col items-center p-2 rounded-lg text-xs ${transformMode==='translate' ? 'bg-blue-500/20 border border-blue-500 text-blue-400' : 'bg-slate-900 border border-slate-700 text-slate-400'}`}><Move className="w-4 h-4 mb-1"/> Move</button>
-                                            <button onClick={() => setTransformMode('scale')} className={`flex flex-col items-center p-2 rounded-lg text-xs ${transformMode==='scale' ? 'bg-blue-500/20 border border-blue-500 text-blue-400' : 'bg-slate-900 border border-slate-700 text-slate-400'}`}><Scaling className="w-4 h-4 mb-1"/> Resize</button>
-                                            <button onClick={() => setTransformMode('rotate')} className={`flex flex-col items-center p-2 rounded-lg text-xs ${transformMode==='rotate' ? 'bg-blue-500/20 border border-blue-500 text-blue-400' : 'bg-slate-900 border border-slate-700 text-slate-400'}`}><RotateCw className="w-4 h-4 mb-1"/> Rotate</button>
-                                        </div>
-                                    ) : (
-                                        <p className="text-xs text-slate-500">Enable edit mode to modify the physical boundaries of this space in the 3D viewport.</p>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Telemetry */}
-                            <div>
-                                <h3 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3">Live Telemetry</h3>
-                                <div className="space-y-3">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center text-sm text-slate-300"><Users className="w-4 h-4 mr-2 text-indigo-400"/> Occupancy</div>
-                                        <span className="font-bold text-white">{selectedSpace.occupancy || 0} / {(selectedSpace.occupancy || 0) + 10}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center text-sm text-slate-300"><Thermometer className="w-4 h-4 mr-2 text-amber-400"/> Temperature</div>
-                                        <span className="font-bold text-white">{selectedSpace.metadata?.temp || 22}°C</span>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center text-sm text-slate-300"><Fan className="w-4 h-4 mr-2 text-emerald-400"/> HVAC Status</div>
-                                        <span className="font-bold text-white capitalize">{selectedSpace.metadata?.hvac || 'optimal'}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Dimensions */}
-                            <div>
-                                <h3 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3">Dimensions</h3>
-                                <div className="grid grid-cols-2 gap-2 text-xs">
-                                    <div className="bg-slate-800/50 p-2 rounded border border-white/5">
-                                        <span className="text-slate-500 block mb-1">Width</span>
-                                        <span className="font-mono text-slate-300">{parseFloat(selectedSpace.width || 0).toFixed(2)}m</span>
-                                    </div>
-                                    <div className="bg-slate-800/50 p-2 rounded border border-white/5">
-                                        <span className="text-slate-500 block mb-1">Length</span>
-                                        <span className="font-mono text-slate-300">{parseFloat(selectedSpace.length || 0).toFixed(2)}m</span>
-                                    </div>
-                                    <div className="bg-slate-800/50 p-2 rounded border border-white/5">
-                                        <span className="text-slate-500 block mb-1">Area</span>
-                                        <span className="font-mono text-slate-300">{(parseFloat(selectedSpace.width || 0) * parseFloat(selectedSpace.length || 0)).toFixed(1)}m²</span>
-                                    </div>
-                                    <div className="bg-slate-800/50 p-2 rounded border border-white/5">
-                                        <span className="text-slate-500 block mb-1">Elevation</span>
-                                        <span className="font-mono text-slate-300">{parseFloat(selectedSpace.y || 0).toFixed(2)}m</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {(selectedSpace.health ?? 100) < 90 && (
-                                <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl">
-                                    <div className="flex items-center space-x-2 mb-2">
-                                        <ShieldAlert className="w-4 h-4 text-rose-500" />
-                                        <span className="text-xs font-bold text-rose-400 uppercase tracking-wider">Active Alert</span>
-                                    </div>
-                                    <p className="text-xs text-rose-200/70">An anomaly has been detected in this zone. Environmental sensors report suboptimal conditions.</p>
-                                </div>
-                            )}
-
-                        </div>
+                        </motion.div>
                     </motion.div>
                 )}
             </AnimatePresence>
 
-            {/* BOTTOM AI CONFIRMATION PANEL */}
+            {/* QR Scanner Modal */}
             <AnimatePresence>
-                {isPreviewMode && (
+                {showScannerModal && (
                     <motion.div 
-                        initial={{ y: 100, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 100, opacity: 0 }}
-                        className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[550px] max-w-[90vw] bg-slate-900/90 backdrop-blur-xl rounded-2xl border-2 border-indigo-500/50 shadow-[0_0_30px_rgba(99,102,241,0.2)] p-4 z-30"
+                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
                     >
-                        <div className="flex items-center mb-4">
-                            <Bot className="w-8 h-8 text-indigo-400 mr-3 shrink-0" />
-                            <div>
-                                <h3 className="text-sm font-bold text-white">AI Floor Plan Generated Successfully</h3>
-                                <p className="text-[11px] text-slate-400 mt-1">
-                                    The 2D image has been projected. You can select any block to rename it, assign its type (e.g., Gaming Room, Lobby), or reshape it using the Editor in the Right Panel. <b>Applying will replace the current floor completely.</b>
-                                </p>
+                        <motion.div 
+                            initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
+                            className={`w-full max-w-md rounded-[2rem] p-6 shadow-2xl relative flex flex-col items-center ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'}`}
+                        >
+                            <button onClick={() => setShowScannerModal(false)} className={`absolute top-4 right-4 p-2 rounded-full z-10 transition-colors ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}>
+                                <X className="w-5 h-5" />
+                            </button>
+                            
+                            <div className={`p-3 rounded-full mb-3 ${isDark ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-100 text-indigo-600'}`}>
+                                <QrCode className="w-6 h-6" />
                             </div>
-                        </div>
-                        
-                        <div className="flex space-x-3 mt-4">
-                            <button onClick={cancelAILayout} className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">
-                                Cancel & Discard
-                            </button>
-                            <button onClick={confirmAILayout} className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-500 transition-colors flex items-center justify-center">
-                                <CheckCircle className="w-4 h-4 mr-2" /> Approve & Replace Layout
-                            </button>
-                        </div>
+                            
+                            <h3 className={`text-xl font-black mb-2 text-center ${isDark ? 'text-white' : 'text-slate-900'}`}>Scan Facility QR</h3>
+                            <p className={`text-xs text-center mb-6 px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Position a room's QR code within the frame to instantly locate and book it.</p>
+                            
+                            <div className="w-full max-w-[300px] overflow-hidden rounded-2xl bg-black mb-4 relative min-h-[300px] flex items-center justify-center border-4 border-indigo-500/30">
+                                <div id="qr-reader" className="w-full h-full flex items-center justify-center"></div>
+                                
+                                {/* Scanning Reticle Animation (hidden if error occurs) */}
+                                {!scannerError && (
+                                    <div className="absolute inset-0 pointer-events-none z-10">
+                                        <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-indigo-500 m-4 rounded-tl-lg" />
+                                        <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-indigo-500 m-4 rounded-tr-lg" />
+                                        <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-indigo-500 m-4 rounded-bl-lg" />
+                                        <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-indigo-500 m-4 rounded-br-lg" />
+                                        <motion.div 
+                                            animate={{ y: [0, 260, 0] }} 
+                                            transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                                            className="w-full h-0.5 bg-indigo-500/80 shadow-[0_0_15px_rgba(99,102,241,0.8)] absolute top-4" 
+                                        />
+                                    </div>
+                                )}
+                                
+                                {/* Error Display Overlay */}
+                                {scannerError && (
+                                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm p-6 text-center">
+                                        <AlertCircle className="w-10 h-10 mb-3 text-red-500" />
+                                        <span className="text-red-500 text-xs font-bold leading-relaxed">{scannerError}</span>
+                                    </div>
+                                )}
+                            </div>
+                        </motion.div>
                     </motion.div>
                 )}
             </AnimatePresence>
 
-            {/* Custom Scrollbar Styles for the Panels */}
             <style dangerouslySetInnerHTML={{__html: `
-                .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-                .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-                .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
-                .custom-scrollbar:hover::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); }
-                .hide-scrollbar::-webkit-scrollbar { display: none; }
+                @keyframes shimmer {
+                    100% { transform: translateX(100%); }
+                }
+                .scrollbar-hide::-webkit-scrollbar {
+                    display: none;
+                }
+                .scrollbar-hide {
+                    -ms-overflow-style: none;
+                    scrollbar-width: none;
+                }
+                /* html5-qrcode library UI overrides */
+                #qr-reader {
+                    border: none !important;
+                }
+                #qr-reader video {
+                    object-fit: cover;
+                    border-radius: 1rem;
+                    width: 100% !important;
+                    height: 100% !important;
+                }
             `}} />
         </div>
     );
