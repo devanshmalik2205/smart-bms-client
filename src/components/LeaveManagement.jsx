@@ -372,8 +372,8 @@ export default function LeaveManagement({ isDark, user, permissions }) {
             </span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><Clock className="h-4 w-4 animate-pulse" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.pending}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.pending}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
               {isEmp ? 'Your pending requests' : 'Awaiting decision'}
             </span>
@@ -392,8 +392,8 @@ export default function LeaveManagement({ isDark, user, permissions }) {
             </span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><CheckCircle className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.approved}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.approved}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
               {isEmp ? 'Your approved leaves' : 'Granted absences'}
             </span>
@@ -412,8 +412,8 @@ export default function LeaveManagement({ isDark, user, permissions }) {
             </span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-orange-500/10 text-orange-400' : 'bg-orange-50 text-orange-600'}`}><CalendarDays className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.halfDay}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.halfDay}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>
               {isEmp ? 'Your half days taken' : 'Partial day leaves'}
             </span>
@@ -432,8 +432,8 @@ export default function LeaveManagement({ isDark, user, permissions }) {
             </span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-rose-500/10 text-rose-400' : 'bg-rose-50 text-rose-600'}`}><XCircle className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rejected}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rejected}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
               {isEmp ? 'Your declined leaves' : 'Not approved'}
             </span>

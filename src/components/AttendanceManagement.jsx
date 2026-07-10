@@ -758,8 +758,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>My Days Present</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><CheckCircle className="h-4 w-4" /></div>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.present}</span>
+            <div className="mt-3.5 flex flex-col gap-1">
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.present}</span>
               <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Logged present</span>
             </div>
           </div>
@@ -769,8 +769,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>My Attendance Rate</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><TrendingUp className="h-4 w-4" /></div>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.rate}%</span>
+            <div className="mt-3.5 flex flex-col gap-1">
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.rate}%</span>
               <span className={`text-xs font-medium ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>Overall consistency</span>
             </div>
           </div>
@@ -780,8 +780,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Late Arrivals</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><Clock className="h-4 w-4" /></div>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.late}</span>
+            <div className="mt-3.5 flex flex-col gap-1">
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.late}</span>
               <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>Delayed check-ins</span>
             </div>
           </div>
@@ -791,8 +791,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Days On Leave</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><User className="h-4 w-4" /></div>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.onLeave}</span>
+            <div className="mt-3.5 flex flex-col gap-1">
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{empKpiStats.onLeave}</span>
               <span className={`text-xs font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Approved leaves</span>
             </div>
           </div>
@@ -1056,8 +1056,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Present Records</span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><CheckCircle className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.present}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.present}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Check-ins</span>
           </div>
         </div>
@@ -1070,7 +1070,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
           </div>
           <div className="mt-3 flex items-center justify-between">
             <div>
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.rate}%</span>
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.rate}%</span>
               <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Of shown entries</p>
             </div>
             <div className="relative h-12 w-12 flex items-center justify-center shrink-0">
@@ -1088,8 +1088,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Late Arrival</span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><AlertTriangle className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.late}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.late}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>Needs attention</span>
           </div>
         </div>
@@ -1100,8 +1100,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>On Leave</span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><Users className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.onLeave}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{adminKpiStats.onLeave}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Excused absence</span>
           </div>
         </div>

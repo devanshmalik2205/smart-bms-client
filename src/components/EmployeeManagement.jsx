@@ -324,8 +324,8 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Workforce</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><Users className="h-4 w-4" /></div>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.total}</span>
+            <div className="mt-3.5 flex flex-col gap-1">
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.total}</span>
               <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employees</span>
             </div>
           </div>
@@ -338,7 +338,7 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
             </div>
             <div className="mt-3 flex items-center justify-between">
               <div>
-                <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rate}%</span>
+                <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rate}%</span>
                 <p className={`text-xs mt-0.5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>{kpiStats.active} Active now</p>
               </div>
               {/* SVG Ring */}
@@ -357,8 +357,8 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>On Leave</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><User className="h-4 w-4" /></div>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.onLeave}</span>
+            <div className="mt-3.5 flex flex-col gap-1">
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.onLeave}</span>
               <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>Currently away</span>
             </div>
           </div>
@@ -369,8 +369,8 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
               <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Designations / Roles</span>
               <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><Building2 className="h-4 w-4" /></div>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.depts}</span>
+            <div className="mt-3.5 flex flex-col gap-1">
+              <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.depts}</span>
               <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Distinct positions</span>
             </div>
           </div>

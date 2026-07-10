@@ -275,10 +275,10 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             </span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-rose-500/10 text-rose-400' : 'bg-rose-50 text-rose-600'}`}><Banknote className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.totalOutflow)}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.totalOutflow)}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
-              {isEmp ? 'Cumulative earnings' : 'Total net'}
+              {isEmp ? 'Cumulative earnings' : 'Total net payroll'}
             </span>
           </div>
         </div>
@@ -295,8 +295,8 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             </span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><TrendingUp className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.totalCount}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.totalCount}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
               {isEmp ? 'Months recorded' : 'Staff members'}
             </span>
@@ -311,8 +311,8 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             </span>
             <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><Users className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.avgPay)}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl font-extrabold tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.avgPay)}</span>
             <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'Monthly average' : 'Per employee'}
             </span>
@@ -327,10 +327,10 @@ export default function PayrollManagement({ isDark, user, permissions }) {
             </span>
             <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20"><AlertTriangle className="h-4 w-4" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight font-mono text-rose-600 dark:text-rose-400">{fmtCurr(kpiStats.totalDeductions, '-₹')}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className="text-3xl font-extrabold tracking-tight font-mono whitespace-nowrap text-rose-600 dark:text-rose-400">{fmtCurr(kpiStats.totalDeductions, '-₹')}</span>
             <span className="text-xs font-semibold text-rose-500/90 dark:text-rose-400/90">
-              {isEmp ? 'Taxes & withholdings' : 'Total deductions'}
+              {isEmp ? 'Taxes & withholdings' : 'All employee withholdings'}
             </span>
           </div>
         </div>
