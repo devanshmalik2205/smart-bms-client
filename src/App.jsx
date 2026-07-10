@@ -11,7 +11,6 @@ import {
 
 import OrganizationManagement from './components/OrganizationManagement';
 import SmartParkingManagement from './components/SmartParkingManagement';
-// Note: MessagingSystem is now integrated at the bottom of this file to allow cross-communication
 import BuildingManagement from './components/BuildingManagement';
 import EmployeeManagement from './components/EmployeeManagement';
 import RoleBasedAccessControl from './components/RoleBasedAccessControl';
@@ -515,6 +514,8 @@ const AVAILABLE_WIDGETS = [
 const OrgStatsWidget = ({ isDark, widgetData }) => {
     const [stats, setStats] = useState({ orgs: '-', branches: '-', avg: '-' });
     const cols = widgetData?.cols || 3;
+    const rows = widgetData?.rows || 1;
+    const is1x1 = cols === 1 && rows === 1;
     
     useEffect(() => {
         Promise.all([
@@ -531,22 +532,23 @@ const OrgStatsWidget = ({ isDark, widgetData }) => {
         });
     }, []);
 
-    // Adapt layout dynamically based on dimension
-    const gridCols = cols === 1 ? 'grid-cols-1' : cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
+    const gridCols = cols === 1 
+        ? (rows === 1 ? 'grid-cols-1 grid-rows-3' : 'grid-cols-1 grid-rows-3') 
+        : cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
 
     return (
-        <div className={`grid h-full gap-1.5 sm:gap-3 p-1 overflow-y-auto content-start sm:content-center scrollbar-thin ${gridCols}`}>
-            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border min-h-[60px] ${isDark ? 'bg-gradient-to-br from-indigo-500/10 to-blue-500/5 border-indigo-500/20' : 'bg-gradient-to-br from-indigo-50 to-blue-50/50 border-indigo-100'}`}>
-                <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>Organizations</p>
-                <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-indigo-900'}`}>{stats.orgs}</h3>
+        <div className={`grid h-full gap-1.5 sm:gap-3 w-full min-h-0 ${gridCols}`}>
+            <div className={`flex ${is1x1 ? 'flex-row justify-between px-3' : 'flex-col justify-center p-2 sm:p-3'} items-center rounded-xl border ${is1x1 ? 'min-h-0' : 'min-h-[60px]'} ${isDark ? 'bg-gradient-to-br from-indigo-500/10 to-blue-500/5 border-indigo-500/20' : 'bg-gradient-to-br from-indigo-50 to-blue-50/50 border-indigo-100'}`}>
+                <p className={`text-[8px] sm:text-[11px] font-bold uppercase tracking-wider truncate ${is1x1 ? 'mb-0 w-auto' : 'mb-0.5 sm:mb-1 w-full text-center'} ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>Organizations</p>
+                <h3 className={`font-black ${is1x1 ? 'text-sm sm:text-base' : 'text-xl sm:text-3xl lg:text-4xl'} ${isDark ? 'text-white' : 'text-indigo-900'}`}>{stats.orgs}</h3>
             </div>
-            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border min-h-[60px] ${isDark ? 'bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-100'}`}>
-                <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Total Branches</p>
-                <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-emerald-900'}`}>{stats.branches}</h3>
+            <div className={`flex ${is1x1 ? 'flex-row justify-between px-3' : 'flex-col justify-center p-2 sm:p-3'} items-center rounded-xl border ${is1x1 ? 'min-h-0' : 'min-h-[60px]'} ${isDark ? 'bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-100'}`}>
+                <p className={`text-[8px] sm:text-[11px] font-bold uppercase tracking-wider truncate ${is1x1 ? 'mb-0 w-auto' : 'mb-0.5 sm:mb-1 w-full text-center'} ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Total Branches</p>
+                <h3 className={`font-black ${is1x1 ? 'text-sm sm:text-base' : 'text-xl sm:text-3xl lg:text-4xl'} ${isDark ? 'text-white' : 'text-emerald-900'}`}>{stats.branches}</h3>
             </div>
-            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border min-h-[60px] ${isDark ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-pink-50/50 border-purple-100'}`}>
-                <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Avg Size</p>
-                <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-purple-900'}`}>{stats.avg}</h3>
+            <div className={`flex ${is1x1 ? 'flex-row justify-between px-3' : 'flex-col justify-center p-2 sm:p-3'} items-center rounded-xl border ${is1x1 ? 'min-h-0' : 'min-h-[60px]'} ${isDark ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-pink-50/50 border-purple-100'}`}>
+                <p className={`text-[8px] sm:text-[11px] font-bold uppercase tracking-wider truncate ${is1x1 ? 'mb-0 w-auto' : 'mb-0.5 sm:mb-1 w-full text-center'} ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Avg Size</p>
+                <h3 className={`font-black ${is1x1 ? 'text-sm sm:text-base' : 'text-xl sm:text-3xl lg:text-4xl'} ${isDark ? 'text-white' : 'text-purple-900'}`}>{stats.avg}</h3>
             </div>
         </div>
     );
@@ -674,7 +676,7 @@ const QuickMessagesWidget = ({ isDark, user, widgetData, onNavigate }) => {
     );
 };
 
-const QrScannerWidget = ({ isDark, user }) => {
+const QrScannerWidget = ({ isDark, user, widgetData }) => {
     const [scanId, setScanId] = useState('');
     const [roomData, setRoomData] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -684,6 +686,10 @@ const QrScannerWidget = ({ isDark, user }) => {
     const [isBookingLoading, setIsBookingLoading] = useState(false);
     const [bookingMessage, setBookingMessage] = useState(null);
     
+    const cols = widgetData?.cols || 1;
+    const rows = widgetData?.rows || 2;
+    const is1x1 = cols === 1 && rows === 1;
+
     useEffect(() => {
         let html5QrCode;
         if (isScanning) {
@@ -818,71 +824,71 @@ const QrScannerWidget = ({ isDark, user }) => {
                      <button onClick={(e) => { e.stopPropagation(); setIsScanning(false); }} className="absolute top-2 right-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-black/80"><X size={16}/></button>
                  </div>
              ) : roomData ? (
-                 <div className="flex-1 flex flex-col justify-center animate-in fade-in zoom-in-95 h-full">
-                     <div className="flex justify-between items-start mb-2 w-full min-w-0">
-                        <h4 className={`font-bold text-sm sm:text-lg truncate flex-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{roomData.room_name || roomData.room_code}</h4>
-                        <span className={`text-[8px] sm:text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider shrink-0 ml-2 flex items-center ${roomData.isBooked ? 'bg-rose-500/20 text-rose-500' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'}`}>{roomData.isBooked ? 'Booked' : 'Available'}</span>
+                 <div className="flex-1 flex flex-col justify-center animate-in fade-in zoom-in-95 h-full w-full min-h-0">
+                     <div className={`flex justify-between items-start ${is1x1 ? 'mb-1' : 'mb-2'} w-full min-w-0`}>
+                        <h4 className={`font-bold ${is1x1 ? 'text-[10px] sm:text-xs' : 'text-sm sm:text-lg'} truncate flex-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{roomData.room_name || roomData.room_code}</h4>
+                        <span className={`text-[7px] sm:text-[9px] ${is1x1 ? 'px-1 py-0.5' : 'px-1.5 py-0.5'} rounded font-bold uppercase tracking-wider shrink-0 ml-2 flex items-center ${roomData.isBooked ? 'bg-rose-500/20 text-rose-500' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'}`}>{roomData.isBooked ? 'Booked' : 'Available'}</span>
                      </div>
-                     <div className={`space-y-0.5 p-1.5 sm:p-2 rounded-lg border w-full min-w-0 ${isDark ? 'bg-slate-800/50 border-slate-700/50' : 'bg-slate-50 border-slate-100'}`}>
-                         <p className={`text-[9px] sm:text-xs flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Code:</strong> <span className="truncate">{roomData.room_code}</span></p>
-                         <p className={`text-[9px] sm:text-xs flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Capacity:</strong> <span className="truncate">{roomData.capacity} pax</span></p>
+                     <div className={`space-y-0.5 ${is1x1 ? 'p-1 rounded' : 'p-1.5 sm:p-2 rounded-lg'} border w-full min-w-0 ${isDark ? 'bg-slate-800/50 border-slate-700/50' : 'bg-slate-50 border-slate-100'}`}>
+                         <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-xs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Code:</strong> <span className="truncate">{roomData.room_code}</span></p>
+                         <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-xs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Capacity:</strong> <span className="truncate">{roomData.capacity} pax</span></p>
                          {roomData.isBooked && (
-                             <p className={`text-[9px] sm:text-xs mt-1 pt-1 border-t truncate w-full ${isDark ? 'border-slate-700 text-rose-300' : 'border-slate-200 text-rose-700'}`}>
-                                 <strong className="block mb-0.5">Reserved for:</strong> {roomData.bookingDetails?.purpose || 'Meeting'}
+                             <p className={`${is1x1 ? 'text-[8px]' : 'text-[9px] sm:text-xs mt-1 pt-1'} border-t truncate w-full ${isDark ? 'border-slate-700 text-rose-300' : 'border-slate-200 text-rose-700'}`}>
+                                 <strong className={is1x1 ? 'inline' : 'block mb-0.5'}>Rsv:</strong> {roomData.bookingDetails?.purpose || 'Meeting'}
                              </p>
                          )}
                      </div>
 
                      {!roomData.isBooked && (
-                         <div className="mt-2 flex flex-col gap-1.5 w-full">
+                         <div className={`${is1x1 ? 'mt-1' : 'mt-2'} flex flex-col gap-1 w-full min-h-0`}>
                              <input 
                                  type="text"
                                  value={bookingPurpose}
                                  onChange={e => setBookingPurpose(e.target.value)}
                                  onClick={e => e.stopPropagation()}
-                                 placeholder="Purpose (e.g., Quick Sync)"
-                                 className={`w-full text-[10px] sm:text-xs p-1.5 sm:p-2 rounded border focus:outline-none focus:ring-1 focus:ring-indigo-500 ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-600' : 'bg-white border-slate-300 text-slate-800 placeholder-slate-400'}`}
+                                 placeholder="Purpose"
+                                 className={`w-full ${is1x1 ? 'text-[9px] p-1 rounded-sm' : 'text-[10px] sm:text-xs p-1.5 sm:p-2 rounded'} border focus:outline-none focus:ring-1 focus:ring-indigo-500 ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-600' : 'bg-white border-slate-300 text-slate-800 placeholder-slate-400'}`}
                              />
                              <button 
                                  onClick={handleQuickBook}
                                  disabled={isBookingLoading}
-                                 className={`w-full py-1.5 sm:py-2 rounded text-[10px] font-bold uppercase tracking-wider transition-all flex items-center justify-center ${isDark ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-indigo-500 hover:bg-indigo-600 text-white'} disabled:opacity-50 active:scale-95`}
+                                 className={`w-full ${is1x1 ? 'py-1 text-[8px] rounded-sm' : 'py-1.5 sm:py-2 rounded text-[10px]'} font-bold uppercase tracking-wider transition-all flex items-center justify-center ${isDark ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-indigo-500 hover:bg-indigo-600 text-white'} disabled:opacity-50 active:scale-95`}
                              >
                                  {isBookingLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1.5" /> : null}
-                                 {isBookingLoading ? 'Booking...' : 'Instant Book'}
+                                 {isBookingLoading ? 'Wait...' : 'Book'}
                              </button>
                          </div>
                      )}
 
                      {bookingMessage && (
-                         <div className={`mt-2 p-1.5 rounded text-[9px] sm:text-[10px] text-center font-bold animate-in fade-in ${bookingMessage.type === 'success' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-600 dark:text-rose-400'}`}>
+                         <div className={`mt-1 p-1 rounded text-[8px] sm:text-[9px] text-center font-bold animate-in fade-in truncate ${bookingMessage.type === 'success' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-600 dark:text-rose-400'}`}>
                              {bookingMessage.text}
                          </div>
                      )}
 
-                     <button onClick={(e) => { e.stopPropagation(); setRoomData(null); setScanId(''); setBookingMessage(null); }} className={`mt-2 w-full py-1.5 sm:py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Scan Another</button>
+                     <button onClick={(e) => { e.stopPropagation(); setRoomData(null); setScanId(''); setBookingMessage(null); }} className={`${is1x1 ? 'mt-1 py-1 text-[8px] rounded-sm' : 'mt-2 py-1.5 sm:py-2 rounded-lg text-[10px]'} w-full font-bold uppercase tracking-wider transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Scan Another</button>
                  </div>
              ) : (
-                 <div className="flex flex-col items-center justify-center h-full group pb-1 sm:pb-0">
-                    <button onClick={(e) => { e.stopPropagation(); setIsScanning(true); }} className="relative mb-2 sm:mb-4 cursor-pointer focus:outline-none outline-none group mt-auto">
-                        <div className={`p-3 sm:p-4 rounded-full border-2 border-dashed transition-all group-hover:scale-110 group-hover:border-solid ${isDark ? 'border-indigo-500/50 bg-indigo-500/10 text-indigo-400 group-hover:bg-indigo-500/30 group-hover:border-indigo-500' : 'border-indigo-300 bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 group-hover:border-indigo-400'}`}>
-                            <QrCode className="w-6 h-6 sm:w-9 sm:h-9" />
+                 <div className="flex flex-col items-center justify-center h-full w-full group min-h-0">
+                    <button onClick={(e) => { e.stopPropagation(); setIsScanning(true); }} className={`relative cursor-pointer focus:outline-none outline-none group mt-auto ${is1x1 ? 'mb-1 sm:mb-2' : 'mb-2 sm:mb-4'}`}>
+                        <div className={`rounded-full border-2 border-dashed transition-all group-hover:scale-110 group-hover:border-solid ${is1x1 ? 'p-2 sm:p-3' : 'p-3 sm:p-4'} ${isDark ? 'border-indigo-500/50 bg-indigo-500/10 text-indigo-400 group-hover:bg-indigo-500/30 group-hover:border-indigo-500' : 'border-indigo-300 bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 group-hover:border-indigo-400'}`}>
+                            <QrCode className={`${is1x1 ? 'w-5 h-5 sm:w-6 sm:h-6' : 'w-6 h-6 sm:w-9 sm:h-9'}`} />
                         </div>
                         {loading && <div className="absolute top-0 left-0 w-full h-0.5 bg-indigo-500 shadow-[0_0_8px_#6366f1] animate-[cubeUp_1.5s_ease-in-out_infinite]" />}
                     </button>
                     
-                    <form onSubmit={handleManualScan} onClick={e => e.stopPropagation()} className="w-full mt-auto">
+                    <form onSubmit={handleManualScan} onClick={e => e.stopPropagation()} className="w-full mt-auto flex flex-col min-h-0">
                         <input 
                             type="text" 
                             placeholder="Room ID/Code..." 
                             value={scanId}
                             onChange={e => setScanId(e.target.value)}
-                            className={`w-full text-[10px] sm:text-xs text-center border-b pb-1 mb-1 sm:mb-2 outline-none bg-transparent transition-colors ${isDark ? 'border-slate-700 text-white focus:border-indigo-500 placeholder-slate-600' : 'border-slate-300 text-slate-800 focus:border-indigo-600 placeholder-slate-400'}`} 
+                            className={`w-full text-center border-b outline-none bg-transparent transition-colors ${is1x1 ? 'text-[9px] sm:text-[10px] pb-0.5 mb-0.5' : 'text-[10px] sm:text-xs pb-1 mb-1 sm:mb-2'} ${isDark ? 'border-slate-700 text-white focus:border-indigo-500 placeholder-slate-600' : 'border-slate-300 text-slate-800 focus:border-indigo-600 placeholder-slate-400'}`} 
                         />
-                        <div className="h-3 sm:h-4 mb-1 flex items-center justify-center">
-                            {error && <span className="text-[8px] sm:text-[10px] text-rose-500 block text-center animate-in fade-in truncate">{error}</span>}
+                        <div className={`${is1x1 ? 'h-2 mb-0.5' : 'h-3 sm:h-4 mb-1'} flex items-center justify-center`}>
+                            {error && <span className={`text-[8px] sm:text-[10px] text-rose-500 block text-center animate-in fade-in truncate`}>{error}</span>}
                         </div>
-                        <button type="submit" disabled={loading || !scanId} className={`w-full py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-bold shadow-sm uppercase tracking-wider transition-all active:scale-95 ${isDark ? 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/40' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'} disabled:opacity-50 disabled:active:scale-100`}>
+                        <button type="submit" disabled={loading || !scanId} className={`w-full rounded-lg font-bold shadow-sm uppercase tracking-wider transition-all active:scale-95 ${is1x1 ? 'py-1 text-[8px] sm:text-[9px]' : 'py-1.5 sm:py-2 text-[10px] sm:text-xs'} ${isDark ? 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/40' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'} disabled:opacity-50 disabled:active:scale-100`}>
                             {loading ? 'Lookup...' : 'Lookup'}
                         </button>
                     </form>
@@ -892,7 +898,7 @@ const QrScannerWidget = ({ isDark, user }) => {
     );
 };
 
-const ActiveDeptsWidget = ({ isDark }) => {
+const ActiveDeptsWidget = ({ isDark, widgetData }) => {
     const [orgs, setOrgs] = useState([]);
     const [buildings, setBuildings] = useState([]);
     const [floors, setFloors] = useState([]);
@@ -901,6 +907,10 @@ const ActiveDeptsWidget = ({ isDark }) => {
     const [selOrg, setSelOrg] = useState('');
     const [selBldg, setSelBldg] = useState('');
     const [selFlr, setSelFlr] = useState('');
+
+    const cols = widgetData?.cols || 1;
+    const rows = widgetData?.rows || 1;
+    const is1x1 = cols === 1 && rows === 1;
 
     useEffect(() => {
         apiClient.get('/api/organizations').then(res => {
@@ -947,34 +957,38 @@ const ActiveDeptsWidget = ({ isDark }) => {
     }, [selFlr]);
 
     return (
-        <div className="flex flex-col h-full justify-between">
-            <div className="flex flex-col gap-1.5 sm:gap-2 mb-2 sm:mb-3">
-                <div className="flex gap-1.5 sm:gap-2 w-full">
-                    <select onClick={e => e.stopPropagation()} value={selOrg} onChange={e => setSelOrg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] p-1 sm:p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+        <div className="flex flex-col h-full w-full justify-between overflow-hidden">
+            <div className={`flex flex-col ${is1x1 ? 'gap-1 mb-1' : 'gap-1.5 sm:gap-2 mb-2 sm:mb-3'} shrink-0 w-full`}>
+                <div className={`flex ${is1x1 ? 'gap-1' : 'gap-1.5 sm:gap-2'} w-full`}>
+                    <select onClick={e => e.stopPropagation()} value={selOrg} onChange={e => setSelOrg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] ${is1x1 ? 'p-0.5 rounded-sm' : 'p-1 sm:p-1.5 rounded-md'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                         {orgs.length === 0 ? <option value="">No Orgs</option> : orgs.map(o => <option key={o.organisation_id} value={o.organisation_id}>{o.organisation_name}</option>)}
                     </select>
-                    <select onClick={e => e.stopPropagation()} value={selBldg} onChange={e => setSelBldg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] p-1 sm:p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+                    <select onClick={e => e.stopPropagation()} value={selBldg} onChange={e => setSelBldg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] ${is1x1 ? 'p-0.5 rounded-sm' : 'p-1 sm:p-1.5 rounded-md'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                          {buildings.length === 0 ? <option value="">No Bldgs</option> : buildings.map(b => <option key={b.building_id} value={b.building_id}>{b.building_name}</option>)}
                     </select>
                 </div>
-                <select onClick={e => e.stopPropagation()} value={selFlr} onChange={e => setSelFlr(e.target.value)} className={`w-full min-w-0 text-[9px] sm:text-[10px] p-1 sm:p-1.5 rounded-md border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+                <select onClick={e => e.stopPropagation()} value={selFlr} onChange={e => setSelFlr(e.target.value)} className={`w-full min-w-0 text-[9px] sm:text-[10px] ${is1x1 ? 'p-0.5 rounded-sm' : 'p-1 sm:p-1.5 rounded-md'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                      {floors.length === 0 ? <option value="">No Floors</option> : floors.map(f => <option key={f.id || f.floor_id} value={f.id || f.floor_id}>{f.name || f.short_name}</option>)}
                 </select>
             </div>
-            <div className={`flex items-center justify-between p-2.5 sm:p-4 rounded-xl border mt-auto w-full ${isDark ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
-                <div className="min-w-0 flex-1 mr-2">
-                    <p className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-wider truncate ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Active Departments</p>
-                    <p className={`text-[8px] sm:text-[9px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deployed filtering</p>
+            <div className={`flex items-center justify-between rounded-xl border mt-auto w-full flex-1 min-h-0 ${is1x1 ? 'p-1.5' : 'p-2.5 sm:p-4'} ${isDark ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
+                <div className="min-w-0 flex-1 mr-1 flex flex-col justify-center">
+                    <p className={`font-bold uppercase tracking-wider truncate ${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-[10px]'} ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Active Departments</p>
+                    {!is1x1 && <p className={`text-[8px] sm:text-[9px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deployed filtering</p>}
                 </div>
-                <h2 className={`text-xl sm:text-3xl lg:text-4xl font-black shrink-0 ${isDark ? 'text-white' : 'text-slate-900'}`}>{depts}</h2>
+                <h2 className={`${is1x1 ? 'text-lg sm:text-2xl' : 'text-xl sm:text-3xl lg:text-4xl'} font-black shrink-0 ${isDark ? 'text-white' : 'text-slate-900'}`}>{depts}</h2>
             </div>
         </div>
     );
 };
 
-const AssetSummaryWidget = ({ isDark }) => {
+const AssetSummaryWidget = ({ isDark, widgetData }) => {
     const [data, setData] = useState({ total: '-', active: '-', maint: '-', inactive: '-', types: '-', assigned: '-' });
     
+    const cols = widgetData?.cols || 2;
+    const rows = widgetData?.rows || 1;
+    const is1x1 = cols === 1 && rows === 1;
+
     useEffect(() => {
         apiClient.get('/api/assets/dashboard').then(res => {
             const assets = res.data?.assets || [];
@@ -1004,21 +1018,29 @@ const AssetSummaryWidget = ({ isDark }) => {
         { l: 'Assigned', v: data.assigned, c: 'bg-cyan-500 border-cyan-400 text-white shadow-cyan-500/20' }
     ];
 
+    const gridClass = cols === 1 
+        ? (rows === 1 ? 'grid-cols-3 grid-rows-2' : 'grid-cols-2') 
+        : (cols === 2 ? 'grid-cols-3' : 'grid-cols-6');
+
     return (
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-3 h-full content-center">
+        <div className={`grid ${gridClass} gap-1 sm:gap-1.5 h-full w-full min-h-0`}>
             {statBlocks.map(s => (
-                <div key={s.l} className={`p-1.5 sm:p-3 rounded-xl flex flex-col justify-center items-center text-center border shadow-md ${s.c}`}>
-                    <span className="text-base sm:text-xl lg:text-2xl font-black">{s.v}</span>
-                    <span className="text-[8px] sm:text-[10px] font-bold uppercase mt-1 tracking-wider text-white/90 leading-tight">{s.l}</span>
+                <div key={s.l} className={`p-0.5 sm:p-1 rounded-xl flex flex-col justify-center items-center text-center border shadow-sm ${s.c} h-full min-h-0`}>
+                    <span className={`${is1x1 ? 'text-[10px] sm:text-xs' : 'text-sm sm:text-lg lg:text-xl'} font-black leading-none`}>{s.v}</span>
+                    <span className={`${is1x1 ? 'text-[6px] sm:text-[7px]' : 'text-[8px] sm:text-[9px]'} font-bold uppercase mt-0.5 tracking-wider text-white/90 leading-tight truncate w-full px-0.5`}>{s.l}</span>
                 </div>
             ))}
         </div>
     );
 };
 
-const UtilityTrendWidget = ({ isDark }) => {
+const UtilityTrendWidget = ({ isDark, widgetData }) => {
     const [records, setRecords] = useState([]);
     const [metric, setMetric] = useState('electricity_kwh');
+
+    const cols = widgetData?.cols || 2;
+    const rows = widgetData?.rows || 2;
+    const is1x1 = cols === 1 && rows === 1;
 
     useEffect(() => {
         apiClient.get('/api/utility-consumption/dashboard').then(res => {
@@ -1051,19 +1073,19 @@ const UtilityTrendWidget = ({ isDark }) => {
     const maxVal = Math.max(...chartData.map(d => d.val), 1);
 
     return (
-        <div className="flex flex-col h-full justify-between overflow-hidden">
-            <div className="flex justify-between items-center shrink-0 mb-2 gap-2 w-full min-w-0">
-                <select onClick={e => e.stopPropagation()} value={metric} onChange={e => setMetric(e.target.value)} className={`text-[9px] sm:text-[10px] font-bold p-1 sm:p-1.5 rounded-lg border outline-none cursor-pointer flex-1 min-w-0 truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
+        <div className="flex flex-col h-full w-full justify-between overflow-hidden">
+            <div className={`flex justify-between items-center shrink-0 ${is1x1 ? 'mb-1 gap-1' : 'mb-2 gap-2'} w-full min-w-0`}>
+                <select onClick={e => e.stopPropagation()} value={metric} onChange={e => setMetric(e.target.value)} className={`text-[9px] sm:text-[10px] font-bold rounded-lg border outline-none cursor-pointer flex-1 min-w-0 truncate ${is1x1 ? 'p-0.5' : 'p-1 sm:p-1.5'} ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
                     <option value="electricity_kwh">Electricity (kWh)</option>
                     <option value="water_kl">Water (kL)</option>
                     <option value="gas_m3">Gas (m³)</option>
                 </select>
-                <span className={`text-[8px] sm:text-[10px] font-black px-1.5 sm:px-2 py-1 rounded-md uppercase tracking-wider shrink-0 ${percentChange > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
-                    {percentChange > 0 ? '+' : ''}{percentChange}% <span className="hidden sm:inline">vs last</span>
+                <span className={`text-[8px] sm:text-[10px] font-black rounded-md uppercase tracking-wider shrink-0 ${is1x1 ? 'px-1 py-0.5' : 'px-1.5 sm:px-2 py-1'} ${percentChange > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
+                    {percentChange > 0 ? '+' : ''}{percentChange}% {!is1x1 && <span className="hidden sm:inline">vs last</span>}
                 </span>
             </div>
             
-            <div className="flex-1 w-full flex items-end justify-between gap-1 sm:gap-2 mt-2 sm:mt-4 min-h-0">
+            <div className={`flex-1 w-full flex items-end justify-between gap-0.5 sm:gap-1 ${is1x1 ? 'mt-1' : 'mt-2 sm:mt-4'} min-h-0`}>
                 {chartData.length === 0 ? (
                     <div className="text-[10px] sm:text-xs text-slate-500 w-full text-center pb-2 self-center">Awaiting Utility Telemetry...</div>
                 ) : (
@@ -1085,10 +1107,10 @@ const WidgetRenderer = ({ id, isDark, onExpand, user, widgetData }) => {
     switch (id) {
         case 'org-stats': return <OrgStatsWidget isDark={isDark} widgetData={widgetData} />;
         case 'quick-messages': return <QuickMessagesWidget isDark={isDark} user={user} widgetData={widgetData} onNavigate={onExpand} />;
-        case 'qr-scanner': return <QrScannerWidget isDark={isDark} user={user} />;
-        case 'active-depts': return <ActiveDeptsWidget isDark={isDark} />;
-        case 'asset-summary': return <AssetSummaryWidget isDark={isDark} />;
-        case 'utility-trend': return <UtilityTrendWidget isDark={isDark} />;
+        case 'qr-scanner': return <QrScannerWidget isDark={isDark} user={user} widgetData={widgetData} />;
+        case 'active-depts': return <ActiveDeptsWidget isDark={isDark} widgetData={widgetData} />;
+        case 'asset-summary': return <AssetSummaryWidget isDark={isDark} widgetData={widgetData} />;
+        case 'utility-trend': return <UtilityTrendWidget isDark={isDark} widgetData={widgetData} />;
         case 'org-galaxy':
             return (
                 <div 
@@ -1116,6 +1138,9 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     const [isPanelOpen, setIsPanelOpen] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [openResizeMenuId, setOpenResizeMenuId] = useState(null);
+    const [widgetToRemove, setWidgetToRemove] = useState(null);
+    const [dragOverWidgetId, setDragOverWidgetId] = useState(null);
+    const [draggedWidgetId, setDraggedWidgetId] = useState(null);
     
     const allowedWidgets = useMemo(() => {
         return AVAILABLE_WIDGETS.filter(w => w.roles.includes(user.roleCode));
@@ -1143,6 +1168,22 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
         });
     };
 
+    const handleRemoveRequest = (e, wId) => {
+        if (e) e.stopPropagation();
+        setWidgetToRemove(wId);
+    };
+
+    const confirmRemove = () => {
+        if (widgetToRemove) {
+            setPinnedWidgets(prev => prev.filter(w => w.id !== widgetToRemove));
+            setWidgetToRemove(null);
+        }
+    };
+
+    const cancelRemove = () => {
+        setWidgetToRemove(null);
+    };
+
     const updateWidgetSize = (wId, dimension, change) => {
         setPinnedWidgets(prev => prev.map(w => {
             if (w.id === wId) {
@@ -1159,26 +1200,38 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
         }));
     };
 
-    const [draggedWidgetId, setDraggedWidgetId] = useState(null);
-    
     const handleDragStart = (e, id) => {
         setDraggedWidgetId(id);
         e.dataTransfer.effectAllowed = 'move';
-        setTimeout(() => e.target.classList.add('opacity-40'), 0);
+        setTimeout(() => {
+            const el = document.getElementById(`widget-${id}`);
+            if(el) el.classList.add('opacity-40', 'scale-[0.98]');
+        }, 0);
     };
     
     const handleDragEnd = (e) => {
         setDraggedWidgetId(null);
-        e.target.classList.remove('opacity-40');
+        setDragOverWidgetId(null);
+        setTimeout(() => {
+            if(e.target) e.target.classList.remove('opacity-40', 'scale-[0.98]');
+        }, 0);
     };
     
-    const handleDragOver = (e) => {
+    const handleDragOver = (e, targetId) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
+        if (dragOverWidgetId !== targetId) {
+            setDragOverWidgetId(targetId);
+        }
+    };
+
+    const handleDragLeave = () => {
+        setDragOverWidgetId(null);
     };
     
     const handleDrop = (e, targetId) => {
         e.preventDefault();
+        setDragOverWidgetId(null);
         if (!draggedWidgetId || draggedWidgetId === targetId) return;
         
         setPinnedWidgets(prev => {
@@ -1219,7 +1272,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                     <button onClick={() => setIsPanelOpen(true)} className="mt-3 text-sm text-blue-500 font-bold hover:underline">Pin widgets to get started</button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 grid-flow-row-dense">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 grid-flow-row-dense items-start">
                     {pinnedWidgets.map((w) => {
                         const wDef = allowedWidgets.find(aw => aw.id === w.id);
                         if (!wDef) return null;
@@ -1232,25 +1285,31 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                         };
                         const spanClass = colSpanClasses[w.cols] || colSpanClasses[1];
                         
-                        let rowClass = 'row-span-1 min-h-[160px]';
-                        if (w.rows === 4) rowClass = 'row-span-4 min-h-[600px] sm:min-h-[700px]';
-                        else if (w.rows === 3) rowClass = 'row-span-3 min-h-[460px] sm:min-h-[520px]';
-                        else if (w.rows === 2) rowClass = 'row-span-2 min-h-[310px] sm:min-h-[340px]';
+                        let rowClass = 'row-span-1 h-[180px]';
+                        if (w.rows === 4) rowClass = 'row-span-4 h-[756px] sm:h-[792px]';
+                        else if (w.rows === 3) rowClass = 'row-span-3 h-[564px] sm:h-[588px]';
+                        else if (w.rows === 2) rowClass = 'row-span-2 h-[372px] sm:h-[384px]';
+
+                        const isDragOver = dragOverWidgetId === w.id;
 
                         return (
                             <div 
+                                id={`widget-${w.id}`}
                                 key={w.id} 
                                 draggable
                                 onDragStart={(e) => handleDragStart(e, w.id)}
                                 onDragEnd={handleDragEnd}
-                                onDragOver={handleDragOver}
+                                onDragOver={(e) => handleDragOver(e, w.id)}
+                                onDragLeave={handleDragLeave}
                                 onDrop={(e) => handleDrop(e, w.id)}
                                 onClick={() => onNavigate && onNavigate(wDef.targetFeature)}
-                                className={`rounded-[1.25rem] sm:rounded-2xl border transition-all duration-500 ease-out flex flex-col group shadow-sm hover:shadow-md relative min-w-0 ${openResizeMenuId === w.id ? 'z-50 scale-[1.02] shadow-2xl ring-2 ring-indigo-500/50' : 'z-10 cursor-pointer'} ${isDark ? 'bg-[#0B121E] border-slate-800/80 hover:border-indigo-500/50' : 'bg-white border-slate-200 hover:border-indigo-300'} ${spanClass} ${rowClass}`}
+                                className={`rounded-[1.25rem] sm:rounded-2xl border transition-all duration-300 ease-out flex flex-col group shadow-sm hover:shadow-md relative min-w-0 ${openResizeMenuId === w.id ? 'z-50 scale-[1.02] shadow-2xl ring-2 ring-indigo-500/50' : 'z-10 cursor-pointer'} ${isDragOver ? 'ring-4 ring-indigo-500 scale-[1.02] z-40 opacity-90' : ''} ${isDark ? 'bg-[#0B121E] border-slate-800/80 hover:border-indigo-500/50' : 'bg-white border-slate-200 hover:border-indigo-300'} ${spanClass} ${rowClass}`}
                             >
                                 <div className={`p-2.5 sm:p-3 rounded-t-[1.25rem] sm:rounded-t-2xl border-b flex justify-between items-center transition-colors relative z-50 w-full min-w-0 ${isDark ? 'border-slate-800 bg-slate-900/40 group-hover:bg-slate-800/40' : 'border-slate-100 bg-slate-50 group-hover:bg-slate-100'}`}>
                                     <div className="flex items-center gap-1.5 sm:gap-2 px-1 min-w-0 flex-1">
-                                        <GripHorizontal size={14} className={`${isDark ? 'text-slate-500' : 'text-slate-400'} cursor-grab hover:text-indigo-500 shrink-0`} onClick={e => e.stopPropagation()} />
+                                        <div className={`p-1 -ml-1 rounded cursor-grab active:cursor-grabbing hover:bg-slate-500/20 transition-colors ${isDark ? 'text-slate-500 hover:text-indigo-400' : 'text-slate-400 hover:text-indigo-600'}`}>
+                                            <GripHorizontal size={14} />
+                                        </div>
                                         <span 
                                             className={`font-semibold text-[10px] sm:text-xs tracking-wide uppercase hover:text-indigo-500 cursor-pointer transition-colors truncate w-full flex-1 ${isDark ? 'text-slate-300 hover:text-indigo-400' : 'text-slate-700'}`}
                                             onClick={(e) => { e.stopPropagation(); if (onNavigate) onNavigate(wDef.targetFeature); }}
@@ -1267,7 +1326,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                         >
                                             <MoveHorizontal className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                         </button>
-                                        <button onClick={(e) => { e.stopPropagation(); togglePin(w.id); }} className={`p-1 sm:p-1.5 rounded transition-colors ${isDark ? 'text-slate-500 hover:bg-slate-800 hover:text-red-400' : 'text-slate-400 hover:bg-slate-200 hover:text-red-600'}`} title="Unpin widget">
+                                        <button onClick={(e) => handleRemoveRequest(e, w.id)} className={`p-1 sm:p-1.5 rounded transition-colors ${isDark ? 'text-slate-500 hover:bg-slate-800 hover:text-red-400' : 'text-slate-400 hover:bg-slate-200 hover:text-red-600'}`} title="Unpin widget">
                                             <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                         </button>
                                     </div>
@@ -1365,7 +1424,10 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                                         </div>
                                                     </div>
                                                     <button 
-                                                        onClick={() => togglePin(w.id)}
+                                                        onClick={() => {
+                                                            if (isPinned) handleRemoveRequest(null, w.id);
+                                                            else togglePin(w.id);
+                                                        }}
                                                         className={`w-full py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold transition-colors ${
                                                             isPinned 
                                                                 ? (isDark ? 'bg-slate-800 text-slate-300 hover:bg-rose-900/30 hover:text-rose-400' : 'bg-slate-200 text-slate-700 hover:bg-rose-100 hover:text-rose-600')
@@ -1380,6 +1442,31 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                     }
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Custom Modal for Removing Widgets */}
+            {widgetToRemove && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in" onClick={cancelRemove}>
+                    <div className={`p-6 rounded-3xl shadow-2xl max-w-sm w-full animate-in zoom-in-95 border ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`} onClick={e => e.stopPropagation()}>
+                        <div className="flex flex-col items-center text-center mb-6">
+                            <div className="h-12 w-12 rounded-full bg-rose-500/10 flex items-center justify-center mb-4">
+                                <AlertTriangle className="h-6 w-6 text-rose-500" />
+                            </div>
+                            <h3 className={`text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>Remove Widget?</h3>
+                            <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                Are you sure you want to unpin this widget from your dashboard? You can always add it back later from the widget panel.
+                            </p>
+                        </div>
+                        <div className="flex gap-3 justify-center w-full">
+                            <button onClick={cancelRemove} className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-900'}`}>
+                                Cancel
+                            </button>
+                            <button onClick={confirmRemove} className="flex-1 px-4 py-2.5 rounded-xl text-sm font-bold bg-rose-500 hover:bg-rose-600 text-white shadow-lg shadow-rose-500/30 transition-colors">
+                                Remove
+                            </button>
                         </div>
                     </div>
                 </div>
