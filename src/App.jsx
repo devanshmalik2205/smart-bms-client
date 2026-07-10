@@ -504,7 +504,7 @@ const WorkforceManagementView = ({ initialFeature, user, onBack, isDark, onUpdat
 
 const AVAILABLE_WIDGETS = [
     { id: 'org-stats', name: 'Organization Overview', targetFeature: 'Organization Management', category: 'Facility', icon: Building2, roles: ['PA', 'SA', 'CEO', 'BM'], defaultCols: 3, defaultRows: 1, minCols: 1, maxCols: 4, minRows: 1, maxRows: 2 },
-    { id: 'quick-messages', name: 'Quick Directory', targetFeature: 'Messaging System', category: 'Communication', icon: MessageSquare, roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'], defaultCols: 2, defaultRows: 2, minCols: 1, maxCols: 4, minRows: 1, maxRows: 4 },
+    { id: 'quick-messages', name: 'Contacts', targetFeature: 'Messaging System', category: 'Communication', icon: MessageSquare, roles: ['PA', 'SA', 'CEO', 'BM', 'DM', 'HR', 'IT', 'MM', 'MS', 'SM', 'SS', 'EMP'], defaultCols: 2, defaultRows: 2, minCols: 1, maxCols: 4, minRows: 1, maxRows: 4 },
     { id: 'qr-scanner', name: 'Quick Room Scan', targetFeature: 'Building Management', category: 'Operations', icon: QrCode, roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'EMP'], defaultCols: 1, defaultRows: 2, minCols: 1, maxCols: 2, minRows: 1, maxRows: 3 },
     { id: 'active-depts', name: 'Active Departments', targetFeature: 'Building Management', category: 'Facility', icon: Users, roles: ['PA', 'SA', 'CEO'], defaultCols: 1, defaultRows: 1, minCols: 1, maxCols: 2, minRows: 1, maxRows: 2 },
     { id: 'asset-summary', name: 'Asset Summary', targetFeature: 'Asset Management', category: 'Facility', icon: Laptop, roles: ['PA', 'SA', 'CEO'], defaultCols: 2, defaultRows: 1, minCols: 1, maxCols: 4, minRows: 1, maxRows: 2 },
@@ -512,8 +512,9 @@ const AVAILABLE_WIDGETS = [
     { id: 'org-galaxy', name: 'Organization Galaxy', targetFeature: 'Organization Galaxy', category: 'Analytics', icon: Database, roles: ['PA', 'SA', 'CEO', 'HR', 'BM'], defaultCols: 1, defaultRows: 1, minCols: 1, maxCols: 4, minRows: 1, maxRows: 4 }
 ];
 
-const OrgStatsWidget = ({ isDark }) => {
+const OrgStatsWidget = ({ isDark, widgetData }) => {
     const [stats, setStats] = useState({ orgs: '-', branches: '-', avg: '-' });
+    const cols = widgetData?.cols || 3;
     
     useEffect(() => {
         Promise.all([
@@ -530,17 +531,20 @@ const OrgStatsWidget = ({ isDark }) => {
         });
     }, []);
 
+    // Adapt layout dynamically based on dimension
+    const gridCols = cols === 1 ? 'grid-cols-1' : cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
+
     return (
-        <div className="grid grid-cols-3 h-full gap-1.5 sm:gap-3 p-1">
-            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-indigo-500/10 to-blue-500/5 border-indigo-500/20' : 'bg-gradient-to-br from-indigo-50 to-blue-50/50 border-indigo-100'}`}>
+        <div className={`grid h-full gap-1.5 sm:gap-3 p-1 overflow-y-auto content-start sm:content-center scrollbar-thin ${gridCols}`}>
+            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border min-h-[60px] ${isDark ? 'bg-gradient-to-br from-indigo-500/10 to-blue-500/5 border-indigo-500/20' : 'bg-gradient-to-br from-indigo-50 to-blue-50/50 border-indigo-100'}`}>
                 <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>Organizations</p>
                 <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-indigo-900'}`}>{stats.orgs}</h3>
             </div>
-            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-100'}`}>
+            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border min-h-[60px] ${isDark ? 'bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-100'}`}>
                 <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Total Branches</p>
                 <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-emerald-900'}`}>{stats.branches}</h3>
             </div>
-            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border ${isDark ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-pink-50/50 border-purple-100'}`}>
+            <div className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border min-h-[60px] ${isDark ? 'bg-gradient-to-br from-purple-500/10 to-pink-500/5 border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-pink-50/50 border-purple-100'}`}>
                 <p className={`text-[8px] sm:text-[11px] font-bold uppercase mb-0.5 sm:mb-1 tracking-wider text-center w-full truncate ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Avg Size</p>
                 <h3 className={`text-xl sm:text-3xl lg:text-4xl font-black ${isDark ? 'text-white' : 'text-purple-900'}`}>{stats.avg}</h3>
             </div>
@@ -599,7 +603,8 @@ const QuickMessagesWidget = ({ isDark, user, widgetData, onNavigate }) => {
         });
     }, [members, unreadCounts]);
 
-    const isCompact = widgetData?.cols === 1;
+    const cols = widgetData?.cols || 2;
+    const isCompact = cols === 1;
 
     const handleUserClick = (e, member) => {
         e.stopPropagation();
@@ -612,12 +617,12 @@ const QuickMessagesWidget = ({ isDark, user, widgetData, onNavigate }) => {
     return (
         <div className="flex flex-col h-full w-full overflow-hidden relative min-h-0">
             <div className={`text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-2 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Directory ({sortedMembers.length})
+                Contacts ({sortedMembers.length})
             </div>
             
-            <div className="flex-1 overflow-y-auto pr-1 space-y-1.5 scrollbar-thin min-h-0 pb-2">
+            <div className="flex-1 overflow-y-auto pr-1 scrollbar-thin min-h-0 pb-2">
                 {isCompact ? (
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                         {sortedMembers.map(m => {
                             const unread = unreadCounts[m.id] || 0;
                             const avatarColor = getAvatarColor(m.name);
@@ -639,7 +644,7 @@ const QuickMessagesWidget = ({ isDark, user, widgetData, onNavigate }) => {
                         })}
                     </div>
                 ) : (
-                    <div className="flex flex-col gap-1.5">
+                    <div className={`grid gap-1.5 sm:gap-2 ${cols >= 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
                         {sortedMembers.map(m => {
                             const unread = unreadCounts[m.id] || 0;
                             const avatarColor = getAvatarColor(m.name);
@@ -1078,7 +1083,7 @@ const UtilityTrendWidget = ({ isDark }) => {
 
 const WidgetRenderer = ({ id, isDark, onExpand, user, widgetData }) => {
     switch (id) {
-        case 'org-stats': return <OrgStatsWidget isDark={isDark} />;
+        case 'org-stats': return <OrgStatsWidget isDark={isDark} widgetData={widgetData} />;
         case 'quick-messages': return <QuickMessagesWidget isDark={isDark} user={user} widgetData={widgetData} onNavigate={onExpand} />;
         case 'qr-scanner': return <QrScannerWidget isDark={isDark} user={user} />;
         case 'active-depts': return <ActiveDeptsWidget isDark={isDark} />;
@@ -1928,6 +1933,7 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
     const [directoryError, setDirectoryError] = useState(null);
     const [unreadCounts, setUnreadCounts] = useState({});
     const [isSending, setIsSending] = useState(false);
+    const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
 
     const editorRef = useRef(null);
     const chatEndRef = useRef(null);
@@ -1975,10 +1981,13 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
                 
                 // IMPORTANT: Check for incoming widget target!
                 if (window.messagingTargetUser) {
-                    const target = members.find(m => String(m.id) === String(window.messagingTargetUser.id)) || window.messagingTargetUser;
+                    const targetId = String(window.messagingTargetUser.id);
+                    const target = members.find(m => String(m.id) === targetId) || window.messagingTargetUser;
                     setActiveChatUser(target);
-                    window.messagingTargetUser = null; // Clear to prevent sticky navigation
-                } else if (members.length > 0) {
+                    setIsMobileChatOpen(true);
+                    window.messagingTargetUser = null; // Clear to prevent sticky navigation fetching it again
+                } else if (!activeChatUserRef.current && members.length > 0) {
+                    // Start un-selected on mobile to show the contact list, but default to [0] on desktop
                     setActiveChatUser(members[0]);
                 }
             } else {
@@ -1992,6 +2001,13 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
     }, [currentUserId, currentOrgId, apiUrl]);
 
     useEffect(() => { fetchMembers(); }, [fetchMembers]);
+    
+    // Clear global routing state on unmount
+    useEffect(() => {
+        return () => {
+            window.messagingTargetUser = null;
+        };
+    }, []);
 
     // ── 2. LOAD CHAT HISTORY when active user changes ─────────────────────────
     useEffect(() => {
@@ -2219,7 +2235,7 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
             <div className={`rounded-xl border h-[650px] flex overflow-hidden shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
 
                 {/* ── SIDEBAR ── */}
-                <div className={`w-1/3 border-r flex flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                <div className={`${isMobileChatOpen ? 'hidden md:flex' : 'flex'} w-full md:w-1/3 lg:w-1/4 border-r flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                     <div className={`p-4 border-b font-bold ${isDark ? 'border-slate-800 text-slate-200' : 'border-slate-200 text-slate-800'}`}>
                         Conversations
                     </div>
@@ -2232,23 +2248,24 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
                         {!isLoading && orgMembers.map(member => {
                             const isActive = activeChatUser?.id === member.id;
                             const badge = unreadCounts[member.id] || 0;
+                            const avatarColor = getAvatarColor(member.name);
                             return (
-                                <div key={member.id} onClick={() => setActiveChatUser(member)}
+                                <div key={member.id} onClick={() => { setActiveChatUser(member); setIsMobileChatOpen(true); }}
                                      className={`p-3 rounded-xl cursor-pointer flex items-center justify-between transition-all ${
                                          isActive
                                              ? 'bg-blue-600 text-white shadow-md'
                                              : isDark ? 'text-slate-300 hover:bg-slate-800/60' : 'text-slate-700 hover:bg-slate-100'
                                      }`}>
                                     <div className="flex items-center min-w-0 gap-3">
-                                        <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${isActive ? 'bg-white/20' : isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
-                                            <User className="h-4 w-4" />
+                                        <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 font-bold ${isActive ? 'bg-white/20 text-white' : avatarColor.bg + ' ' + avatarColor.text}`}>
+                                            {member.name.charAt(0)}
                                         </div>
                                         <div className="truncate flex flex-col text-left">
                                             <span className={`text-sm truncate ${badge > 0 && !isActive ? 'font-black' : 'font-medium'}`}>
                                                 {member.name}
                                             </span>
-                                            <span className={`text-xs truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
-                                                {member.role}
+                                            <span className={`text-[10px] sm:text-xs truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
+                                                {member.department ? `${member.role} • ${member.department}` : (member.role || 'Employee')}
                                             </span>
                                         </div>
                                     </div>
@@ -2264,13 +2281,21 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
                 </div>
 
                 {/* ── CHAT AREA ── */}
-                <div className="flex-1 flex flex-col relative">
+                <div className={`${!isMobileChatOpen ? 'hidden md:flex' : 'flex'} flex-1 flex-col relative`}>
                     {/* Header */}
-                    <div className={`p-4 border-b font-bold flex items-center justify-between ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
+                    <div className={`p-3 sm:p-4 border-b font-bold flex items-center justify-between ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
                         <div className="flex items-center">
-                            <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 ${isDark ? 'bg-blue-900/40 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
-                                <User className="h-4 w-4" />
-                            </div>
+                            <button onClick={() => setIsMobileChatOpen(false)} className={`md:hidden mr-2 p-1.5 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
+                                <ChevronLeft className="h-5 w-5" />
+                            </button>
+                            {(() => {
+                                const headerColor = activeChatUser ? getAvatarColor(activeChatUser.name) : { bg: isDark ? 'bg-slate-800' : 'bg-slate-200', text: isDark ? 'text-slate-400' : 'text-slate-500' };
+                                return (
+                                    <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 font-bold ${headerColor.bg} ${headerColor.text}`}>
+                                        {activeChatUser ? activeChatUser.name.charAt(0) : <User className="h-4 w-4" />}
+                                    </div>
+                                );
+                            })()}
                             {activeChatUser ? activeChatUser.name : 'Select a conversation'}
                         </div>
                         {activeChatUser && (
