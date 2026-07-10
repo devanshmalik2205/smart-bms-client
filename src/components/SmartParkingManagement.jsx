@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ParkingUtilizationAnalytics from "./ParkingUtilizationAnalytics";
 import {
   ChevronRight,
   Plus,
@@ -340,20 +341,24 @@ useEffect(() => {
           </h2>
         </div>
 
+     {activeTab !== "analytics" && (
        <button
          onClick={() => {
            if (activeTab === "slots") {
              openModal();
-           } else {
-             // We'll create this next
+           } else if (activeTab === "reservations") {
              openReservationModal();
            }
          }}
          className="flex items-center px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
        >
          <Plus className="h-4 w-4 mr-2" />
-         {activeTab === "slots" ? "Add Slot" : "Add Reservation"}
+
+         {activeTab === "slots"
+           ? "Add Slot"
+           : "Add Reservation"}
        </button>
+     )}
       </div>
       <div className="flex gap-3">
 
@@ -377,6 +382,17 @@ useEffect(() => {
           }`}
         >
           Reservations
+        </button>
+
+        <button
+          onClick={() => setActiveTab("analytics")}
+          className={`px-5 py-2 rounded-lg ${
+            activeTab === "analytics"
+              ? "bg-blue-600 text-white"
+              : "bg-gray-200 text-gray-700"
+          }`}
+        >
+          Analytics
         </button>
 
       </div>
@@ -615,6 +631,11 @@ useEffect(() => {
         </div>
 
         )}
+    {activeTab === "analytics" && (
+      <ParkingUtilizationAnalytics
+        isDark={isDark}
+      />
+    )}
 
 
 

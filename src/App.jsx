@@ -62,11 +62,9 @@ const FEATURE_MODULES = [
     title: 'Smart Parking',
     icon: CarFront,
     color: 'bg-emerald-500',
-    features: [
-      { name: 'Smart Parking Management', roles: ['PA', 'SA', 'BM', 'SM'] },
-      { name: 'Parking Reservation System', roles: ['PA', 'SA', 'BM', 'EMP'] },
-      { name: 'Parking Utilization Analytics', roles: ['PA', 'SA', 'BM', 'SM'] }
-    ]
+   features: [
+     { name: 'Smart Parking Management', roles: ['PA', 'SA', 'BM', 'SM'] }
+   ]
   },
   {
     id: 'workforce',
@@ -479,13 +477,7 @@ const Dashboard = ({ user, onLogout, isDark, initialFeature = null, employeeRows
             />
           );
 
-        case "Parking Utilization Analytics":
-          return (
-            <ParkingUtilizationAnalytics
-              onBack={() => setActiveFeature(null)}
-              isDark={isDark}
-            />
-          );
+
 
         case "Messaging System":
           return (
