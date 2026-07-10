@@ -1566,6 +1566,9 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
             setActiveFeature('Ticket Management System');
         } else if (module.id === 'knowledge') {
             setActiveFeature('Knowledge Base');
+        } else if (module.id === 'workforce') {
+            const lastTab = localStorage.getItem('last_workforce_tab') || 'Employee Management';
+            setActiveFeature(lastTab);
         } else {
             setActiveFeature(null); 
         }
@@ -1584,7 +1587,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
             case 'Role-Based Access Control (RBAC)':
             case 'Attendance Management':
             case 'Leave Management':
-            case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature} user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onUpdateUser={onUpdateUser} />;
+            case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature} user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUpdateUser={onUpdateUser} />;
             case 'Smart Parking Management':         return <SmartParkingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Parking Utilization Analytics':    return <ParkingUtilizationAnalytics onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Messaging System':                 return <MessagingSystem user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
