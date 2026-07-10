@@ -1469,11 +1469,22 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
 
     const setActiveModule = useCallback((mod) => {
         setActiveModuleId(mod?.id || null);
+        if (mod?.id === 'workforce') {
+            const lastTab = localStorage.getItem('last_workforce_tab') || 'Employee Management';
+            setActiveFeature(lastTab);
+        } else if (mod?.id === 'operations') {
+            setActiveFeature('Ticket Management System');
+        } else if (mod?.id === 'knowledge') {
+            setActiveFeature('Knowledge Base');
+        } else if (mod?.id !== 'analytics') {
+            setActiveFeature(null);
+        }
     }, []);
 
     const [activeFeature, setActiveFeature]             = useState(() => {
         if (allowedModules[0]?.id === 'operations') return 'Ticket Management System';
         if (allowedModules[0]?.id === 'knowledge') return 'Knowledge Base';
+        if (allowedModules[0]?.id === 'workforce') return localStorage.getItem('last_workforce_tab') || 'Employee Management';
         return null;
     });
     
@@ -1580,6 +1591,10 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
     const handleBackFromFeature = () => { setActiveFeature(null); setTargetOrgIdForBuilding(null); };
 
     const renderFeature = () => {
+        if (activeModule?.id === 'workforce' && !activeFeature) {
+            const lastTab = localStorage.getItem('last_workforce_tab') || 'Employee Management';
+            return <WorkforceManagementView initialFeature={lastTab} user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUpdateUser={onUpdateUser} />;
+        }
         switch (activeFeature) {
             case 'Organization Management':          return <OrganizationManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
             case 'Building Management':              return <BuildingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
@@ -1587,7 +1602,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
             case 'Role-Based Access Control (RBAC)':
             case 'Attendance Management':
             case 'Leave Management':
-            case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature} user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUpdateUser={onUpdateUser} />;
+            case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature || localStorage.getItem('last_workforce_tab') || 'Employee Management'} user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUpdateUser={onUpdateUser} />;
             case 'Smart Parking Management':         return <SmartParkingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Parking Utilization Analytics':    return <ParkingUtilizationAnalytics onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Messaging System':                 return <MessagingSystem user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
@@ -1830,7 +1845,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                             />
                         )}
 
-                        {activeFeature ? renderFeature() : (
+                        {activeFeature || activeModule?.id === 'workforce' ? renderFeature() : (
                             <div className="space-y-4 sm:space-y-6 w-full min-w-0">
                                 <div className={`flex items-center gap-3 sm:gap-4 pb-2 border-b w-full min-w-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                                     <div className={`p-2.5 sm:p-3 rounded-2xl ${activeModule.color} text-white shadow-lg shrink-0`}>

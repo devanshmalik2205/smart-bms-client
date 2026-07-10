@@ -345,36 +345,36 @@ export default function LeaveManagement({ isDark, user, permissions }) {
     }
   };
 
-  // Glassmorphism shared classes
+  // Glassmorphism + Neumorphic + Skeuomorphic shared classes
   const glassCard = isDark
-    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
-    : 'bg-white/70 border-slate-200/80 shadow-sm';
+    ? 'bg-gradient-to-b from-slate-900/90 via-slate-900/80 to-slate-950/90 border border-slate-700/60 shadow-[0_12px_30px_-10px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.12)]'
+    : 'bg-gradient-to-b from-white/95 via-white/85 to-slate-50/90 border border-slate-200/90 shadow-[0_12px_30px_-10px_rgba(148,163,184,0.25),inset_0_1px_1px_rgba(255,255,255,1)]';
 
   const glassInput = isDark
-    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-amber-400 focus:ring-1 focus:ring-amber-400/20'
-    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20';
+    ? 'bg-slate-950/90 border border-slate-700/80 text-white placeholder-slate-500 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)] focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 font-medium text-sm'
+    : 'bg-slate-100/90 border border-slate-300/90 text-slate-900 placeholder-slate-400 shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 font-medium text-sm';
 
   const base = `w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`;
 
   return (
     <div className="space-y-6">
-      {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
+      {/* ── Bento KPI Dashboard — Skeuomorphic + Bauhaus + Glassmorphism ───────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Pending Approvals Card */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
-          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'pending' ? 'ring-2 ring-amber-500 border-amber-500/50' : ''}`}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer border-l-[5px] border-l-amber-500 ${glassCard} ${statusFilter === 'pending' ? 'ring-2 ring-amber-500 border-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.3)]' : ''}`}
           style={{ backdropFilter: 'blur(20px)' }}
         >
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Pending' : 'Pending Requests'}
             </span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}><Clock className="h-4 w-4 animate-pulse" /></div>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' : 'bg-amber-50 border-amber-200/60 text-amber-600'}`}><Clock className="h-4 w-4 stroke-[2.5] animate-pulse" /></div>
           </div>
           <div className="mt-3.5 flex flex-col gap-1">
-            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.pending}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.pending}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
               {isEmp ? 'Your pending requests' : 'Awaiting decision'}
             </span>
           </div>
@@ -383,18 +383,18 @@ export default function LeaveManagement({ isDark, user, permissions }) {
         {/* Approved Leaves Card */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
-          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'approved' ? 'ring-2 ring-emerald-500 border-emerald-500/50' : ''}`}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer border-l-[5px] border-l-emerald-500 ${glassCard} ${statusFilter === 'approved' ? 'ring-2 ring-emerald-500 border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.3)]' : ''}`}
           style={{ backdropFilter: 'blur(20px)' }}
         >
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Approved' : 'Approved Leaves'}
             </span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><CheckCircle className="h-4 w-4" /></div>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200/60 text-emerald-600'}`}><CheckCircle className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
           <div className="mt-3.5 flex flex-col gap-1">
-            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.approved}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.approved}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
               {isEmp ? 'Your approved leaves' : 'Granted absences'}
             </span>
           </div>
@@ -403,18 +403,18 @@ export default function LeaveManagement({ isDark, user, permissions }) {
         {/* Half Day Card */}
         <div
           onClick={() => setTypeFilter(typeFilter === 'Half Day' ? 'all' : 'Half Day')}
-          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${typeFilter === 'Half Day' ? 'ring-2 ring-orange-500 border-orange-500/50' : ''}`}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer border-l-[5px] border-l-orange-500 ${glassCard} ${typeFilter === 'Half Day' ? 'ring-2 ring-orange-500 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.3)]' : ''}`}
           style={{ backdropFilter: 'blur(20px)' }}
         >
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Half Days' : 'Half Days'}
             </span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-orange-500/10 text-orange-400' : 'bg-orange-50 text-orange-600'}`}><CalendarDays className="h-4 w-4" /></div>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-orange-500/10 border-orange-500/20 text-orange-400' : 'bg-orange-50 border-orange-200/60 text-orange-600'}`}><CalendarDays className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
           <div className="mt-3.5 flex flex-col gap-1">
-            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.halfDay}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.halfDay}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>
               {isEmp ? 'Your half days taken' : 'Partial day leaves'}
             </span>
           </div>
@@ -423,18 +423,18 @@ export default function LeaveManagement({ isDark, user, permissions }) {
         {/* Rejected Card */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'rejected' ? 'all' : 'rejected')}
-          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'rejected' ? 'ring-2 ring-rose-500 border-rose-500/50' : ''}`}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer border-l-[5px] border-l-rose-500 ${glassCard} ${statusFilter === 'rejected' ? 'ring-2 ring-rose-500 border-rose-500 shadow-[0_0_20px_rgba(244,63,94,0.3)]' : ''}`}
           style={{ backdropFilter: 'blur(20px)' }}
         >
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'My Rejected' : 'Rejected'}
             </span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-rose-500/10 text-rose-400' : 'bg-rose-50 text-rose-600'}`}><XCircle className="h-4 w-4" /></div>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-rose-500/10 border-rose-500/20 text-rose-400' : 'bg-rose-50 border-rose-200/60 text-rose-600'}`}><XCircle className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
           <div className="mt-3.5 flex flex-col gap-1">
-            <span className={`text-3xl font-extrabold tracking-tight whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rejected}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.rejected}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
               {isEmp ? 'Your declined leaves' : 'Not approved'}
             </span>
           </div>
@@ -573,23 +573,23 @@ export default function LeaveManagement({ isDark, user, permissions }) {
             {/* Top row: Title and Primary Action Button */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
               <div className="flex items-start gap-4">
-                <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
-                  ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20 shadow-lg shadow-amber-500/10'
-                  : 'bg-gradient-to-br from-amber-100/80 to-orange-100/50 border border-amber-200/50 shadow-lg shadow-amber-200/30'
+                <div className={`p-3 rounded-2xl shrink-0 transition-transform duration-300 hover:scale-105 shadow-inner border ${isDark
+                  ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-500/30 shadow-[0_4px_12px_rgba(245,158,11,0.2)]'
+                  : 'bg-gradient-to-br from-amber-100/90 to-orange-100/60 border-amber-200 shadow-[0_4px_12px_rgba(245,158,11,0.15)]'
                   }`}>
-                  <CalendarDays className="h-5 w-5 text-amber-500" />
+                  <CalendarDays className="h-6 w-6 text-amber-500 stroke-[2.2]" />
                 </div>
                 <div>
-                  <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Leaves' : 'Leave Management'}</h1>
-                  <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <h1 className={`text-2xl sm:text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Leaves' : 'Leave Management'}</h1>
+                  <p className={`mt-0.5 text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     {isEmp ? 'Submit and track your leave requests.' : 'Review, approve, or reject leave requests.'}
                   </p>
                 </div>
               </div>
 
               <button onClick={() => openForm()}
-                className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-amber-500/25 transition-all hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-95 shrink-0 self-start sm:self-auto">
-                <Plus className="h-4 w-4" />
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white px-5 py-2.5 text-sm font-bold tracking-tight shadow-[0_4px_12px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.35)] hover:shadow-[0_6px_20px_rgba(245,158,11,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)] transition-all shrink-0 self-start sm:self-auto">
+                <Plus className="h-4 w-4 stroke-[2.5]" />
                 {isEmp ? 'Request Leave' : 'Add Leave Request'}
               </button>
             </div>
@@ -694,9 +694,9 @@ export default function LeaveManagement({ isDark, user, permissions }) {
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${isDark
-                  ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
-                  : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+              <thead className={`border-b-2 font-mono text-[11px] font-bold uppercase tracking-widest ${isDark
+                  ? 'bg-gradient-to-r from-slate-900 via-slate-900/90 to-slate-900 border-slate-700/80 text-slate-300 shadow-inner'
+                  : 'bg-gradient-to-r from-slate-100 via-slate-50 to-slate-100 border-slate-300 text-slate-700 shadow-inner'
                 }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
                   {['#', 'Employee', 'Type', 'From', 'To', 'Reason', 'Status', 'Actions'].map((h) => (
@@ -729,7 +729,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                     const dotColor = status === 'approved' ? 'bg-emerald-500' : status === 'pending' ? 'bg-amber-400 animate-pulse' : 'bg-rose-500';
 
                     return (
-                      <tr key={req.leave_id} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'}`}>
+                      <tr key={req.leave_id} className={`transition-all duration-200 group ${isDark ? 'hover:bg-slate-800/60 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]' : 'hover:bg-white hover:shadow-[0_2px_8px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,1)]'}`}>
                         <td className="px-5 py-4 font-mono text-xs text-slate-400">#{req.leave_id}</td>
 
                         <td className="px-5 py-4">

@@ -205,92 +205,93 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
     }
   };
 
-  // Glassmorphism shared classes
+  // Glassmorphism + Neumorphic + Skeuomorphic shared classes
   const glassCard = isDark
-    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
-    : 'bg-white/70 border-slate-200/80 shadow-sm';
+    ? 'bg-gradient-to-b from-slate-900/90 via-slate-900/80 to-slate-950/90 border border-slate-700/60 shadow-[0_12px_30px_-10px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.12)]'
+    : 'bg-gradient-to-b from-white/95 via-white/85 to-slate-50/90 border border-slate-200/90 shadow-[0_12px_30px_-10px_rgba(148,163,184,0.25),inset_0_1px_1px_rgba(255,255,255,1)]';
 
   const glassInput = isDark
-    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-violet-400 focus:ring-1 focus:ring-violet-400/20'
-    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-violet-500 focus:ring-1 focus:ring-violet-500/20';
+    ? 'bg-slate-950/90 border border-slate-700/80 text-white placeholder-slate-500 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)] focus:border-violet-400 focus:ring-2 focus:ring-violet-400/20 font-medium text-sm'
+    : 'bg-slate-100/90 border border-slate-300/90 text-slate-900 placeholder-slate-400 shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 font-medium text-sm';
 
   return (
     <div className="space-y-6">
-      {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
+      {/* ── Bento KPI Dashboard — Skeuomorphic + Bauhaus + Glassmorphism ───────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Total Roles Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-violet-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Roles</span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-violet-500/10 text-violet-400' : 'bg-violet-50 text-violet-600'}`}><ShieldCheck className="h-4 w-4" /></div>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Roles</span>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-violet-500/10 border-violet-500/20 text-violet-400' : 'bg-violet-50 border-violet-200/60 text-violet-600'}`}><ShieldCheck className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.total}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Configured roles</span>
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.total}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Configured roles</span>
           </div>
         </div>
 
         {/* System Roles Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-purple-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>System & Core</span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}><Lock className="h-4 w-4" /></div>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>System & Core</span>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-200/60 text-purple-600'}`}><Lock className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.system}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Protected privileges</span>
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.system}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>Protected privileges</span>
           </div>
         </div>
 
         {/* Custom Roles Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-fuchsia-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Operational Roles</span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-fuchsia-500/10 text-fuchsia-400' : 'bg-fuchsia-50 text-fuchsia-600'}`}><Users className="h-4 w-4" /></div>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Operational Roles</span>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-fuchsia-500/10 border-fuchsia-500/20 text-fuchsia-400' : 'bg-fuchsia-50 border-fuchsia-200/60 text-fuchsia-600'}`}><Users className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.custom}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Departmental roles</span>
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.custom}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Departmental roles</span>
           </div>
         </div>
       </div>
 
       <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
         {/* Header */}
-        <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
-                ? 'bg-gradient-to-br from-violet-500/20 to-purple-600/10 border border-violet-500/20 shadow-lg shadow-violet-500/10'
-                : 'bg-gradient-to-br from-violet-100/80 to-purple-100/50 border border-violet-200/50 shadow-lg shadow-violet-200/30'
+        {/* Header — Skeuomorphic Tactile */}
+        <div className="px-6 pt-6 pb-5 sm:px-8 relative z-10 border-b border-slate-700/30 dark:border-slate-800/60">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className={`p-3 rounded-2xl shrink-0 transition-transform duration-300 hover:scale-105 border shadow-md ${isDark
+                ? 'bg-gradient-to-br from-violet-500/25 via-purple-600/15 to-transparent border-violet-500/30 text-violet-400 shadow-[0_4px_12px_rgba(139,92,246,0.2)]'
+                : 'bg-gradient-to-br from-violet-100 via-purple-50 to-white border-violet-200 text-violet-600 shadow-[0_4px_12px_rgba(139,92,246,0.15)]'
               }`}>
-                <ShieldCheck className="h-5 w-5 text-violet-500" />
+                <ShieldCheck className="h-6 w-6 stroke-[2.5]" />
               </div>
               <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Role-Based Access Control</h1>
-                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <h1 className={`text-xl sm:text-2xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Role-Based Access Control</h1>
+                <p className={`mt-0.5 text-xs sm:text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   {canWrite ? 'Define and manage system roles and their permissions.' : 'View system roles. Only SA/PA can modify.'}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0 flex-wrap">
-              {/* Search filter — frosted */}
+              {/* Search filter — frosted skeuomorphic */}
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Search roles…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-48 backdrop-blur-sm ${glassInput}`}
+                  className={`pl-10 pr-4 py-2.5 rounded-xl border text-sm outline-none transition-all w-56 backdrop-blur-sm ${glassInput}`}
                 />
               </div>
               {canWrite && (
                 <button
                   onClick={handleAdd}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 text-white px-4 py-2 text-sm font-semibold shadow-lg shadow-violet-500/25 transition-all hover:shadow-violet-500/40 hover:scale-[1.02] active:scale-95 shrink-0"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 active:scale-95 text-white px-5 py-2.5 text-sm font-bold shadow-[0_4px_14px_rgba(139,92,246,0.35)] transition-all hover:shadow-[0_6px_20px_rgba(139,92,246,0.5)] shrink-0"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
                   Create Role
                 </button>
               )}
@@ -298,11 +299,11 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
           </div>
 
           {!canWrite && (
-            <div className={`mt-4 flex items-center gap-2 text-sm rounded-xl px-4 py-2.5 backdrop-blur-sm ${isDark
+            <div className={`mt-4 flex items-center gap-2 text-sm rounded-xl px-4 py-2.5 backdrop-blur-sm font-medium ${isDark
               ? 'text-amber-400 bg-amber-900/15 border border-amber-700/30'
               : 'text-amber-600 bg-amber-50/80 border border-amber-200/60'
             }`}>
-              <ShieldOff className="h-4 w-4 shrink-0" />
+              <ShieldOff className="h-4 w-4 shrink-0 stroke-[2.5]" />
               <span>Read-only access. Contact Super Admin or Platform Admin to make changes.</span>
             </div>
           )}
@@ -320,21 +321,21 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y text-left text-sm">
-              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${
+              <thead className={`border-b text-[11px] font-mono font-bold uppercase tracking-widest ${
                 isDark
-                  ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
-                  : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
-              }`} style={{ backdropFilter: 'blur(10px)' }}>
+                  ? 'bg-slate-950/60 border-slate-800 text-slate-300'
+                  : 'bg-slate-100/80 border-slate-200 text-slate-600'
+              }`}>
                 <tr>
-                  <th className="px-6 py-3.5">Role</th>
-                  <th className="px-6 py-3.5">Code</th>
-                  <th className="px-6 py-3.5">Description</th>
-                  <th className="px-6 py-3.5">Module Permissions</th>
-                  {canWrite && <th className="px-6 py-3.5">Actions</th>}
+                  <th className="px-6 py-4">Role</th>
+                  <th className="px-6 py-4">Code</th>
+                  <th className="px-6 py-4">Description</th>
+                  <th className="px-6 py-4">Module Permissions</th>
+                  {canWrite && <th className="px-6 py-4">Actions</th>}
                 </tr>
               </thead>
               <tbody className={`divide-y ${
-                isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
+                isDark ? 'divide-slate-800/80 text-slate-100' : 'divide-slate-200/80 text-slate-900'
               }`}>
                 {isLoading ? (
                   <tr><td colSpan={canWrite ? 5 : 4} className={`px-6 py-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading roles...</td></tr>
@@ -465,14 +466,14 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
 
-              {/* ── Permission Matrix Block (`Bugs #91, #93`) ────────────────── */}
+              {/* ── Permission Matrix Block — High Contrast Skeuomorphic + Bauhaus ────────────────── */}
               <div className="sm:col-span-2 pt-3">
-                <div className="flex items-center justify-between mb-2.5">
-                  <label className={`text-xs font-extrabold uppercase tracking-wider ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>Workforce Module Permissions</label>
+                <div className="flex items-center justify-between mb-3">
+                  <label className={`text-xs font-mono font-bold uppercase tracking-widest ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>Workforce Module Permissions</label>
                   {(() => {
                     const isProtected = editingItem && (SYSTEM_ROLES.includes(String(editingItem.role_code).toUpperCase()) || editingItem.role_code === 'EMP');
                     if (isProtected) {
-                      return <span className="text-xs font-bold text-amber-400 flex items-center gap-1.5 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20"><Lock className="h-3.5 w-3.5" /> System Enforced (Read-Only)</span>;
+                      return <span className="text-xs font-bold text-amber-400 flex items-center gap-1.5 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30 shadow-sm"><Lock className="h-3.5 w-3.5 stroke-[2.5]" /> System Enforced (Read-Only)</span>;
                     }
                     return null;
                   })()}
@@ -481,21 +482,21 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                 {(() => {
                   const isProtected = editingItem && (SYSTEM_ROLES.includes(String(editingItem.role_code).toUpperCase()) || editingItem.role_code === 'EMP');
                   return (
-                    <div className={`rounded-2xl border divide-y overflow-hidden shadow-inner ${isDark ? 'border-slate-700 divide-slate-700/80 bg-slate-800/80' : 'border-slate-200 divide-slate-200 bg-slate-50'}`}>
+                    <div className={`rounded-2xl border-2 divide-y overflow-hidden shadow-inner ${isDark ? 'border-slate-700 divide-slate-700/80 bg-slate-900/90' : 'border-slate-300 divide-slate-200 bg-slate-50'}`}>
                       {WORKFORCE_MODULES.map((mod) => {
                         const cell = permissionMatrix[mod] || { can_read: false, can_write: false };
                         return (
-                          <div key={mod} className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3.5 transition-colors ${isDark ? 'hover:bg-slate-750/50' : 'hover:bg-white/60'}`}>
-                            <div>
-                              <div className={`text-sm font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          <div key={mod} className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 gap-4 transition-all ${isDark ? 'hover:bg-slate-800/80 bg-slate-900/60' : 'hover:bg-white bg-slate-50/50'}`}>
+                            <div className="border-l-[4px] border-l-purple-500 pl-3">
+                              <div className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                                 {mod.replace('Role-Based Access Control (RBAC)', 'RBAC Management')}
                               </div>
-                              <div className={`text-xs font-medium mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-500'}`}>
+                              <div className={`text-xs font-semibold mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-500'}`}>
                                 {isProtected ? 'Protected core system role permissions' : 'Toggle module access level'}
                               </div>
                             </div>
-                            <div className="flex items-center flex-wrap gap-4 sm:gap-5">
-                              <label className={`flex items-center gap-2 text-xs sm:text-sm font-bold cursor-pointer select-none transition-colors ${isDark ? 'text-slate-200 hover:text-white' : 'text-slate-700 hover:text-slate-900'}`}>
+                            <div className="flex items-center flex-wrap gap-3 sm:gap-4">
+                              <label className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer select-none transition-all shadow-sm ${cell.can_read ? (isDark ? 'bg-purple-500/25 border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.25)]' : 'bg-purple-100 border-purple-400 text-purple-900') : (isDark ? 'bg-slate-800/90 border-slate-600/80 text-slate-200 hover:border-slate-400' : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400')} ${isProtected ? 'opacity-80 cursor-not-allowed' : ''}`}>
                                 <input
                                   type="checkbox"
                                   disabled={isProtected}
@@ -506,11 +507,11 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                                       [mod]: { ...prev[mod], can_read: e.target.checked }
                                     }));
                                   }}
-                                  className={`rounded w-4 h-4 cursor-pointer transition-all ${isDark ? 'border-slate-500 bg-slate-900 text-purple-500 focus:ring-purple-400' : 'border-slate-300 text-purple-600 focus:ring-purple-500'} disabled:opacity-50`}
+                                  className={`rounded w-4 h-4 cursor-pointer transition-all ${isDark ? 'border-2 border-slate-300 bg-slate-800 text-purple-500 focus:ring-purple-400 focus:ring-offset-slate-900' : 'border-2 border-slate-400 text-purple-600 focus:ring-purple-500'} disabled:opacity-80`}
                                 />
                                 View (Read)
                               </label>
-                              <label className={`flex items-center gap-2 text-xs sm:text-sm font-bold cursor-pointer select-none transition-colors ${isDark ? 'text-slate-200 hover:text-white' : 'text-slate-700 hover:text-slate-900'}`}>
+                              <label className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer select-none transition-all shadow-sm ${cell.can_write ? (isDark ? 'bg-purple-500/25 border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.25)]' : 'bg-purple-100 border-purple-400 text-purple-900') : (isDark ? 'bg-slate-800/90 border-slate-600/80 text-slate-200 hover:border-slate-400' : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400')} ${isProtected ? 'opacity-80 cursor-not-allowed' : ''}`}>
                                 <input
                                   type="checkbox"
                                   disabled={isProtected}
@@ -521,7 +522,7 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                                       [mod]: { ...prev[mod], can_write: e.target.checked }
                                     }));
                                   }}
-                                  className={`rounded w-4 h-4 cursor-pointer transition-all ${isDark ? 'border-slate-500 bg-slate-900 text-purple-500 focus:ring-purple-400' : 'border-slate-300 text-purple-600 focus:ring-purple-500'} disabled:opacity-50`}
+                                  className={`rounded w-4 h-4 cursor-pointer transition-all ${isDark ? 'border-2 border-slate-300 bg-slate-800 text-purple-500 focus:ring-purple-400 focus:ring-offset-slate-900' : 'border-2 border-slate-400 text-purple-600 focus:ring-purple-500'} disabled:opacity-80`}
                                 />
                                 Manage (Write)
                               </label>
@@ -529,7 +530,7 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                                 <button
                                   type="button"
                                   onClick={() => handleToggleModuleAll(mod, isProtected)}
-                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold tracking-wide border shadow-sm transition-all active:scale-95 ${cell.can_read && cell.can_write ? (isDark ? 'bg-purple-600 border-purple-500 text-white shadow-purple-500/20' : 'bg-purple-600 border-purple-500 text-white shadow-purple-500/20') : (isDark ? 'border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200' : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700')}`}
+                                  className={`px-4 py-2 rounded-xl text-xs font-mono font-bold tracking-wider uppercase border shadow-md transition-all hover:-translate-y-0.5 active:translate-y-0.5 ${cell.can_read && cell.can_write ? (isDark ? 'bg-gradient-to-r from-purple-500 to-indigo-600 border-purple-400 text-white shadow-purple-500/30' : 'bg-gradient-to-r from-purple-600 to-indigo-600 border-purple-500 text-white shadow-purple-500/20') : (isDark ? 'border-slate-600 bg-slate-800 hover:bg-slate-700 hover:border-slate-400 text-white' : 'border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 text-slate-800')}`}
                                 >
                                   {cell.can_read && cell.can_write ? 'All Access' : 'Toggle All'}
                                 </button>
