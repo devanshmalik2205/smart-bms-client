@@ -1907,41 +1907,6 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
     const fetchMembers = useCallback(async () => {
         setIsLoading(true);
         setDirectoryError(null);
-    const setActiveModule = useCallback((mod) => {
-        setActiveModuleId(mod?.id || null);
-        if (mod?.id === 'workforce') {
-            const lastTab = localStorage.getItem('last_workforce_tab') || 'Employee Management';
-            setActiveFeature(lastTab);
-        } else if (mod?.id === 'operations') {
-            setActiveFeature('Ticket Management System');
-        } else if (mod?.id === 'knowledge') {
-            setActiveFeature('Knowledge Base');
-        } else if (mod?.id !== 'analytics') {
-            setActiveFeature(null);
-        }
-    }, []);
-
-    const [activeFeature, setActiveFeature]             = useState(() => {
-        if (allowedModules[0]?.id === 'operations') return 'Ticket Management System';
-        if (allowedModules[0]?.id === 'knowledge') return 'Knowledge Base';
-        if (allowedModules[0]?.id === 'workforce') return localStorage.getItem('last_workforce_tab') || 'Employee Management';
-        return null;
-    });
-    
-    const [targetOrgIdForBuilding, setTargetOrgIdForBuilding] = useState(null);
-    const [showNotifications, setShowNotifications]     = useState(false);
-    const [unreadNotifCount, setUnreadNotifCount]       = useState(0);
-    const [unreadMsgCount, setUnreadMsgCount]           = useState(0);
-    const [isMobileMenuOpen, setIsMobileMenuOpen]       = useState(false);
-    
-    const [searchQuery, setSearchQuery]                 = useState('');
-    const [searchResults, setSearchResults]             = useState([]);
-    const [showSearchResults, setShowSearchResults]     = useState(false);
-    const [isMobileSearchOpen, setIsMobileSearchOpen]   = useState(false);
-
-    const notifPollRef = useRef(null);
-
-    const pollNotifCount = useCallback(async () => {
         try {
             const res = await fetch(`${apiUrl}/api/messages/members`, {
                 headers: {
