@@ -254,31 +254,31 @@ export default function PayrollManagement({ isDark, user, permissions }) {
     }
   };
 
-  // Glassmorphism shared classes
+  // Glassmorphism + Neumorphic + Skeuomorphic shared classes
   const glassCard = isDark
-    ? 'bg-slate-900/60 border-slate-800 shadow-xl'
-    : 'bg-white/70 border-slate-200/80 shadow-sm';
+    ? 'bg-gradient-to-b from-slate-900/90 via-slate-900/80 to-slate-950/90 border border-slate-700/60 shadow-[0_12px_30px_-10px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.12)]'
+    : 'bg-gradient-to-b from-white/95 via-white/85 to-slate-50/90 border border-slate-200/90 shadow-[0_12px_30px_-10px_rgba(148,163,184,0.25),inset_0_1px_1px_rgba(255,255,255,1)]';
 
   const glassInput = isDark
-    ? 'bg-slate-800/60 border-slate-600/50 text-white placeholder-slate-500 focus:border-rose-400 focus:ring-1 focus:ring-rose-400/20'
-    : 'bg-white/70 border-slate-200/80 text-slate-900 placeholder-slate-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20';
+    ? 'bg-slate-950/90 border border-slate-700/80 text-white placeholder-slate-500 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)] focus:border-rose-400 focus:ring-2 focus:ring-rose-400/20 font-medium text-sm'
+    : 'bg-slate-100/90 border border-slate-300/90 text-slate-900 placeholder-slate-400 shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 font-medium text-sm';
 
   return (
     <div className="space-y-6">
-      {/* ── Bento KPI Dashboard — Glassmorphism ───────────────────────────── */}
+      {/* ── Bento KPI Dashboard — Skeuomorphic + Bauhaus + Glassmorphism ───────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Outflow Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-rose-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'Total YTD Net' : 'Est. Outflow'}
             </span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-rose-500/10 text-rose-400' : 'bg-rose-50 text-rose-600'}`}><Banknote className="h-4 w-4" /></div>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-rose-500/10 border-rose-500/20 text-rose-400' : 'bg-rose-50 border-rose-200/60 text-rose-600'}`}><Banknote className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.totalOutflow)}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
-              {isEmp ? 'Cumulative earnings' : 'Total net'}
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.totalOutflow)}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>
+              {isEmp ? 'Cumulative earnings' : 'Total net payroll'}
             </span>
           </div>
         </div>
@@ -286,51 +286,51 @@ export default function PayrollManagement({ isDark, user, permissions }) {
         {/* Disbursed Records Card */}
         <div
           onClick={() => setStatusFilter(statusFilter === 'disbursed' ? 'all' : 'disbursed')}
-          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${glassCard} ${statusFilter === 'disbursed' ? 'ring-2 ring-emerald-500 border-emerald-500/50' : ''}`}
+          className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer border-l-[5px] border-l-emerald-500 ${glassCard} ${statusFilter === 'disbursed' ? 'ring-2 ring-emerald-500 border-emerald-500/50 shadow-emerald-500/10' : ''}`}
           style={{ backdropFilter: 'blur(20px)' }}
         >
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'Slips Received' : 'Processed slips'}
             </span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}><TrendingUp className="h-4 w-4" /></div>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200/60 text-emerald-600'}`}><TrendingUp className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.totalCount}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{kpiStats.totalCount}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
               {isEmp ? 'Months recorded' : 'Staff members'}
             </span>
           </div>
         </div>
 
         {/* Average Pay Card */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-blue-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'Your Avg Net' : 'Average Net'}
             </span>
-            <div className={`p-2 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}><Users className="h-4 w-4" /></div>
+            <div className={`p-2.5 rounded-xl shadow-inner border ${isDark ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-200/60 text-blue-600'}`}><Users className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className={`text-3xl font-extrabold tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.avgPay)}</span>
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmtCurr(kpiStats.avgPay)}</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isEmp ? 'Monthly average' : 'Per employee'}
             </span>
           </div>
         </div>
 
         {/* Total Deductions Card (`Bug #90`) */}
-        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 ${isDark ? 'bg-rose-950/20 border-rose-500/30 shadow-lg shadow-rose-950/30' : 'bg-rose-50/70 border-rose-200/80 shadow-sm'}`} style={{ backdropFilter: 'blur(20px)' }}>
+        <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-amber-500 ${isDark ? 'bg-gradient-to-b from-rose-950/40 via-slate-900/90 to-slate-950/90 border-rose-500/40 shadow-[0_12px_30px_-10px_rgba(244,63,94,0.3),inset_0_1px_1px_rgba(255,255,255,0.1)]' : 'bg-gradient-to-b from-rose-50/90 via-white/95 to-slate-50/90 border-rose-200/90 shadow-[0_12px_30px_-10px_rgba(244,63,94,0.15),inset_0_1px_1px_rgba(255,255,255,1)]'}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-[0.15em] text-rose-600 dark:text-rose-400">
               {isEmp ? 'Total Deducted' : 'Total Deductions'}
             </span>
-            <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20"><AlertTriangle className="h-4 w-4" /></div>
+            <div className="p-2.5 rounded-xl shadow-inner border bg-rose-500/10 text-rose-500 border-rose-500/30"><AlertTriangle className="h-4 w-4 stroke-[2.5]" /></div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight font-mono text-rose-600 dark:text-rose-400">{fmtCurr(kpiStats.totalDeductions, '-₹')}</span>
+          <div className="mt-3.5 flex flex-col gap-1">
+            <span className="text-3xl sm:text-4xl font-black tracking-tight font-mono whitespace-nowrap text-rose-600 dark:text-rose-400">{fmtCurr(kpiStats.totalDeductions, '-₹')}</span>
             <span className="text-xs font-semibold text-rose-500/90 dark:text-rose-400/90">
-              {isEmp ? 'Taxes & withholdings' : 'Total deductions'}
+              {isEmp ? 'Taxes & withholdings' : 'All employee withholdings'}
             </span>
           </div>
         </div>
@@ -338,42 +338,55 @@ export default function PayrollManagement({ isDark, user, permissions }) {
 
       <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
         <div className="px-6 pt-5 pb-4 sm:px-8 relative z-10">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className={`p-2.5 rounded-xl shrink-0 transition-transform duration-300 hover:scale-110 ${isDark
-                ? 'bg-gradient-to-br from-rose-500/20 to-pink-500/10 border border-rose-500/20 shadow-lg shadow-rose-500/10'
-                : 'bg-gradient-to-br from-rose-100/80 to-pink-100/50 border border-rose-200/50 shadow-lg shadow-rose-200/30'
-                }`}>
-                <Banknote className="h-5 w-5 text-rose-500" />
+          <div className="flex flex-col gap-4">
+            {/* Top row: Title and Primary Action Button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+              <div className="flex items-start gap-4">
+                <div className={`p-3 rounded-2xl shrink-0 transition-transform duration-300 hover:scale-105 shadow-inner border ${isDark
+                  ? 'bg-gradient-to-br from-rose-500/20 to-pink-500/10 border-rose-500/30 shadow-[0_4px_12px_rgba(244,63,94,0.2)]'
+                  : 'bg-gradient-to-br from-rose-100/90 to-pink-100/60 border-rose-200 shadow-[0_4px_12px_rgba(244,63,94,0.15)]'
+                  }`}>
+                  <Banknote className="h-6 w-6 text-rose-500 stroke-[2.2]" />
+                </div>
+                <div>
+                  <h1 className={`text-2xl sm:text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Payslips' : 'Payroll Management'}</h1>
+                  <p className={`mt-0.5 text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    {isEmp ? 'View your monthly payslips, bonuses, and net payouts.' : canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify.'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{isEmp ? 'My Payslips' : 'Payroll Management'}</h1>
-                <p className={`mt-0.5 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  {isEmp ? 'View your monthly payslips, bonuses, and net payouts.' : canW ? 'Process monthly payroll, review bonuses, and track net payouts.' : 'View payroll records. Only HR can process or modify.'}
-                </p>
-              </div>
+
+              {canW && (
+                <button onClick={handleAdd}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white px-5 py-2.5 text-sm font-bold tracking-tight shadow-[0_4px_12px_rgba(244,63,94,0.4),inset_0_1px_1px_rgba(255,255,255,0.35)] hover:shadow-[0_6px_20px_rgba(244,63,94,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)] transition-all shrink-0 self-start sm:self-auto">
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
+                  Run Payroll
+                </button>
+              )}
             </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap w-full sm:w-auto justify-end">
+
+            {/* Bottom row: Filter Toolbar */}
+            <div className="flex items-center gap-3 flex-wrap w-full pt-1">
               {/* Search filter */}
               {!isEmp && (
-                <div className="relative w-full sm:w-auto">
+                <div className="relative w-full sm:w-auto min-w-[180px] flex-1 sm:flex-initial">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search employee…"
                     value={searchFilter}
                     onChange={(e) => setSearchFilter(e.target.value)}
-                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full sm:w-44 backdrop-blur-sm ${glassInput}`}
+                    className={`pl-9 pr-4 py-2 rounded-xl border text-sm outline-none transition-all w-full backdrop-blur-sm ${glassInput}`}
                   />
                 </div>
               )}
               {/* Month filter */}
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial min-w-[130px]">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
                   value={monthFilter}
                   onChange={(e) => setMonthFilter(e.target.value)}
-                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                 >
                   <option value="all">All Months</option>
                   {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -384,12 +397,12 @@ export default function PayrollManagement({ isDark, user, permissions }) {
               </div>
               {/* Department filter (`Bug #81`) */}
               {!isEmp && (
-                <div className="relative">
+                <div className="relative flex-1 sm:flex-initial min-w-[150px]">
                   <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                   <select
                     value={departmentFilter}
                     onChange={(e) => setDepartmentFilter(e.target.value)}
-                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                    className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                   >
                     <option value="all">All Departments</option>
                     {availableDepartments.map((d) => (
@@ -404,12 +417,12 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                 </div>
               )}
               {/* Status filter (`Bug #86`) */}
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial min-w-[140px]">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none ${glassInput}`}
+                  className={`pl-9 pr-8 py-2 rounded-xl border text-sm outline-none transition-all backdrop-blur-sm cursor-pointer appearance-none w-full ${glassInput}`}
                 >
                   <option value="all">All Status</option>
                   <option value="pending">Pending</option>
@@ -423,16 +436,9 @@ export default function PayrollManagement({ isDark, user, permissions }) {
               {(searchFilter || monthFilter !== 'all' || departmentFilter !== 'all' || statusFilter !== 'all') && (
                 <button
                   onClick={() => { setSearchFilter(''); setMonthFilter('all'); setDepartmentFilter('all'); setStatusFilter('all'); }}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 ${isDark ? 'border-slate-700 hover:bg-slate-800 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'}`}
                 >
                   Reset Filters
-                </button>
-              )}
-              {canW && (
-                <button onClick={handleAdd}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white px-4 py-2 text-sm font-semibold shadow-lg shadow-rose-500/25 transition-all hover:shadow-rose-500/40 hover:scale-[1.02] active:scale-95 shrink-0">
-                  <Plus className="h-4 w-4" />
-                  Run Payroll
                 </button>
               )}
             </div>
@@ -460,18 +466,18 @@ export default function PayrollManagement({ isDark, user, permissions }) {
           )}
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y text-left text-sm">
-              <thead className={`border-b text-xs font-semibold uppercase tracking-wide ${isDark
-                  ? 'bg-slate-800/30 border-slate-700/40 text-slate-400'
-                  : 'bg-slate-50/50 border-slate-200/60 text-slate-500'
+              <thead className={`border-b-2 font-mono text-[11px] font-bold uppercase tracking-widest ${isDark
+                  ? 'bg-gradient-to-r from-slate-900 via-slate-900/90 to-slate-900 border-slate-700/80 text-slate-300 shadow-inner'
+                  : 'bg-gradient-to-r from-slate-100 via-slate-50 to-slate-100 border-slate-300 text-slate-700 shadow-inner'
                 }`} style={{ backdropFilter: 'blur(10px)' }}>
                 <tr>
-                  <th className="px-6 py-3.5">Employee</th>
-                  <th className="px-6 py-3.5">Month</th>
-                  <th className="px-6 py-3.5">Basic</th>
-                  <th className="px-6 py-3.5">Bonus</th>
-                  <th className="px-6 py-3.5">Deductions</th>
-                  <th className="px-6 py-3.5">Net Pay</th>
-                  <th className="px-6 py-3.5">Actions</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Employee</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Month</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Basic</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Bonus</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Deductions</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">Net Pay</th>
+                  <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className={`divide-y ${isDark ? 'divide-slate-700/30 text-slate-100' : 'divide-slate-100/60 text-slate-900'
@@ -494,9 +500,9 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                     const rId = row.payroll_id;
                     const empName = row.employee_name || `Employee #${row.employee_id}`;
                     return (
-                      <tr key={rId} className={`transition-all duration-200 ${isDark ? 'hover:bg-slate-800/30' : 'hover:bg-white/40'
+                      <tr key={rId} className={`transition-all duration-200 group ${isDark ? 'hover:bg-slate-800/60 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]' : 'hover:bg-white hover:shadow-[0_2px_8px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,1)]'
                         }`}>
-                        <td className="px-6 py-3.5">
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             <div className="h-9 w-9 rounded-full bg-gradient-to-br from-rose-400 to-pink-600 flex items-center justify-center text-white text-xs font-bold uppercase shrink-0 shadow-md shadow-rose-500/20">
                               {String(empName)[0]}
@@ -507,22 +513,22 @@ export default function PayrollManagement({ isDark, user, permissions }) {
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-3.5">
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
                           <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
                             {row.month}
                           </span>
                         </td>
-                        <td className={`px-6 py-3.5 text-sm font-mono font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{fmtCurr(row.basic_salary)}</td>
-                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400">{fmtCurr(row.bonus, '+₹')}</td>
-                        <td className="px-6 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400">{fmtCurr(row.deductions, '-₹')}</td>
-                        <td className="px-6 py-3.5">
+                        <td className={`px-4 sm:px-5 py-3.5 text-sm font-mono font-semibold whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{fmtCurr(row.basic_salary)}</td>
+                        <td className="px-4 sm:px-5 py-3.5 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{fmtCurr(row.bonus, '+₹')}</td>
+                        <td className="px-4 sm:px-5 py-3.5 text-sm font-mono font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">{fmtCurr(row.deductions, '-₹')}</td>
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
                           <span className={`inline-flex items-center px-3 py-1 rounded-xl font-mono text-sm font-bold border shadow-sm ${isDark ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
                             }`}>
                             {fmtCurr(row.net_pay || row.net_salary)}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
+                        <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap text-right">
+                          <div className="flex items-center justify-end gap-2">
                             <button onClick={() => setPreviewItem(row)}
                               className={`p-1.5 rounded-lg transition-all duration-200 hover:scale-110 ${isDark ? 'text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10' : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'}`} title="View Payslip">
                               <Banknote className="h-4 w-4" />

@@ -1907,6 +1907,41 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
     const fetchMembers = useCallback(async () => {
         setIsLoading(true);
         setDirectoryError(null);
+    const setActiveModule = useCallback((mod) => {
+        setActiveModuleId(mod?.id || null);
+        if (mod?.id === 'workforce') {
+            const lastTab = localStorage.getItem('last_workforce_tab') || 'Employee Management';
+            setActiveFeature(lastTab);
+        } else if (mod?.id === 'operations') {
+            setActiveFeature('Ticket Management System');
+        } else if (mod?.id === 'knowledge') {
+            setActiveFeature('Knowledge Base');
+        } else if (mod?.id !== 'analytics') {
+            setActiveFeature(null);
+        }
+    }, []);
+
+    const [activeFeature, setActiveFeature]             = useState(() => {
+        if (allowedModules[0]?.id === 'operations') return 'Ticket Management System';
+        if (allowedModules[0]?.id === 'knowledge') return 'Knowledge Base';
+        if (allowedModules[0]?.id === 'workforce') return localStorage.getItem('last_workforce_tab') || 'Employee Management';
+        return null;
+    });
+    
+    const [targetOrgIdForBuilding, setTargetOrgIdForBuilding] = useState(null);
+    const [showNotifications, setShowNotifications]     = useState(false);
+    const [unreadNotifCount, setUnreadNotifCount]       = useState(0);
+    const [unreadMsgCount, setUnreadMsgCount]           = useState(0);
+    const [isMobileMenuOpen, setIsMobileMenuOpen]       = useState(false);
+    
+    const [searchQuery, setSearchQuery]                 = useState('');
+    const [searchResults, setSearchResults]             = useState([]);
+    const [showSearchResults, setShowSearchResults]     = useState(false);
+    const [isMobileSearchOpen, setIsMobileSearchOpen]   = useState(false);
+
+    const notifPollRef = useRef(null);
+
+    const pollNotifCount = useCallback(async () => {
         try {
             const res = await fetch(`${apiUrl}/api/messages/members`, {
                 headers: {
@@ -2002,6 +2037,35 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
             const res = await fetch(
                 `${apiUrl}/api/messages?chatWith=${chatUser.id}`,
                 { headers: { 'x-user-id': String(currentUserId || 6) } }
+    const renderFeature = () => {
+        if (activeModule?.id === 'workforce' && !activeFeature) {
+            const lastTab = localStorage.getItem('last_workforce_tab') || 'Employee Management';
+            return <WorkforceManagementView initialFeature={lastTab} user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUpdateUser={onUpdateUser} />;
+        }
+        switch (activeFeature) {
+            case 'Organization Management':          return <OrganizationManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
+            case 'Building Management':              return <BuildingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
+            case 'Employee Management':
+            case 'Role-Based Access Control (RBAC)':
+            case 'Attendance Management':
+            case 'Leave Management':
+            case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature || localStorage.getItem('last_workforce_tab') || 'Employee Management'} user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUpdateUser={onUpdateUser} />;
+            case 'Smart Parking Management':         return <SmartParkingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Parking Utilization Analytics':    return <ParkingUtilizationAnalytics onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Messaging System':                 return <MessagingSystem user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
+            case 'Notification Center':              return <NotificationCenter user={effectiveUser} isDark={isDark} onClose={handleBackFromFeature} onUnreadCountChange={setUnreadNotifCount} fullPage={true} />;
+            case 'Knowledge Base':                   return <KnowledgeBase user={effectiveUser} isDark={isDark} />;
+            case 'Asset Management':                 return <AssetManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Organization Galaxy':              return <OrganizationGalaxy user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onMessageUser={(targetUser) => { window.messagingTargetUser = targetUser; setActiveFeature('Messaging System'); }} />;
+            case 'Utility Consumption Monitoring':   return <UtilityConsumptionMonitoring user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
+            case 'Ticket Management System':         return <TicketManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
+            default: return (
+                <div className="text-center py-20 animate-in fade-in duration-500">
+                    <Wrench className={`mx-auto h-12 w-12 mb-4 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
+                    <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeFeature}</h3>
+                    <p className={`mt-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>This feature is currently under development.</p>
+                    <button onClick={handleBackFromFeature} className="mt-4 text-blue-500 hover:underline font-semibold">Go Back</button>
+                </div>
             );
             if (!res.ok) return;
             const data = await res.json();
@@ -2144,6 +2208,19 @@ const MessagingSystem = ({ user, onBack, isDark, onUnreadCountChange }) => {
         }
         setShowMentionDropdown(false);
     };
+                        {activeFeature || activeModule?.id === 'workforce' ? renderFeature() : (
+                            <div className="space-y-4 sm:space-y-6 w-full min-w-0">
+                                <div className={`flex items-center gap-3 sm:gap-4 pb-2 border-b w-full min-w-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                                    <div className={`p-2.5 sm:p-3 rounded-2xl ${activeModule.color} text-white shadow-lg shrink-0`}>
+                                        <activeModule.icon className="h-6 w-6 sm:h-8 sm:w-8" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className={`text-lg sm:text-2xl font-extrabold tracking-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeModule.title}</h3>
+                                        <p className={`text-xs sm:text-sm mt-0.5 sm:mt-1 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                            Select a module below to manage your operations
+                                        </p>
+                                    </div>
+                                </div>
 
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">

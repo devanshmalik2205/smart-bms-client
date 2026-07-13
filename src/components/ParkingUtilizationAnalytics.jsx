@@ -117,23 +117,12 @@ const employeeVisitorData = [
    <div className="space-y-6">
 
      <div>
-       <button
-         onClick={onBack}
-         className={`text-sm mb-3 ${
-           isDark
-             ? "text-slate-400 hover:text-white"
-             : "text-slate-500 hover:text-slate-900"
-         }`}
-       >
-         ← Back to Modules
-       </button>
-
        <h2
          className={`text-2xl font-bold ${
            isDark ? "text-white" : "text-slate-900"
          }`}
        >
-         Parking Utilization Analytics
+         Analytics
        </h2>
      </div>
 
