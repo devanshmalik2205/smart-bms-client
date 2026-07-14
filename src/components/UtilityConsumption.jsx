@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
     Zap, Droplets, Flame, Leaf, Wind, DollarSign, 
     ArrowUpRight, ArrowDownRight, Activity, Building2, 
     AlertTriangle, CheckCircle2, TrendingUp, Info, 
-    Plus, X, Loader2, Calendar
+    Plus, X, Loader2, Calendar, ChevronLeft
 } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
@@ -162,6 +162,27 @@ export default function UtilityConsumptionMonitoring({ user, onBack, isDark }) {
     const isPA = user?.roleCode === 'PA';
     const canViewCost = ['PA', 'SA', 'CEO', 'BM', 'FIN', 'MM'].includes(user?.roleCode);
     const isAllBuildings = selectedBuilding === 'all';
+
+    // Handle Browser Back Navigation Safely
+    const onBackRef = useRef(onBack);
+    useEffect(() => {
+        onBackRef.current = onBack;
+    }, [onBack]);
+
+    useEffect(() => {
+        window.history.pushState({ name: 'utility_view' }, '');
+        const handlePopState = () => {
+            if (onBackRef.current) onBackRef.current();
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => {
+            window.removeEventListener('popstate', handlePopState);
+        };
+    }, []);
+
+    const handleBackClick = () => {
+        window.history.back();
+    };
 
     const fetchUtilities = async () => {
         try {
@@ -381,6 +402,9 @@ export default function UtilityConsumptionMonitoring({ user, onBack, isDark }) {
                 {/* Sticky Context Header - Flawless Top Alignment & Matched UI Element Heights */}
                 <div className={`sticky top-0 z-40 px-6 py-5 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-4 backdrop-blur-xl transition-colors duration-300 shadow-sm ${isDark ? 'bg-[#0B121E]/95 border-slate-800' : 'bg-white/95 border-slate-200'}`}>
                     <div>
+                        <button onClick={handleBackClick} className={`text-sm flex items-center mb-2 transition-colors group ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+                            <ChevronLeft className="h-4 w-4 mr-1 transition-transform group-hover:-translate-x-1" /> Back to Modules
+                        </button>
                         <h1 className="text-2xl sm:text-3xl font-black flex items-center gap-3 tracking-tight">
                             <Activity className="text-indigo-500" size={28} /> Utility Intelligence
                         </h1>

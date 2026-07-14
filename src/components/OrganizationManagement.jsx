@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   ChevronRight, Loader2, Search, Plus, Edit2, Trash2, X, 
-  MapPin, Phone, Mail, Building, Network, ArrowLeft, BarChart2
+  MapPin, Phone, Mail, Building, Network, ArrowLeft, BarChart2, ChevronLeft
 } from 'lucide-react';
 
 export default function OrganizationManagement({ user, onBack, isDark, onNavigateToBuilding }) {
@@ -29,6 +29,27 @@ export default function OrganizationManagement({ user, onBack, isDark, onNavigat
     'Content-Type': 'application/json',
     'x-user-role': user?.roleCode || '',
     'x-org-id': user?.orgId || ''
+  };
+
+  // Handle Browser Back Navigation Safely
+  const onBackRef = useRef(onBack);
+  useEffect(() => {
+      onBackRef.current = onBack;
+  }, [onBack]);
+
+  useEffect(() => {
+      window.history.pushState({ name: 'org_management_view' }, '');
+      const handlePopState = () => {
+          if (onBackRef.current) onBackRef.current();
+      };
+      window.addEventListener('popstate', handlePopState);
+      return () => {
+          window.removeEventListener('popstate', handlePopState);
+      };
+  }, []);
+
+  const handleBackClick = () => {
+      window.history.back();
   };
 
   // --- DATA FETCHING ---
@@ -208,8 +229,8 @@ export default function OrganizationManagement({ user, onBack, isDark, onNavigat
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <button onClick={onBack} className={`text-sm flex items-center mb-2 transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back to Modules
+          <button onClick={handleBackClick} className={`text-sm flex items-center mb-2 transition-colors group ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+            <ChevronLeft className="h-4 w-4 mr-1 transition-transform group-hover:-translate-x-1" /> Back to Modules
           </button>
           <h2 className={`text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Organization Hierarchy</h2>
           <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Manage organizational profiles and their attached branch networks.</p>

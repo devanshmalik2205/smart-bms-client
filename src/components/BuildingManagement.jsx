@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
     MapPin, Building2, Layers, Users, Thermometer, 
@@ -6,7 +6,7 @@ import {
     Search, Server, Network, Loader2, Briefcase, Code, 
     Calculator, Wrench, Headset, Home, DoorOpen,
     ArrowRight, AlertCircle, Calendar as CalendarIcon,
-    Monitor, Wifi, Clock, Lock, QrCode, ScanLine, Printer, Download, X
+    Monitor, Wifi, Clock, Lock, QrCode, ScanLine, Printer, Download, X, ChevronLeft
 } from 'lucide-react';
 
 const getDepartmentIcon = (name) => {
@@ -258,7 +258,7 @@ const DepartmentCard = ({ department, index, isDark }) => {
     );
 };
 
-export default function BuildingManagement({ user, targetOrgId, isDark }) {
+export default function BuildingManagement({ user, targetOrgId, isDark, onBack }) {
     const [branches, setBranches] = useState([]);
     const [activeBranchId, setActiveBranchId] = useState(null);
     
@@ -304,6 +304,27 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
         'x-org-id': String(activeOrgId), 
         'Content-Type': 'application/json'
     }), [user, activeOrgId]);
+
+    // Handle Browser Back Navigation Safely
+    const onBackRef = useRef(onBack);
+    useEffect(() => {
+        onBackRef.current = onBack;
+    }, [onBack]);
+
+    useEffect(() => {
+        window.history.pushState({ name: 'building_view' }, '');
+        const handlePopState = () => {
+            if (onBackRef.current) onBackRef.current();
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => {
+            window.removeEventListener('popstate', handlePopState);
+        };
+    }, []);
+
+    const handleBackClick = () => {
+        window.history.back();
+    };
 
     useEffect(() => {
         const fetchBranches = async () => {
@@ -649,6 +670,9 @@ export default function BuildingManagement({ user, targetOrgId, isDark }) {
                 <div className="mb-6 sm:mb-10">
                     <div className="mb-6 sm:mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                         <div>
+                            <button onClick={handleBackClick} className={`text-sm flex items-center mb-2 transition-colors group ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+                                <ChevronLeft className="h-4 w-4 mr-1 transition-transform group-hover:-translate-x-1" /> Back to Modules
+                            </button>
                             <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-2 sm:mb-3 flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
                                 <Activity className="w-6 h-6 sm:w-10 sm:h-10 lg:w-12 lg:h-12 mr-3 sm:mr-4 text-indigo-500 shrink-0" /> 
                                 Operations Center
