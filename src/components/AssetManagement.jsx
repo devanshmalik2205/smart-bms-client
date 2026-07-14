@@ -3,7 +3,7 @@ import {
     Box, Activity, Wrench, PackageX, Users, 
     Layers, ArrowRight, Download, Plus,
     Loader2, Cpu, Laptop, ShieldCheck, Database,
-    ScanLine, X, Search, UserCircle, QrCode, AlertCircle
+    ScanLine, X, Search, UserCircle, QrCode, AlertCircle, ChevronLeft
 } from 'lucide-react';
 
 // --- Genuine Code-128 Barcode Generator ---
@@ -120,6 +120,27 @@ export default function AssetManagement({ user, onBack, isDark }) {
     
     const directoryRef = useRef(null);
     const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+
+    // Handle Browser Back Navigation Safely
+    const onBackRef = useRef(onBack);
+    useEffect(() => {
+        onBackRef.current = onBack;
+    }, [onBack]);
+
+    useEffect(() => {
+        window.history.pushState({ name: 'asset_view' }, '');
+        const handlePopState = () => {
+            if (onBackRef.current) onBackRef.current();
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => {
+            window.removeEventListener('popstate', handlePopState);
+        };
+    }, []);
+
+    const handleBackClick = () => {
+        window.history.back();
+    };
 
     const fetchDashboardData = async () => {
         try {
@@ -335,6 +356,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
             {/* Header & Primary Actions */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
                 <div>
+                    <button onClick={handleBackClick} className={`text-sm flex items-center mb-2 transition-colors group ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+                        <ChevronLeft className="h-4 w-4 mr-1 transition-transform group-hover:-translate-x-1" /> Back to Modules
+                    </button>
                     <h1 className="text-3xl font-black tracking-tight flex items-center gap-3">
                         Asset Intelligence
                         <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest ${isDark ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-700'}`}>
