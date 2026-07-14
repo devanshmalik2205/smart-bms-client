@@ -5,7 +5,7 @@ import {
     Mail, Phone, Laptop, ShieldCheck, 
     X, Server, MonitorSmartphone, Key, Building2, MapPin, 
     Layers, Globe, Users, Command, MessageSquare,
-    Plus, Minus, UnfoldVertical, FoldVertical, Database
+    Plus, Minus, UnfoldVertical, FoldVertical, Database, ChevronLeft
 } from 'lucide-react';
 
 const formatCurrency = (val) => {
@@ -109,6 +109,27 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const isSA = user?.roleCode === 'SA' || user?.roleCode === 'CEO';
     const isEmp = user && !isPA && !isSA;
     const canViewPayroll = isPA || isSA || user?.roleCode === 'HR';
+
+    // Handle Browser Back Navigation Safely
+    const onBackRef = useRef(onBack);
+    useEffect(() => {
+        onBackRef.current = onBack;
+    }, [onBack]);
+
+    useEffect(() => {
+        window.history.pushState({ name: 'galaxy_view' }, '');
+        const handlePopState = () => {
+            if (onBackRef.current) onBackRef.current();
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => {
+            window.removeEventListener('popstate', handlePopState);
+        };
+    }, []);
+
+    const handleBackClick = () => {
+        window.history.back();
+    };
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth < 640);
@@ -362,22 +383,15 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const handleMessageClick = (e) => {
         e.stopPropagation();
         if (onMessageUser && selectedNode) {
-            // Replicate the EXACT format that the QuickMessagesWidget (Contacts) uses.
-            // By directly assigning window.messagingTargetUser and supplying a robust 
-            // object structure, we avoid screen blanking / crash issues when switching components.
             const targetUser = {
-                ...selectedNode, // Preserve all original API node data just in case
+                ...selectedNode, 
                 id: selectedNode.employee_id || selectedNode.id,
                 name: selectedNode.name || `${selectedNode.first_name || ''} ${selectedNode.last_name || ''}`.trim() || 'User',
                 role: selectedNode.designation || selectedNode.role,
                 department: selectedNode.department_name || selectedNode.department
             };
             
-            // Apply straight to the global messaging target variable first to ensure 
-            // it's ready when the active feature updates
             window.messagingTargetUser = targetUser;
-            
-            // Execute the standard navigation handler
             onMessageUser(targetUser);
         }
     };
@@ -393,8 +407,8 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
             {/* Overlay UI: Header */}
             <div className="absolute top-6 left-6 z-30 pointer-events-none">
                 <div className="pointer-events-auto">
-                    <button onClick={onBack} className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors mb-4 px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <ArrowLeft size={16} /> Dashboard
+                    <button onClick={handleBackClick} className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors mb-4 px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 shadow-sm group">
+                        <ChevronLeft size={16} className="transition-transform group-hover:-translate-x-1" /> Dashboard
                     </button>
                     <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-3 drop-shadow-md">
                         <Command className="text-indigo-500" size={32}/>

@@ -631,17 +631,22 @@ export default function AssetManagement({ user, onBack, isDark }) {
 
             {/* 2. Add Asset Modal */}
             {showAddModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-                    <div className={`w-full max-w-2xl p-8 rounded-[2rem] shadow-2xl relative my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
-                        <button onClick={() => setShowAddModal(false)} className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
-                            <X className="w-5 h-5" />
-                        </button>
-                        
-                        <h2 className="text-2xl font-black mb-1">Register New Asset</h2>
-                        <p className={`text-sm mb-8 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Enter equipment details and generate a physical tag identity.</p>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
+                    <div className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl sm:rounded-[2rem] shadow-2xl relative my-4 sm:my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
+                        {/* Sticky Header */}
+                        <div className={`flex items-center justify-between p-5 sm:p-8 pb-4 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                            <div>
+                                <h2 className="text-xl sm:text-2xl font-black mb-1">Register New Asset</h2>
+                                <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Enter equipment details and generate a physical tag identity.</p>
+                            </div>
+                            <button onClick={() => setShowAddModal(false)} className={`p-2 rounded-full transition-colors shrink-0 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
 
-                        <form onSubmit={handleAddAsset} className="space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Scrollable Form Content */}
+                        <form onSubmit={handleAddAsset} className="p-5 sm:p-8 pt-4 overflow-y-auto flex-1 space-y-6 scrollbar-thin">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                 
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold uppercase tracking-wider opacity-70">Asset Name / Model *</label>
