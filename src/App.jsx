@@ -1222,7 +1222,7 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
                      </div>
                      <div className={`space-y-0.5 ${is1x1 ? 'p-1 rounded' : 'p-1.5 sm:p-2 rounded-lg'} border w-full min-w-0 transition-colors ${isDark ? 'bg-slate-800/50 border-slate-700/50' : 'bg-slate-50 border-slate-100'}`}>
                          <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-xs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Code:</strong> <span className="truncate">{roomData.room_code}</span></p>
-                         <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-xs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Capacity:</strong> <span className="truncate">{roomData.capacity} pax</span></p>
+                         <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:textxs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Capacity:</strong> <span className="truncate">{roomData.capacity} pax</span></p>
                          {roomData.isBooked && (
                              <p className={`${is1x1 ? 'text-[8px]' : 'text-[9px] sm:text-xs mt-1 pt-1'} border-t truncate w-full ${isDark ? 'border-slate-700 text-rose-300' : 'border-slate-200 text-rose-700'}`}>
                                  <strong className={is1x1 ? 'inline' : 'block mb-0.5'}>Rsv:</strong> {roomData.bookingDetails?.purpose || 'Meeting'}
@@ -2417,6 +2417,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
     const [activeFeature, setActiveFeature]             = useState(() => {
         if (allowedModules[0]?.id === 'operations') return 'Ticket Management System';
         if (allowedModules[0]?.id === 'knowledge') return 'Knowledge Base';
+        if (allowedModules[0]?.id === 'parking') return 'Smart Parking Management';
         return null;
     });
     
@@ -2510,6 +2511,8 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
             setActiveFeature(lastTab);
         } else if (module.id === 'communication') {
             setActiveFeature('Messaging System'); 
+        } else if (module.id === 'parking') {
+            setActiveFeature('Smart Parking Management');
         } else {
             setActiveFeature(null); 
         }
