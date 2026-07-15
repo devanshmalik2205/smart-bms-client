@@ -1238,12 +1238,12 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
                                  onChange={e => setBookingPurpose(e.target.value)}
                                  onClick={e => e.stopPropagation()}
                                  placeholder="Purpose"
-                                 className={`w-full ${is1x1 ? 'text-[9px] p-1 rounded-sm' : 'text-[10px] sm:text-xs p-1.5 sm:p-2 rounded'} border focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-600' : 'bg-white border-slate-300 text-slate-800 placeholder-slate-400'}`}
+                                 className={`w-full ${is1x1 ? 'text-xs p-1.5 rounded-md' : 'text-xs sm:text-sm p-2 rounded-lg'} border focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-600' : 'bg-white border-slate-300 text-slate-800 placeholder-slate-400'}`}
                              />
                              <button 
                                  onClick={handleQuickBook}
                                  disabled={isBookingLoading}
-                                 className={`w-full ${is1x1 ? 'py-1 text-[8px] rounded-sm' : 'py-1.5 sm:py-2 rounded text-[10px]'} font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 flex items-center justify-center ${isDark ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-indigo-500 hover:bg-indigo-600 text-white shadow-sm'} disabled:opacity-50`}
+                                 className={`w-full ${is1x1 ? 'py-1.5 text-[10px] rounded-md' : 'py-2 sm:py-2.5 rounded-lg text-xs'} font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 flex items-center justify-center ${isDark ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-indigo-500 hover:bg-indigo-600 text-white shadow-sm'} disabled:opacity-50`}
                              >
                                  {isBookingLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1.5" /> : null}
                                  {isBookingLoading ? 'Wait...' : 'Book'}
@@ -1252,18 +1252,18 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
                      )}
 
                      {bookingMessage && (
-                         <div className={`mt-1 p-1 rounded text-[8px] sm:text-[9px] text-center font-bold animate-in fade-in truncate ${bookingMessage.type === 'success' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-600 dark:text-rose-400'}`}>
+                         <div className={`mt-1.5 p-1.5 rounded-md text-[10px] sm:text-xs text-center font-bold animate-in fade-in truncate ${bookingMessage.type === 'success' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-600 dark:text-rose-400'}`}>
                              {bookingMessage.text}
                          </div>
                      )}
 
-                     <button onClick={(e) => { e.stopPropagation(); setRoomData(null); setScanId(''); setBookingMessage(null); }} className={`${is1x1 ? 'mt-1 py-1 text-[8px] rounded-sm' : 'mt-2 py-1.5 sm:py-2 rounded-lg text-[10px]'} w-full font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Scan Another</button>
+                     <button onClick={(e) => { e.stopPropagation(); setRoomData(null); setScanId(''); setBookingMessage(null); }} className={`${is1x1 ? 'mt-1.5 py-1.5 text-[10px] rounded-md' : 'mt-2 py-2 sm:py-2.5 rounded-lg text-xs'} w-full font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Scan Another</button>
                  </div>
              ) : (
                  <div className="flex flex-col items-center justify-center h-full w-full group min-h-0 animate-in fade-in">
-                    <button onClick={(e) => { e.stopPropagation(); setIsScanning(true); }} className={`relative cursor-pointer focus:outline-none outline-none group mt-auto ${is1x1 ? 'mb-1 sm:mb-2' : 'mb-2 sm:mb-4'}`}>
-                        <div className={`rounded-full border-2 border-dashed transition-all duration-300 ease-out group-hover:scale-110 group-hover:border-solid ${is1x1 ? 'p-2 sm:p-3' : 'p-3 sm:p-4'} ${isDark ? 'border-indigo-500/50 bg-indigo-500/10 text-indigo-400 group-hover:bg-indigo-500/30 group-hover:border-indigo-500' : 'border-indigo-300 bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 group-hover:border-indigo-400 shadow-sm'}`}>
-                            <QrCode className={`${is1x1 ? 'w-5 h-5 sm:w-6 sm:h-6' : 'w-6 h-6 sm:w-9 sm:h-9'}`} />
+                    <button onClick={(e) => { e.stopPropagation(); setIsScanning(true); }} className={`relative cursor-pointer focus:outline-none outline-none group mt-auto ${is1x1 ? 'mb-2 sm:mb-3' : 'mb-3 sm:mb-5'}`}>
+                        <div className={`rounded-full border-2 border-dashed transition-all duration-300 ease-out group-hover:scale-110 group-hover:border-solid ${is1x1 ? 'p-3 sm:p-4' : 'p-4 sm:p-5'} ${isDark ? 'border-indigo-500/50 bg-indigo-500/10 text-indigo-400 group-hover:bg-indigo-500/30 group-hover:border-indigo-500' : 'border-indigo-300 bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 group-hover:border-indigo-400 shadow-sm'}`}>
+                            <QrCode className={`${is1x1 ? 'w-6 h-6 sm:w-8 sm:h-8' : 'w-8 h-8 sm:w-10 sm:h-10'}`} />
                         </div>
                         {loading && <div className="absolute top-0 left-0 w-full h-0.5 bg-indigo-500 shadow-[0_0_8px_#6366f1] animate-[cubeUp_1.5s_ease-in-out_infinite]" />}
                     </button>
@@ -1274,12 +1274,12 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
                             placeholder="Room ID/Code..." 
                             value={scanId}
                             onChange={e => setScanId(e.target.value)}
-                            className={`w-full text-center border-b outline-none bg-transparent transition-colors ${is1x1 ? 'text-[9px] sm:text-[10px] pb-0.5 mb-0.5' : 'text-[10px] sm:text-xs pb-1 mb-1 sm:mb-2'} ${isDark ? 'border-slate-700 text-white focus:border-indigo-500 placeholder-slate-600' : 'border-slate-300 text-slate-800 focus:border-indigo-600 placeholder-slate-400'}`} 
+                            className={`w-full text-center border-b outline-none bg-transparent transition-colors ${is1x1 ? 'text-xs pb-1 mb-1' : 'text-sm pb-1.5 mb-1.5 sm:mb-2'} ${isDark ? 'border-slate-700 text-white focus:border-indigo-500 placeholder-slate-600' : 'border-slate-300 text-slate-800 focus:border-indigo-600 placeholder-slate-400'}`} 
                         />
-                        <div className={`${is1x1 ? 'h-2 mb-0.5' : 'h-3 sm:h-4 mb-1'} flex items-center justify-center`}>
-                            {error && <span className={`text-[8px] sm:text-[10px] text-rose-500 block text-center animate-in fade-in truncate`}>{error}</span>}
+                        <div className={`${is1x1 ? 'h-3 mb-1' : 'h-4 mb-1.5'} flex items-center justify-center`}>
+                            {error && <span className={`text-[10px] sm:text-xs text-rose-500 block text-center animate-in fade-in truncate`}>{error}</span>}
                         </div>
-                        <button type="submit" disabled={loading || !scanId} className={`w-full rounded-lg font-bold shadow-sm uppercase tracking-wider transition-all duration-200 active:scale-95 ${is1x1 ? 'py-1 text-[8px] sm:text-[9px]' : 'py-1.5 sm:py-2 text-[10px] sm:text-xs'} ${isDark ? 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/40' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'} disabled:opacity-50 disabled:active:scale-100`}>
+                        <button type="submit" disabled={loading || !scanId} className={`w-full rounded-lg font-bold shadow-sm uppercase tracking-wider transition-all duration-200 active:scale-95 ${is1x1 ? 'py-1.5 text-[10px]' : 'py-2 sm:py-2.5 text-xs'} ${isDark ? 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/40' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'} disabled:opacity-50 disabled:active:scale-100`}>
                             {loading ? 'Lookup...' : 'Lookup'}
                         </button>
                     </form>
@@ -1349,25 +1349,25 @@ const ActiveDeptsWidget = ({ isDark, widgetData }) => {
 
     return (
         <div className="flex flex-col h-full w-full justify-between overflow-hidden animate-in fade-in duration-500">
-            <div className={`flex flex-col ${is1x1 ? 'gap-1 mb-1' : 'gap-1.5 sm:gap-2 mb-2 sm:mb-3'} shrink-0 w-full`}>
-                <div className={`flex ${is1x1 ? 'gap-1' : 'gap-1.5 sm:gap-2'} w-full`}>
-                    <select onClick={e => e.stopPropagation()} value={selOrg} onChange={e => setSelOrg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] transition-colors ${is1x1 ? 'p-0.5 rounded-sm' : 'p-1 sm:p-1.5 rounded-md'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
+            <div className={`flex flex-col ${is1x1 ? 'gap-1.5 mb-1.5' : 'gap-2 sm:gap-3 mb-2 sm:mb-3'} shrink-0 w-full`}>
+                <div className={`flex ${is1x1 ? 'gap-1.5' : 'gap-2 sm:gap-3'} w-full`}>
+                    <select onClick={e => e.stopPropagation()} value={selOrg} onChange={e => setSelOrg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-xs sm:text-sm transition-colors ${is1x1 ? 'p-1 rounded-md' : 'p-1.5 sm:p-2 rounded-lg'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
                         {orgs.length === 0 ? <option value="">No Orgs</option> : orgs.map(o => <option key={o.organisation_id} value={o.organisation_id}>{o.organisation_name}</option>)}
                     </select>
-                    <select onClick={e => e.stopPropagation()} value={selBldg} onChange={e => setSelBldg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-[9px] sm:text-[10px] transition-colors ${is1x1 ? 'p-0.5 rounded-sm' : 'p-1 sm:p-1.5 rounded-md'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
+                    <select onClick={e => e.stopPropagation()} value={selBldg} onChange={e => setSelBldg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-xs sm:text-sm transition-colors ${is1x1 ? 'p-1 rounded-md' : 'p-1.5 sm:p-2 rounded-lg'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
                          {buildings.length === 0 ? <option value="">No Bldgs</option> : buildings.map(b => <option key={b.building_id} value={b.building_id}>{b.building_name}</option>)}
                     </select>
                 </div>
-                <select onClick={e => e.stopPropagation()} value={selFlr} onChange={e => setSelFlr(e.target.value)} className={`w-full min-w-0 text-[9px] sm:text-[10px] transition-colors ${is1x1 ? 'p-0.5 rounded-sm' : 'p-1 sm:p-1.5 rounded-md'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
+                <select onClick={e => e.stopPropagation()} value={selFlr} onChange={e => setSelFlr(e.target.value)} className={`w-full min-w-0 text-xs sm:text-sm transition-colors ${is1x1 ? 'p-1 rounded-md' : 'p-1.5 sm:p-2 rounded-lg'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
                      {floors.length === 0 ? <option value="">No Floors</option> : floors.map(f => <option key={f.id || f.floor_id} value={f.id || f.floor_id}>{f.name || f.short_name}</option>)}
                 </select>
             </div>
-            <div className={`flex items-center justify-between rounded-xl border mt-auto w-full flex-1 min-h-0 transition-all duration-300 hover:scale-[1.02] hover:shadow-md ${is1x1 ? 'p-1.5' : 'p-2.5 sm:p-4'} ${isDark ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
+            <div className={`flex items-center justify-between rounded-xl border mt-auto w-full flex-1 min-h-0 transition-all duration-300 hover:scale-[1.02] hover:shadow-md ${is1x1 ? 'p-2' : 'p-3 sm:p-4'} ${isDark ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
                 <div className="min-w-0 flex-1 mr-1 flex flex-col justify-center">
-                    <p className={`font-bold uppercase tracking-wider truncate ${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-[10px]'} ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Active Departments</p>
-                    {!is1x1 && <p className={`text-[8px] sm:text-[9px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deployed filtering</p>}
+                    <p className={`font-bold uppercase tracking-wider truncate ${is1x1 ? 'text-[9px] sm:text-[10px]' : 'text-[10px] sm:text-xs'} ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Active Departments</p>
+                    {!is1x1 && <p className={`text-[9px] sm:text-[10px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deployed filtering</p>}
                 </div>
-                <h2 className={`${is1x1 ? 'text-lg sm:text-2xl' : 'text-xl sm:text-3xl lg:text-4xl'} font-black shrink-0 ${isDark ? 'text-white' : 'text-slate-900'}`}>{depts}</h2>
+                <h2 className={`${is1x1 ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl lg:text-4xl'} font-black shrink-0 ${isDark ? 'text-white' : 'text-slate-900'}`}>{depts}</h2>
             </div>
         </div>
     );
@@ -1465,13 +1465,13 @@ const UtilityTrendWidget = ({ isDark, widgetData }) => {
 
     return (
         <div className="flex flex-col h-full w-full justify-between overflow-hidden animate-in fade-in duration-500">
-            <div className={`flex justify-between items-center shrink-0 ${is1x1 ? 'mb-1 gap-1' : 'mb-2 gap-2'} w-full min-w-0`}>
-                <select onClick={e => e.stopPropagation()} value={metric} onChange={e => setMetric(e.target.value)} className={`text-[9px] sm:text-[10px] font-bold rounded-lg border transition-colors outline-none cursor-pointer flex-1 min-w-0 truncate ${is1x1 ? 'p-0.5' : 'p-1 sm:p-1.5'} ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
+            <div className={`flex justify-between items-center shrink-0 ${is1x1 ? 'mb-1.5 gap-1.5' : 'mb-2 sm:mb-3 gap-2'} w-full min-w-0`}>
+                <select onClick={e => e.stopPropagation()} value={metric} onChange={e => setMetric(e.target.value)} className={`text-xs sm:text-sm font-bold rounded-lg border transition-colors outline-none cursor-pointer flex-1 min-w-0 truncate ${is1x1 ? 'p-1.5' : 'p-2'} ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
                     <option value="electricity_kwh">Electricity (kWh)</option>
                     <option value="water_kl">Water (kL)</option>
                     <option value="gas_m3">Gas (m³)</option>
                 </select>
-                <span className={`text-[8px] sm:text-[10px] font-black rounded-md uppercase tracking-wider shrink-0 ${is1x1 ? 'px-1 py-0.5' : 'px-1.5 sm:px-2 py-1'} ${percentChange > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
+                <span className={`text-[10px] sm:text-xs font-black rounded-lg uppercase tracking-wider shrink-0 ${is1x1 ? 'px-1.5 py-1' : 'px-2 py-1.5'} ${percentChange > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}>
                     {percentChange > 0 ? '+' : ''}{percentChange}% {!is1x1 && <span className="hidden sm:inline">vs last</span>}
                 </span>
             </div>
@@ -1530,8 +1530,10 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [openResizeMenuId, setOpenResizeMenuId] = useState(null);
     const [widgetToRemove, setWidgetToRemove] = useState(null);
-    const [dragOverWidgetId, setDragOverWidgetId] = useState(null);
     const [draggedWidgetId, setDraggedWidgetId] = useState(null);
+    
+    const gridRef = useRef(null);
+    const dragStateRef = useRef({});
     
     const allowedWidgets = useMemo(() => {
         return AVAILABLE_WIDGETS.filter(w => w.roles.includes(user.roleCode));
@@ -1594,46 +1596,149 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     const handleDragStart = (e, id) => {
         setDraggedWidgetId(id);
         e.dataTransfer.effectAllowed = 'move';
+        dragStateRef.current = { id, lastSwapTime: Date.now() };
+        // Delay opacity so browser copies the opaque element for HTML5 ghost
         setTimeout(() => {
             const el = document.getElementById(`widget-${id}`);
-            if(el) el.classList.add('opacity-40', 'scale-[0.98]');
+            if(el) el.classList.add('opacity-30');
         }, 0);
     };
     
     const handleDragEnd = (e) => {
         setDraggedWidgetId(null);
-        setDragOverWidgetId(null);
+        dragStateRef.current = {};
         setTimeout(() => {
-            if(e.target) e.target.classList.remove('opacity-40', 'scale-[0.98]');
+            if(e.target) e.target.classList.remove('opacity-30');
         }, 0);
     };
     
     const handleDragOver = (e, targetId) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
-        if (dragOverWidgetId !== targetId) {
-            setDragOverWidgetId(targetId);
+        
+        // Immediate visual swapping logic for seamless desktop Drag & Drop
+        if (draggedWidgetId && targetId !== draggedWidgetId) {
+             const now = Date.now();
+             if (!dragStateRef.current.lastSwapTime || now - dragStateRef.current.lastSwapTime > 100) {
+                 setPinnedWidgets(prev => {
+                    const fromIdx = prev.findIndex(w => w.id === draggedWidgetId);
+                    const toIdx = prev.findIndex(w => w.id === targetId);
+                    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
+                    
+                    const newArr = [...prev];
+                    const [moved] = newArr.splice(fromIdx, 1);
+                    newArr.splice(toIdx, 0, moved);
+                    return newArr;
+                });
+                dragStateRef.current.lastSwapTime = now;
+             }
         }
     };
 
-    const handleDragLeave = () => {
-        setDragOverWidgetId(null);
-    };
-    
     const handleDrop = (e, targetId) => {
         e.preventDefault();
-        setDragOverWidgetId(null);
-        if (!draggedWidgetId || draggedWidgetId === targetId) return;
-        
-        setPinnedWidgets(prev => {
-            const newArr = [...prev];
-            const fromIdx = newArr.findIndex(w => w.id === draggedWidgetId);
-            const toIdx = newArr.findIndex(w => w.id === targetId);
-            const [movedItem] = newArr.splice(fromIdx, 1);
-            newArr.splice(toIdx, 0, movedItem);
-            return newArr;
-        });
+        // The array has already been rearranged continuously in handleDragOver!
     };
+    
+    const handleTouchStart = (e, id) => {
+        if (dragStateRef.current.clone) return;
+        const touch = e.touches[0];
+        const target = document.getElementById(`widget-${id}`);
+        if (!target) return;
+
+        // Clone the widget for a "Native" mobile dragging ghost element
+        const rect = target.getBoundingClientRect();
+        const clone = target.cloneNode(true);
+        clone.id = `clone-${id}`;
+        clone.style.position = 'fixed';
+        clone.style.top = `${rect.top}px`;
+        clone.style.left = `${rect.left}px`;
+        clone.style.width = `${rect.width}px`;
+        clone.style.height = `${rect.height}px`;
+        clone.style.zIndex = '99999';
+        clone.style.opacity = '0.9';
+        clone.style.boxShadow = '0 25px 50px -12px rgba(0, 0, 0, 0.5)';
+        clone.style.transform = 'scale(1.05)';
+        clone.style.transition = 'none'; 
+        clone.style.pointerEvents = 'none'; // Essential so touch events hit elements underneath
+        
+        document.body.appendChild(clone);
+        dragStateRef.current = {
+            id: id,
+            clone: clone,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            origTop: rect.top,
+            origLeft: rect.left,
+            lastSwapTime: Date.now()
+        };
+
+        setDraggedWidgetId(id);
+    };
+
+    useEffect(() => {
+        const handleTouchMoveGlobal = (e) => {
+            const state = dragStateRef.current;
+            if (!state.clone) return;
+
+            e.preventDefault(); // Stop mobile window bounce while dragging
+            const touch = e.touches[0];
+            const dx = touch.clientX - state.startX;
+            const dy = touch.clientY - state.startY;
+
+            // Instantly move ghost clone
+            state.clone.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.05)`;
+
+            const now = Date.now();
+            if (!state.lastSwapTime || now - state.lastSwapTime > 100) {
+                const elemUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+                const widgetContainer = elemUnder?.closest('.widget-container');
+                
+                if (widgetContainer) {
+                    const targetId = widgetContainer.getAttribute('data-widget-id');
+                    if (targetId && targetId !== state.id) {
+                        setPinnedWidgets(prev => {
+                            const fromIdx = prev.findIndex(w => w.id === state.id);
+                            const toIdx = prev.findIndex(w => w.id === targetId);
+                            if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
+                            
+                            const newArr = [...prev];
+                            const [moved] = newArr.splice(fromIdx, 1);
+                            newArr.splice(toIdx, 0, moved);
+                            return newArr;
+                        });
+                        state.lastSwapTime = now;
+                    }
+                }
+            }
+        };
+
+        const handleTouchEndGlobal = () => {
+            const state = dragStateRef.current;
+            if (state.clone) {
+                state.clone.style.transform = `scale(1)`;
+                state.clone.style.opacity = '0';
+                state.clone.style.transition = 'all 0.2s ease-out';
+                const node = state.clone;
+                setTimeout(() => {
+                    if (node && node.parentNode) node.parentNode.removeChild(node);
+                }, 200);
+            }
+            dragStateRef.current = {};
+            setDraggedWidgetId(null);
+        };
+
+        // Needs passive: false to explicitly prevent default mobile scroll while dragging
+        document.addEventListener('touchmove', handleTouchMoveGlobal, { passive: false });
+        document.addEventListener('touchend', handleTouchEndGlobal);
+        document.addEventListener('touchcancel', handleTouchEndGlobal);
+
+        return () => {
+            document.removeEventListener('touchmove', handleTouchMoveGlobal);
+            document.removeEventListener('touchend', handleTouchEndGlobal);
+            document.removeEventListener('touchcancel', handleTouchEndGlobal);
+        };
+    }, []);
 
     const categories = ['All', ...new Set(allowedWidgets.map(w => w.category))];
 
@@ -1663,16 +1768,16 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                     <button onClick={() => setIsPanelOpen(true)} className="mt-3 text-sm text-blue-500 font-bold hover:text-blue-400 transition-colors hover:underline">Pin widgets to get started</button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 grid-flow-row-dense items-start">
+                <div ref={gridRef} className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 grid-flow-row-dense items-start relative">
                     {pinnedWidgets.map((w) => {
                         const wDef = allowedWidgets.find(aw => aw.id === w.id);
                         if (!wDef) return null;
                         
                         const colSpanClasses = {
                             1: 'col-span-1',
-                            2: 'col-span-1 sm:col-span-2',
-                            3: 'col-span-1 sm:col-span-2 lg:col-span-3',
-                            4: 'col-span-1 sm:col-span-2 lg:col-span-4',
+                            2: 'col-span-2',
+                            3: 'col-span-2 md:col-span-3',
+                            4: 'col-span-2 md:col-span-4',
                         };
                         const spanClass = colSpanClasses[w.cols] || colSpanClasses[1];
                         
@@ -1681,28 +1786,31 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                         else if (w.rows === 3) rowClass = 'row-span-3 h-[564px] sm:h-[588px]';
                         else if (w.rows === 2) rowClass = 'row-span-2 h-[372px] sm:h-[384px]';
 
-                        const isDragOver = dragOverWidgetId === w.id;
+                        const isBeingDragged = draggedWidgetId === w.id;
 
                         return (
                             <div 
                                 id={`widget-${w.id}`}
+                                data-widget-id={w.id}
                                 key={w.id} 
                                 draggable
                                 onDragStart={(e) => handleDragStart(e, w.id)}
                                 onDragEnd={handleDragEnd}
                                 onDragOver={(e) => handleDragOver(e, w.id)}
-                                onDragLeave={handleDragLeave}
                                 onDrop={(e) => handleDrop(e, w.id)}
                                 onClick={() => onNavigate && onNavigate(wDef.targetFeature)}
-                                className={`rounded-[1.25rem] sm:rounded-2xl border transition-all duration-300 ease-out flex flex-col group shadow-sm hover:shadow-xl hover:-translate-y-1 relative min-w-0 ${openResizeMenuId === w.id ? 'z-50 scale-[1.02] shadow-2xl ring-2 ring-indigo-500/50' : 'z-10 cursor-pointer'} ${isDragOver ? 'ring-4 ring-indigo-500 scale-[1.02] z-40 opacity-90' : ''} ${isDark ? 'bg-[#0B121E] border-slate-800/80 hover:border-indigo-500/50' : 'bg-white border-slate-200 hover:border-indigo-300'} ${spanClass} ${rowClass}`}
+                                className={`widget-container rounded-[1.25rem] sm:rounded-2xl border transition-all duration-300 ease-out flex flex-col group relative min-w-0 cursor-pointer ${openResizeMenuId === w.id ? 'z-50 scale-[1.02] shadow-2xl ring-2 ring-indigo-500/50' : 'z-10 shadow-sm hover:shadow-xl hover:-translate-y-1'} ${isBeingDragged ? 'opacity-20 scale-95 border-dashed ring-2 ring-indigo-500 shadow-xl' : ''} ${isDark ? 'bg-[#0B121E] border-slate-800/80 hover:border-indigo-500/50' : 'bg-white border-slate-200 hover:border-indigo-300'} ${spanClass} ${rowClass}`}
                             >
                                 <div className={`p-2.5 sm:p-3 rounded-t-[1.25rem] sm:rounded-t-2xl border-b flex justify-between items-center transition-colors relative z-50 w-full min-w-0 ${isDark ? 'border-slate-800 bg-slate-900/40 group-hover:bg-slate-800/40' : 'border-slate-100 bg-slate-50 group-hover:bg-slate-100'}`}>
                                     <div className="flex items-center gap-1.5 sm:gap-2 px-1 min-w-0 flex-1">
-                                        <div className={`p-1 -ml-1 rounded cursor-grab active:cursor-grabbing hover:bg-slate-500/20 transition-colors ${isDark ? 'text-slate-500 hover:text-indigo-400' : 'text-slate-400 hover:text-indigo-600'}`}>
-                                            <GripHorizontal size={14} />
+                                        <div 
+                                            className={`p-1.5 -ml-1.5 sm:p-1 sm:-ml-1 rounded cursor-grab active:cursor-grabbing hover:bg-slate-500/20 transition-colors ${isDark ? 'text-slate-500 hover:text-indigo-400' : 'text-slate-400 hover:text-indigo-600'}`}
+                                            onTouchStart={(e) => handleTouchStart(e, w.id)}
+                                        >
+                                            <GripHorizontal size={14} className="sm:w-[14px] sm:h-[14px] w-4 h-4" />
                                         </div>
                                         <span 
-                                            className={`font-semibold text-[10px] sm:text-xs tracking-wide uppercase hover:text-indigo-500 cursor-pointer transition-colors truncate w-full flex-1 ${isDark ? 'text-slate-300 hover:text-indigo-400' : 'text-slate-700'}`}
+                                            className={`font-semibold text-[11px] sm:text-xs tracking-wide uppercase hover:text-indigo-500 cursor-pointer transition-colors truncate w-full flex-1 ${isDark ? 'text-slate-300 hover:text-indigo-400' : 'text-slate-700'}`}
                                             onClick={(e) => { e.stopPropagation(); if (onNavigate) onNavigate(wDef.targetFeature); }}
                                             title="Open Feature"
                                         >
