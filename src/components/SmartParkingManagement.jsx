@@ -41,12 +41,13 @@ export default function SmartParkingManagement({ onBack, isDark }) {
   });
 
 
-  const [formData, setFormData] = useState({
-    parking_zone_id: '',
-    slot_number: '',
-    slot_type: 'standard',
-    status: 'available'
-  });
+ const [formData, setFormData] = useState({
+   parking_zone_id: '',
+   slot_number: '',
+   slot_type: 'standard',
+   vehicle_category: '4_wheeler',
+   status: 'available'
+ });
   const fetchSlots = async () => {
     try {
      const response = await fetch(
@@ -131,21 +132,23 @@ const openModal = (slot = null) => {
   if (slot) {
     setEditingSlot(slot);
 
-    setFormData({
-      parking_zone_id: slot.parking_zone_id,
-      slot_number: slot.slot_number,
-      slot_type: slot.slot_type,
-      status: slot.status
-    });
+   setFormData({
+     parking_zone_id: slot.parking_zone_id,
+     slot_number: slot.slot_number,
+     slot_type: slot.slot_type,
+     vehicle_category: slot.vehicle_category,
+     status: slot.status
+   });
   } else {
     setEditingSlot(null);
 
-    setFormData({
-      parking_zone_id: '',
-      slot_number: '',
-      slot_type: 'standard',
-      status: 'available'
-    });
+   setFormData({
+     parking_zone_id: '',
+     slot_number: '',
+     slot_type: 'standard',
+     vehicle_category: '4_wheeler',
+     status: 'available'
+   });
   }
 
   setIsModalOpen(true);
@@ -446,6 +449,7 @@ useEffect(() => {
               <th className="px-6 py-4">Slot Number</th>
               <th className="px-6 py-4">Zone</th>
               <th className="px-6 py-4">Type</th>
+              <th className="px-6 py-4">Vehicle Category</th>
               <th className="px-6 py-4">Status</th>
               <th className="px-6 py-4">Actions</th>
             </tr>
@@ -474,11 +478,15 @@ useEffect(() => {
                   Zone {slot.parking_zone_id}
                 </td>
 
-                <td className="px-6 py-4 capitalize">
-                  {slot.slot_type}
-                </td>
+               <td className="px-6 py-4 capitalize">
+                 {slot.slot_type}
+               </td>
 
-                <td className="px-6 py-4">
+               <td className="px-6 py-4 capitalize">
+                 {slot.vehicle_category?.replace("_", " ")}
+               </td>
+
+               <td className="px-6 py-4">
                   <span className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(slot.status)}`}>
                     {slot.status}
                   </span>
@@ -687,6 +695,17 @@ useEffect(() => {
                 <option value="standard">Standard</option>
                 <option value="handicap">Handicap</option>
                 <option value="reserved">Reserved</option>
+              </select>
+
+              <select
+                name="vehicle_category"
+                value={formData.vehicle_category}
+                onChange={handleInputChange}
+                className="w-full border rounded-lg px-3 py-2"
+              >
+                <option value="2_wheeler">2 Wheeler</option>
+                <option value="4_wheeler">4 Wheeler</option>
+                <option value="heavy_vehicle">Heavy Vehicle</option>
               </select>
 
               <select
