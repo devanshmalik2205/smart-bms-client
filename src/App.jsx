@@ -1,3 +1,5 @@
+App.jsx
+
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import apiClient from './services/apiClient';
 import { fetchWorkforcePermissions, hasWorkforceAccess, subscribeToWorkforcePermissions } from './config/workforceConfig';
@@ -6,8 +8,8 @@ import {
     Building2, ShieldCheck, CarFront, Users, Wrench,
     MessageSquare, BarChart3, LogOut, LayoutDashboard,
     ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle,
-    ShieldOff, Menu, X, QrCode, Database, Laptop, Activity, MoveHorizontal, 
-    GripHorizontal, Plus, Layers, BookOpen, ChevronLeft, Bold, Smile, 
+    ShieldOff, Menu, X, QrCode, Database, Laptop, Activity, MoveHorizontal,
+    GripHorizontal, Plus, Layers, BookOpen, ChevronLeft, Bold, Smile,
     AtSign, Send, User, AlertCircle, RefreshCw, Bot, Sparkles, ChevronDown, ChevronUp, FileJson, FileText, Table, Terminal, Download
 } from 'lucide-react';
 
@@ -229,7 +231,7 @@ const FormattedMessage = ({ text }) => {
         <div className="space-y-1">
             {lines.map((line, i) => {
                 if (line.trim() === '') return <div key={i} className="h-1.5" />;
-                
+
                 let keyCounter = 0;
                 const parts = line.split(/(\*\*.*?\*\*)/g);
                 const renderedParts = parts.map(part => {
@@ -325,7 +327,7 @@ const SmartBMSAssistant = ({ user, isDark }) => {
                     const res = await apiClient.get('/api/tickets', { headers });
                     const critical = (res.data || []).filter(t => String(t.priority).toLowerCase() === 'high' && t.status !== 'resolved');
                     if (critical.length === 0) return "✅ **Great news!**\nThere are no critical pending tickets at the moment. Your facility is operating smoothly.";
-                    
+
                     let text = `🚨 **Critical Maintenance Alerts**\nI found **${critical.length}** high-priority ticket(s) requiring immediate attention:\n\n`;
                     critical.slice(0, 3).forEach(t => {
                         text += `• **[TCK-${t.ticket_id}] ${t.title}**\n  Status: *${t.status}* | Assignee: *${t.assignee_first ? t.assignee_first + ' ' + t.assignee_last : 'Unassigned'}*\n`;
@@ -427,11 +429,11 @@ const SmartBMSAssistant = ({ user, isDark }) => {
                     const res = await apiClient.get('/api/payroll', { headers });
                     const payrolls = res.data || [];
                     if(payrolls.length === 0) return "💰 **Payroll Overview**\nNo payroll data found.";
-                    
-                    const currentMonth = payrolls[0].month; 
+
+                    const currentMonth = payrolls[0].month;
                     const currentPayrolls = payrolls.filter(p => p.month === currentMonth);
                     const totalNet = currentPayrolls.reduce((sum, p) => sum + parseFloat(String(p.net_salary).replace(/[^0-9.-]+/g,"")), 0);
-                    
+
                     let text = `💰 **Payroll Overview (${currentMonth})**\n\n• **Processed:** ${currentPayrolls.length} employees\n• **Total Net Payout:** ₹${totalNet.toLocaleString('en-IN')}\n\n`;
                     text += `💡 *Insight:* Ensure all departmental budgets account for these recent disbursements.`;
                     return text;
@@ -448,7 +450,7 @@ const SmartBMSAssistant = ({ user, isDark }) => {
                         .filter(b => new Date(b.start_time) <= now && new Date(b.end_time) >= now && b.status !== 'cancelled')
                         .map(b => String(b.room_id));
                     const available = rooms.filter(r => !activeRoomIds.includes(String(r.room_id)));
-                    
+
                     let text = `🏢 **Available Rooms (Real-time)**\nOut of ${rooms.length} total rooms, **${available.length}** are currently free.\n\n`;
                     available.slice(0, 5).forEach(r => {
                         text += `• **${r.room_name || r.room_code}** (Cap: ${r.capacity} pax)\n`;
@@ -468,13 +470,13 @@ const SmartBMSAssistant = ({ user, isDark }) => {
 
     const handleOptionSelect = async (option) => {
         if (isLoading) return;
-        
+
         const newMessages = [...messages, { role: 'user', text: `Generate report: ${option.label}` }];
         setMessages(newMessages);
         setIsLoading(true);
 
         const minDelay = new Promise(resolve => setTimeout(resolve, 800));
-        
+
         try {
             const [botResponse] = await Promise.all([generateRealInsight(option.id), minDelay]);
             setMessages(prev => [...prev, { role: 'model', text: botResponse, reportTitle: option.label }]);
@@ -500,14 +502,14 @@ const SmartBMSAssistant = ({ user, isDark }) => {
             </button>
 
             {isOpen && (
-                <div 
-                    className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[95] sm:hidden animate-in fade-in duration-300" 
+                <div
+                    className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[95] sm:hidden animate-in fade-in duration-300"
                     onClick={() => setIsOpen(false)}
                 />
             )}
 
             <div className={`fixed top-0 bottom-0 right-0 w-full sm:w-[420px] lg:w-[450px] z-[100] shadow-2xl transform transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'} ${isDark ? 'bg-[#0f172a] border-l border-slate-800' : 'bg-slate-50 border-l border-slate-200'}`}>
-                
+
                 {/* Header */}
                 <div className={`flex items-center justify-between p-4 border-b shrink-0 ${isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'}`}>
                     <div className="flex items-center gap-3">
@@ -519,7 +521,7 @@ const SmartBMSAssistant = ({ user, isDark }) => {
                             <p className={`text-[10px] sm:text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`}>Real-Time Database Query</p>
                         </div>
                     </div>
-                    <button 
+                    <button
                         onClick={() => setIsOpen(false)}
                         className={`p-2 rounded-full transition-all active:scale-90 ${isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'}`}
                     >
@@ -536,8 +538,8 @@ const SmartBMSAssistant = ({ user, isDark }) => {
                                     {msg.role === 'user' ? <User size={14} /> : <Database size={14} />}
                                 </div>
                                 <div className={`p-3 sm:p-4 rounded-2xl shadow-sm w-full ${
-                                    msg.role === 'user' 
-                                        ? 'bg-slate-800 text-white rounded-tr-sm' 
+                                    msg.role === 'user'
+                                        ? 'bg-slate-800 text-white rounded-tr-sm'
                                         : (isDark ? 'bg-slate-800/80 text-slate-200 rounded-tl-sm border border-slate-700/50' : 'bg-white text-slate-800 rounded-tl-sm border border-slate-200')
                                 }`}>
                                     {msg.role === 'user' ? (
@@ -547,8 +549,8 @@ const SmartBMSAssistant = ({ user, isDark }) => {
                                             <FormattedMessage text={msg.text} />
                                             {idx > 0 && (
                                                 <div className="flex justify-end mt-1 border-t pt-2 border-current/10 w-full">
-                                                    <button 
-                                                        onClick={() => handleExport(msg.text, msg.reportTitle || 'Insight')} 
+                                                    <button
+                                                        onClick={() => handleExport(msg.text, msg.reportTitle || 'Insight')}
                                                         className={`text-[10px] flex items-center gap-1 font-bold uppercase tracking-wider transition-all active:scale-95 hover:opacity-70`}
                                                         title="Download Report as Markdown"
                                                     >
@@ -594,14 +596,14 @@ const SmartBMSAssistant = ({ user, isDark }) => {
                                     {cat.options.map(option => {
                                         const Icon = option.icon;
                                         return (
-                                            <button 
+                                            <button
                                                 key={option.id}
                                                 onClick={() => handleOptionSelect(option)}
                                                 disabled={isLoading}
                                                 className={`flex items-center gap-2 text-left p-2 rounded-xl transition-all active:scale-95 disabled:opacity-50 disabled:active:scale-100 border hover:shadow-md ${isDark ? 'bg-slate-800 border-slate-700 hover:border-indigo-500/50 text-slate-200' : 'bg-white border-slate-200 hover:border-indigo-300 text-slate-700'}`}
                                             >
                                                 <div className={`p-1.5 rounded-lg shrink-0 ${option.bg}`}>
-                                                    <Icon size={12} className={option.color} /> 
+                                                    <Icon size={12} className={option.color} />
                                                 </div>
                                                 <span className="text-[9px] sm:text-[10px] font-semibold leading-tight">{option.label}</span>
                                             </button>
@@ -661,9 +663,9 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                 .cube-anim-right { animation: cubeIsoRight 5s ease-in-out infinite; }
                 .cube-anim-left { animation: cubeIsoLeft 5.5s ease-in-out infinite; }
             `}</style>
-            
+
             <div className={`rounded-[2rem] w-full max-w-5xl h-auto min-h-[500px] md:h-[600px] flex flex-col md:flex-row overflow-hidden border relative transition-all duration-500 animate-in zoom-in-95 ${isDark ? 'bg-[#0F1623] shadow-2xl shadow-black/80 border-slate-800' : 'bg-white shadow-2xl shadow-slate-300/50 border-slate-200'}`}>
-                
+
                 <div className={`w-full md:w-5/12 p-8 md:p-12 flex flex-col justify-center relative z-10 transition-colors duration-300 ${isDark ? 'bg-[#0B121E]' : 'bg-white'}`}>
                     <div className="absolute top-6 right-6 md:top-8 md:left-10 md:right-auto">
                         <button type="button" onClick={toggleTheme} className={`p-2 rounded-full border transition-all active:scale-90 ${isDark ? 'border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800' : 'border-slate-300 text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`} aria-label="Toggle Dark Mode">
@@ -675,15 +677,15 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                         <h1 className={`text-2xl md:text-4xl font-extrabold tracking-tight mb-6 md:mb-8 leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                             Sign in to Smart<br/>BMS Dashboard
                         </h1>
-                        
+
                         <form onSubmit={handleLogin} className="space-y-4 md:space-y-5">
                             {error && <div className={`px-4 py-3 rounded-xl text-xs font-medium border animate-in fade-in ${isDark ? 'text-red-400 bg-red-900/20 border-red-800/50' : 'text-red-600 bg-red-50 border-red-100'}`}>{error}</div>}
-                            
+
                             <div className="relative">
                                 <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Email Address</label>
                                 <input type="email" required className={`w-full border-0 border-b focus:ring-0 px-0 py-2 bg-transparent font-medium text-sm transition-colors ${isDark ? 'border-slate-700 focus:border-white text-white placeholder-slate-700' : 'border-slate-300 focus:border-slate-900 text-slate-900 placeholder-slate-300'}`} placeholder="peter.parker@mail.com" value={email} onChange={e => setEmail(e.target.value)} />
                             </div>
-                            
+
                             <div className="relative pt-2">
                                 <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Password</label>
                                 <input type="password" required className={`w-full border-0 border-b focus:ring-0 px-0 py-2 bg-transparent font-medium text-sm transition-colors tracking-widest ${isDark ? 'border-slate-700 focus:border-white text-white placeholder-slate-700' : 'border-slate-300 focus:border-slate-900 text-slate-900 placeholder-slate-300'}`} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} />
@@ -693,7 +695,7 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                                 <input type="checkbox" id="remember" className={`rounded-sm border-slate-600 bg-transparent w-3.5 h-3.5 focus:ring-0 focus:ring-offset-0 cursor-pointer ${isDark ? 'text-white' : 'text-slate-900'}`} />
                                 <label htmlFor="remember" className={`ml-2 text-xs font-medium cursor-pointer ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Remember me</label>
                             </div>
-                            
+
                             <div className="pt-4 md:pt-6">
                                 <button type="submit" disabled={isLoading} className={`w-full md:w-auto px-8 py-2.5 rounded-full text-sm font-bold transition-all duration-200 transform hover:scale-[1.02] active:scale-95 disabled:opacity-70 disabled:hover:scale-100 flex items-center justify-center shadow-lg ${isDark ? 'bg-white text-slate-900 shadow-white/10 hover:bg-slate-200' : 'bg-slate-900 text-white shadow-slate-900/20 hover:bg-black'}`}>
                                     {isLoading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null}
@@ -711,7 +713,7 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                                 <g opacity={isDark ? "0.4" : "0.5"}>
                                     <IsometricCube x={0} y={150} scale={4.5} color="grid" isDark={isDark} />
                                 </g>
-                                
+
                                 <IsometricCube x={0} y={120} color="white" isDark={isDark} />
                                 <IsometricCube x={-40} y={100} color="white" isDark={isDark} />
                                 <IsometricCube x={40} y={100} color="white" isDark={isDark} />
@@ -721,14 +723,14 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                                 <IsometricCube x={120} y={60} color="white" isDark={isDark} />
                                 <IsometricCube x={-160} y={40} color="white" isDark={isDark} />
                                 <IsometricCube x={160} y={40} color="white" isDark={isDark} />
-                                
+
                                 <IsometricCube x={-40} y={55} color="white" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.2s' }} />
                                 <IsometricCube x={40} y={55} color="white" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.2s' }} />
                                 <IsometricCube x={-80} y={30} color="white" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.7s' }} />
                                 <IsometricCube x={80} y={30} color="white" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '1.5s' }} />
                                 <IsometricCube x={-120} y={10} color="white" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.9s' }} />
                                 <IsometricCube x={120} y={10} color="white" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.4s' }} />
-                                
+
                                 <g transform="translate(-150, 160)">
                                     <IsometricCube x={0} y={0} color="green" isDark={isDark} />
                                     <IsometricCube x={-40} y={-20} color="green" isDark={isDark} />
@@ -738,7 +740,7 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                                     <IsometricCube x={-40} y={-65} color="green" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.1s' }} />
                                     <IsometricCube x={-80} y={-85} color="green" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.2s' }} />
                                 </g>
-                                
+
                                 <g transform="translate(150, 140)">
                                     <IsometricCube x={0} y={0} color="maroon" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.3s' }} />
                                     <IsometricCube x={-40} y={20} color="maroon" isDark={isDark} />
@@ -748,26 +750,26 @@ const LoginScreen = ({ onLogin, isDark, toggleTheme }) => {
                                     <IsometricCube x={0} y={-40} color="maroon" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.4s' }} />
                                     <IsometricCube x={40} y={-20} color="maroon" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.5s' }} />
                                 </g>
-                                
+
                                 <g transform="translate(0, -20)">
                                     <IsometricCube x={-80} y={-20} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.5s' }} />
                                     <IsometricCube x={80} y={-20} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.2s' }} />
-                                    
+
                                     <IsometricCube x={-40} y={0} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.1s' }} />
                                     <IsometricCube x={0} y={20} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.5s' }} />
                                     <IsometricCube x={40} y={0} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '0.8s' }} />
-                                    
+
                                     <IsometricCube x={0} y={-40} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.4s' }} />
                                     <IsometricCube x={-40} y={-40} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '1.1s' }} />
                                     <IsometricCube x={40} y={-40} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.6s' }} />
-                                    
+
                                     <IsometricCube x={0} y={-80} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.3s' }} />
                                     <IsometricCube x={-40} y={-80} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '0.7s' }} />
                                     <IsometricCube x={40} y={-80} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.9s' }} />
-                                    
+
                                     <IsometricCube x={0} y={-120} color="orange" isDark={isDark} className="cube-anim-up" style={{ animationDelay: '0.2s' }} />
                                     <IsometricCube x={0} y={-160} color="orange" isDark={isDark} className="cube-anim-down" style={{ animationDelay: '1.7s' }} />
-                                    
+
                                     <IsometricCube x={-120} y={-60} color="orange" isDark={isDark} className="cube-anim-left" style={{ animationDelay: '0.3s' }} />
                                     <IsometricCube x={120} y={-100} color="orange" isDark={isDark} className="cube-anim-right" style={{ animationDelay: '1.1s' }} />
                                 </g>
@@ -915,7 +917,7 @@ const OrgStatsWidget = ({ isDark, widgetData }) => {
     const cols = widgetData?.cols || 3;
     const rows = widgetData?.rows || 1;
     const is1x1 = cols === 1 && rows === 1;
-    
+
     useEffect(() => {
         Promise.all([
             apiClient.get('/api/organizations').catch(() => ({ data: [] })),
@@ -931,8 +933,8 @@ const OrgStatsWidget = ({ isDark, widgetData }) => {
         });
     }, []);
 
-    const gridCols = cols === 1 
-        ? (rows === 1 ? 'grid-cols-1 grid-rows-3' : 'grid-cols-1 grid-rows-3') 
+    const gridCols = cols === 1
+        ? (rows === 1 ? 'grid-cols-1 grid-rows-3' : 'grid-cols-1 grid-rows-3')
         : cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
 
     return (
@@ -989,7 +991,7 @@ const QuickMessagesWidget = ({ isDark, user, widgetData, onNavigate }) => {
 
     useEffect(() => {
         fetchDirectory();
-        const interval = setInterval(fetchDirectory, 3000); 
+        const interval = setInterval(fetchDirectory, 3000);
         return () => clearInterval(interval);
     }, [fetchDirectory]);
 
@@ -1081,7 +1083,7 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
     const [bookingPurpose, setBookingPurpose] = useState('Quick Sync');
     const [isBookingLoading, setIsBookingLoading] = useState(false);
     const [bookingMessage, setBookingMessage] = useState(null);
-    
+
     const cols = widgetData?.cols || 1;
     const rows = widgetData?.rows || 2;
     const is1x1 = cols === 1 && rows === 1;
@@ -1146,22 +1148,22 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
         setError('');
         try {
             const [roomsRes, bookingsRes] = await Promise.all([
-                 apiClient.get('/api/rooms'),
-                 apiClient.get('/api/bookings')
+                apiClient.get('/api/rooms'),
+                apiClient.get('/api/bookings')
             ]);
             const rooms = roomsRes.data || [];
             const bookings = bookingsRes.data || [];
             const room = rooms.find(r => String(r.room_id) === idToFetch || String(r.room_code).toLowerCase() === idToFetch.toLowerCase());
-            
+
             if (!room) {
                 setError('Room not found');
                 setRoomData(null);
             } else {
                 const now = new Date();
-                const activeBooking = bookings.find(b => 
-                    String(b.room_id) === String(room.room_id) && 
-                    new Date(b.start_time) <= now && 
-                    new Date(b.end_time) >= now && 
+                const activeBooking = bookings.find(b =>
+                    String(b.room_id) === String(room.room_id) &&
+                    new Date(b.start_time) <= now &&
+                    new Date(b.end_time) >= now &&
                     b.status !== 'cancelled'
                 );
                 setRoomData({
@@ -1207,75 +1209,75 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
             setIsBookingLoading(false);
         }
     };
-    
+
     return (
-         <div className="flex flex-col h-full overflow-hidden relative">
-             {isScanning ? (
-                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black rounded-xl overflow-hidden animate-in zoom-in-95" onClick={e => e.stopPropagation()}>
-                     <div id="widget-qr-reader" className="w-full h-full max-h-[220px]" />
-                     <button onClick={(e) => { e.stopPropagation(); setIsScanning(false); }} className="absolute top-2 right-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-black/80"><X size={16}/></button>
-                 </div>
-             ) : roomData ? (
-                 <div className="flex-1 flex flex-col justify-center animate-in fade-in zoom-in-95 h-full w-full min-h-0">
-                     <div className={`flex justify-between items-start ${is1x1 ? 'mb-1' : 'mb-2'} w-full min-w-0`}>
+        <div className="flex flex-col h-full overflow-hidden relative">
+            {isScanning ? (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black rounded-xl overflow-hidden animate-in zoom-in-95" onClick={e => e.stopPropagation()}>
+                    <div id="widget-qr-reader" className="w-full h-full max-h-[220px]" />
+                    <button onClick={(e) => { e.stopPropagation(); setIsScanning(false); }} className="absolute top-2 right-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-black/80"><X size={16}/></button>
+                </div>
+            ) : roomData ? (
+                <div className="flex-1 flex flex-col justify-center animate-in fade-in zoom-in-95 h-full w-full min-h-0">
+                    <div className={`flex justify-between items-start ${is1x1 ? 'mb-1' : 'mb-2'} w-full min-w-0`}>
                         <h4 className={`font-bold ${is1x1 ? 'text-[10px] sm:text-xs' : 'text-sm sm:text-lg'} truncate flex-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>{roomData.room_name || roomData.room_code}</h4>
                         <span className={`text-[7px] sm:text-[9px] ${is1x1 ? 'px-1 py-0.5' : 'px-1.5 py-0.5'} rounded font-bold uppercase tracking-wider shrink-0 ml-2 flex items-center ${roomData.isBooked ? 'bg-rose-500/20 text-rose-500' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'}`}>{roomData.isBooked ? 'Booked' : 'Available'}</span>
-                     </div>
-                     <div className={`space-y-0.5 ${is1x1 ? 'p-1 rounded' : 'p-1.5 sm:p-2 rounded-lg'} border w-full min-w-0 transition-colors ${isDark ? 'bg-slate-800/50 border-slate-700/50' : 'bg-slate-50 border-slate-100'}`}>
-                         <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-xs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Code:</strong> <span className="truncate">{roomData.room_code}</span></p>
-                         <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:textxs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Capacity:</strong> <span className="truncate">{roomData.capacity} pax</span></p>
-                         {roomData.isBooked && (
-                             <p className={`${is1x1 ? 'text-[8px]' : 'text-[9px] sm:text-xs mt-1 pt-1'} border-t truncate w-full ${isDark ? 'border-slate-700 text-rose-300' : 'border-slate-200 text-rose-700'}`}>
-                                 <strong className={is1x1 ? 'inline' : 'block mb-0.5'}>Rsv:</strong> {roomData.bookingDetails?.purpose || 'Meeting'}
-                             </p>
-                         )}
-                     </div>
+                    </div>
+                    <div className={`space-y-0.5 ${is1x1 ? 'p-1 rounded' : 'p-1.5 sm:p-2 rounded-lg'} border w-full min-w-0 transition-colors ${isDark ? 'bg-slate-800/50 border-slate-700/50' : 'bg-slate-50 border-slate-100'}`}>
+                        <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-xs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Code:</strong> <span className="truncate">{roomData.room_code}</span></p>
+                        <p className={`${is1x1 ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:textxs'} flex justify-between min-w-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}><strong className={`truncate mr-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Capacity:</strong> <span className="truncate">{roomData.capacity} pax</span></p>
+                        {roomData.isBooked && (
+                            <p className={`${is1x1 ? 'text-[8px]' : 'text-[9px] sm:text-xs mt-1 pt-1'} border-t truncate w-full ${isDark ? 'border-slate-700 text-rose-300' : 'border-slate-200 text-rose-700'}`}>
+                                <strong className={is1x1 ? 'inline' : 'block mb-0.5'}>Rsv:</strong> {roomData.bookingDetails?.purpose || 'Meeting'}
+                            </p>
+                        )}
+                    </div>
 
-                     {!roomData.isBooked && (
-                         <div className={`${is1x1 ? 'mt-1' : 'mt-2'} flex flex-col gap-1 w-full min-h-0`}>
-                             <input 
-                                 type="text"
-                                 value={bookingPurpose}
-                                 onChange={e => setBookingPurpose(e.target.value)}
-                                 onClick={e => e.stopPropagation()}
-                                 placeholder="Purpose"
-                                 className={`w-full ${is1x1 ? 'text-xs p-1.5 rounded-md' : 'text-xs sm:text-sm p-2 rounded-lg'} border focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-600' : 'bg-white border-slate-300 text-slate-800 placeholder-slate-400'}`}
-                             />
-                             <button 
-                                 onClick={handleQuickBook}
-                                 disabled={isBookingLoading}
-                                 className={`w-full ${is1x1 ? 'py-1.5 text-[10px] rounded-md' : 'py-2 sm:py-2.5 rounded-lg text-xs'} font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 flex items-center justify-center ${isDark ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-indigo-500 hover:bg-indigo-600 text-white shadow-sm'} disabled:opacity-50`}
-                             >
-                                 {isBookingLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1.5" /> : null}
-                                 {isBookingLoading ? 'Wait...' : 'Book'}
-                             </button>
-                         </div>
-                     )}
+                    {!roomData.isBooked && (
+                        <div className={`${is1x1 ? 'mt-1' : 'mt-2'} flex flex-col gap-1 w-full min-h-0`}>
+                            <input
+                                type="text"
+                                value={bookingPurpose}
+                                onChange={e => setBookingPurpose(e.target.value)}
+                                onClick={e => e.stopPropagation()}
+                                placeholder="Purpose"
+                                className={`w-full ${is1x1 ? 'text-xs p-1.5 rounded-md' : 'text-xs sm:text-sm p-2 rounded-lg'} border focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-600' : 'bg-white border-slate-300 text-slate-800 placeholder-slate-400'}`}
+                            />
+                            <button
+                                onClick={handleQuickBook}
+                                disabled={isBookingLoading}
+                                className={`w-full ${is1x1 ? 'py-1.5 text-[10px] rounded-md' : 'py-2 sm:py-2.5 rounded-lg text-xs'} font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 flex items-center justify-center ${isDark ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-indigo-500 hover:bg-indigo-600 text-white shadow-sm'} disabled:opacity-50`}
+                            >
+                                {isBookingLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1.5" /> : null}
+                                {isBookingLoading ? 'Wait...' : 'Book'}
+                            </button>
+                        </div>
+                    )}
 
-                     {bookingMessage && (
-                         <div className={`mt-1.5 p-1.5 rounded-md text-[10px] sm:text-xs text-center font-bold animate-in fade-in truncate ${bookingMessage.type === 'success' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-600 dark:text-rose-400'}`}>
-                             {bookingMessage.text}
-                         </div>
-                     )}
+                    {bookingMessage && (
+                        <div className={`mt-1.5 p-1.5 rounded-md text-[10px] sm:text-xs text-center font-bold animate-in fade-in truncate ${bookingMessage.type === 'success' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-600 dark:text-rose-400'}`}>
+                            {bookingMessage.text}
+                        </div>
+                    )}
 
-                     <button onClick={(e) => { e.stopPropagation(); setRoomData(null); setScanId(''); setBookingMessage(null); }} className={`${is1x1 ? 'mt-1.5 py-1.5 text-[10px] rounded-md' : 'mt-2 py-2 sm:py-2.5 rounded-lg text-xs'} w-full font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Scan Another</button>
-                 </div>
-             ) : (
-                 <div className="flex flex-col items-center justify-center h-full w-full group min-h-0 animate-in fade-in">
+                    <button onClick={(e) => { e.stopPropagation(); setRoomData(null); setScanId(''); setBookingMessage(null); }} className={`${is1x1 ? 'mt-1.5 py-1.5 text-[10px] rounded-md' : 'mt-2 py-2 sm:py-2.5 rounded-lg text-xs'} w-full font-bold uppercase tracking-wider transition-all duration-200 active:scale-95 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Scan Another</button>
+                </div>
+            ) : (
+                <div className="flex flex-col items-center justify-center h-full w-full group min-h-0 animate-in fade-in">
                     <button onClick={(e) => { e.stopPropagation(); setIsScanning(true); }} className={`relative cursor-pointer focus:outline-none outline-none group mt-auto ${is1x1 ? 'mb-2 sm:mb-3' : 'mb-3 sm:mb-5'}`}>
                         <div className={`rounded-full border-2 border-dashed transition-all duration-300 ease-out group-hover:scale-110 group-hover:border-solid ${is1x1 ? 'p-3 sm:p-4' : 'p-4 sm:p-5'} ${isDark ? 'border-indigo-500/50 bg-indigo-500/10 text-indigo-400 group-hover:bg-indigo-500/30 group-hover:border-indigo-500' : 'border-indigo-300 bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 group-hover:border-indigo-400 shadow-sm'}`}>
                             <QrCode className={`${is1x1 ? 'w-6 h-6 sm:w-8 sm:h-8' : 'w-8 h-8 sm:w-10 sm:h-10'}`} />
                         </div>
                         {loading && <div className="absolute top-0 left-0 w-full h-0.5 bg-indigo-500 shadow-[0_0_8px_#6366f1] animate-[cubeUp_1.5s_ease-in-out_infinite]" />}
                     </button>
-                    
+
                     <form onSubmit={handleManualScan} onClick={e => e.stopPropagation()} className="w-full mt-auto flex flex-col min-h-0">
-                        <input 
-                            type="text" 
-                            placeholder="Room ID/Code..." 
+                        <input
+                            type="text"
+                            placeholder="Room ID/Code..."
                             value={scanId}
                             onChange={e => setScanId(e.target.value)}
-                            className={`w-full text-center border-b outline-none bg-transparent transition-colors ${is1x1 ? 'text-xs pb-1 mb-1' : 'text-sm pb-1.5 mb-1.5 sm:mb-2'} ${isDark ? 'border-slate-700 text-white focus:border-indigo-500 placeholder-slate-600' : 'border-slate-300 text-slate-800 focus:border-indigo-600 placeholder-slate-400'}`} 
+                            className={`w-full text-center border-b outline-none bg-transparent transition-colors ${is1x1 ? 'text-xs pb-1 mb-1' : 'text-sm pb-1.5 mb-1.5 sm:mb-2'} ${isDark ? 'border-slate-700 text-white focus:border-indigo-500 placeholder-slate-600' : 'border-slate-300 text-slate-800 focus:border-indigo-600 placeholder-slate-400'}`}
                         />
                         <div className={`${is1x1 ? 'h-3 mb-1' : 'h-4 mb-1.5'} flex items-center justify-center`}>
                             {error && <span className={`text-[10px] sm:text-xs text-rose-500 block text-center animate-in fade-in truncate`}>{error}</span>}
@@ -1284,9 +1286,9 @@ const QrScannerWidget = ({ isDark, user, widgetData }) => {
                             {loading ? 'Lookup...' : 'Lookup'}
                         </button>
                     </form>
-                 </div>
-             )}
-         </div>
+                </div>
+            )}
+        </div>
     );
 };
 
@@ -1356,11 +1358,11 @@ const ActiveDeptsWidget = ({ isDark, widgetData }) => {
                         {orgs.length === 0 ? <option value="">No Orgs</option> : orgs.map(o => <option key={o.organisation_id} value={o.organisation_id}>{o.organisation_name}</option>)}
                     </select>
                     <select onClick={e => e.stopPropagation()} value={selBldg} onChange={e => setSelBldg(e.target.value)} className={`flex-1 min-w-0 w-1/2 text-xs sm:text-sm transition-colors ${is1x1 ? 'p-1 rounded-md' : 'p-1.5 sm:p-2 rounded-lg'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
-                         {buildings.length === 0 ? <option value="">No Bldgs</option> : buildings.map(b => <option key={b.building_id} value={b.building_id}>{b.building_name}</option>)}
+                        {buildings.length === 0 ? <option value="">No Bldgs</option> : buildings.map(b => <option key={b.building_id} value={b.building_id}>{b.building_name}</option>)}
                     </select>
                 </div>
                 <select onClick={e => e.stopPropagation()} value={selFlr} onChange={e => setSelFlr(e.target.value)} className={`w-full min-w-0 text-xs sm:text-sm transition-colors ${is1x1 ? 'p-1 rounded-md' : 'p-1.5 sm:p-2 rounded-lg'} border outline-none cursor-pointer truncate ${isDark ? 'bg-slate-800 border-slate-700 text-white focus:border-indigo-500' : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'}`}>
-                     {floors.length === 0 ? <option value="">No Floors</option> : floors.map(f => <option key={f.id || f.floor_id} value={f.id || f.floor_id}>{f.name || f.short_name}</option>)}
+                    {floors.length === 0 ? <option value="">No Floors</option> : floors.map(f => <option key={f.id || f.floor_id} value={f.id || f.floor_id}>{f.name || f.short_name}</option>)}
                 </select>
             </div>
             <div className={`flex items-center justify-between rounded-xl border mt-auto w-full flex-1 min-h-0 transition-all duration-300 hover:scale-[1.02] hover:shadow-md ${is1x1 ? 'p-2' : 'p-3 sm:p-4'} ${isDark ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
@@ -1376,7 +1378,7 @@ const ActiveDeptsWidget = ({ isDark, widgetData }) => {
 
 const AssetSummaryWidget = ({ isDark, widgetData }) => {
     const [data, setData] = useState({ total: '-', active: '-', maint: '-', inactive: '-', types: '-', assigned: '-' });
-    
+
     const cols = widgetData?.cols || 2;
     const rows = widgetData?.rows || 1;
     const is1x1 = cols === 1 && rows === 1;
@@ -1389,29 +1391,29 @@ const AssetSummaryWidget = ({ isDark, widgetData }) => {
             const maint = assets.filter(a => a.status === 'under_maintenance').length;
             const inactive = assets.filter(a => ['inactive', 'disposed'].includes(a.status)).length;
             const assigned = assets.filter(a => a.assigned_employee_id).length;
-            
-            setData({ 
-                total: assets.length.toLocaleString(), 
-                active: active.toLocaleString(), 
-                maint: maint.toLocaleString(), 
-                inactive: inactive.toLocaleString(), 
-                types: types.toLocaleString(), 
-                assigned: assigned.toLocaleString() 
+
+            setData({
+                total: assets.length.toLocaleString(),
+                active: active.toLocaleString(),
+                maint: maint.toLocaleString(),
+                inactive: inactive.toLocaleString(),
+                types: types.toLocaleString(),
+                assigned: assigned.toLocaleString()
             });
         }).catch(() => {});
     }, []);
 
     const statBlocks = [
-        { l: 'Total', v: data.total, c: 'bg-blue-600 border-blue-500 text-white shadow-blue-500/20 hover:bg-blue-500' }, 
-        { l: 'Active', v: data.active, c: 'bg-emerald-500 border-emerald-400 text-white shadow-emerald-500/20 hover:bg-emerald-400' }, 
+        { l: 'Total', v: data.total, c: 'bg-blue-600 border-blue-500 text-white shadow-blue-500/20 hover:bg-blue-500' },
+        { l: 'Active', v: data.active, c: 'bg-emerald-500 border-emerald-400 text-white shadow-emerald-500/20 hover:bg-emerald-400' },
         { l: 'Maint.', v: data.maint, c: 'bg-amber-500 border-amber-400 text-white shadow-amber-500/20 hover:bg-amber-400' },
-        { l: 'Inactive', v: data.inactive, c: 'bg-rose-500 border-rose-400 text-white shadow-rose-500/20 hover:bg-rose-400' }, 
-        { l: 'Types', v: data.types, c: 'bg-purple-500 border-purple-400 text-white shadow-purple-500/20 hover:bg-purple-400' }, 
+        { l: 'Inactive', v: data.inactive, c: 'bg-rose-500 border-rose-400 text-white shadow-rose-500/20 hover:bg-rose-400' },
+        { l: 'Types', v: data.types, c: 'bg-purple-500 border-purple-400 text-white shadow-purple-500/20 hover:bg-purple-400' },
         { l: 'Assigned', v: data.assigned, c: 'bg-cyan-500 border-cyan-400 text-white shadow-cyan-500/20 hover:bg-cyan-400' }
     ];
 
-    const gridClass = cols === 1 
-        ? (rows === 1 ? 'grid-cols-3 grid-rows-2' : 'grid-cols-2') 
+    const gridClass = cols === 1
+        ? (rows === 1 ? 'grid-cols-3 grid-rows-2' : 'grid-cols-2')
         : (cols === 2 ? 'grid-cols-3' : 'grid-cols-6');
 
     return (
@@ -1447,18 +1449,18 @@ const UtilityTrendWidget = ({ isDark, widgetData }) => {
             if (!byMonth[m]) byMonth[m] = { month: m, val: 0 };
             byMonth[m].val += Number(r[metric] || 0);
         });
-        
+
         const sorted = Object.values(byMonth)
             .sort((a, b) => a.month.localeCompare(b.month))
             .slice(-8);
-        
+
         let pct = 0;
         if (sorted.length >= 2) {
             const last = sorted[sorted.length - 1].val;
             const prev = sorted[sorted.length - 2].val;
             if (prev > 0) pct = ((last - prev) / prev) * 100;
         }
-        
+
         return { chartData: sorted, percentChange: pct.toFixed(1) };
     }, [records, metric]);
 
@@ -1476,17 +1478,17 @@ const UtilityTrendWidget = ({ isDark, widgetData }) => {
                     {percentChange > 0 ? '+' : ''}{percentChange}% {!is1x1 && <span className="hidden sm:inline">vs last</span>}
                 </span>
             </div>
-            
+
             <div className={`flex-1 w-full flex items-end justify-between gap-0.5 sm:gap-1 ${is1x1 ? 'mt-1' : 'mt-2 sm:mt-4'} min-h-0`}>
                 {chartData.length === 0 ? (
                     <div className="text-[10px] sm:text-xs text-slate-500 w-full text-center pb-2 self-center">Awaiting Utility Telemetry...</div>
                 ) : (
                     chartData.map((d, i) => (
-                        <div 
-                            key={i} 
-                            title={`${d.month}: ${d.val.toLocaleString()}`} 
-                            className={`w-full rounded-t-md transition-all duration-700 hover:brightness-125 hover:scale-105 origin-bottom ${i === chartData.length - 1 ? 'bg-indigo-500 shadow-[0_0_15px_rgba(99,102,241,0.4)]' : (isDark ? 'bg-slate-700' : 'bg-slate-200')}`} 
-                            style={{ height: `${Math.max((d.val / maxVal) * 100, 8)}%` }} 
+                        <div
+                            key={i}
+                            title={`${d.month}: ${d.val.toLocaleString()}`}
+                            className={`w-full rounded-t-md transition-all duration-700 hover:brightness-125 hover:scale-105 origin-bottom ${i === chartData.length - 1 ? 'bg-indigo-500 shadow-[0_0_15px_rgba(99,102,241,0.4)]' : (isDark ? 'bg-slate-700' : 'bg-slate-200')}`}
+                            style={{ height: `${Math.max((d.val / maxVal) * 100, 8)}%` }}
                         />
                     ))
                 )}
@@ -1505,7 +1507,7 @@ const WidgetRenderer = ({ id, isDark, onExpand, user, widgetData }) => {
         case 'utility-trend': return <UtilityTrendWidget isDark={isDark} widgetData={widgetData} />;
         case 'org-galaxy':
             return (
-                <div 
+                <div
                     onClick={(e) => { e.stopPropagation(); onExpand(); }}
                     className={`h-full w-full flex flex-col items-center justify-center group relative overflow-hidden rounded-xl border transition-all duration-300 cursor-pointer ${isDark ? 'border-slate-700 hover:border-indigo-500 hover:shadow-indigo-900/30' : 'border-slate-200 hover:border-indigo-400 hover:shadow-indigo-200/50'} shadow-sm hover:shadow-lg`}
                 >
@@ -1513,7 +1515,7 @@ const WidgetRenderer = ({ id, isDark, onExpand, user, widgetData }) => {
                         <OrganizationGalaxy user={user} isDark={isDark} onBack={()=>{}} />
                     </div>
                     <div className={`absolute inset-0 opacity-80 group-hover:opacity-60 transition-opacity bg-gradient-to-t ${isDark ? 'from-[#0B121E] via-[#0B121E]/60 to-transparent' : 'from-white via-white/80 to-transparent'}`} />
-                    
+
                     <div className="relative z-10 flex flex-col items-center p-2 sm:p-4 w-full">
                         <Database className={`w-6 h-6 sm:w-9 sm:h-9 mb-2 sm:mb-3 transition-transform duration-500 group-hover:scale-110 drop-shadow-lg ${isDark ? 'text-indigo-400 group-hover:text-indigo-300' : 'text-indigo-600 group-hover:text-indigo-700'}`} />
                         <span className={`text-xs sm:text-sm font-bold drop-shadow-md text-center truncate w-full transition-colors ${isDark ? 'text-white' : 'text-slate-800'}`}>Interactive Galaxy</span>
@@ -1532,10 +1534,10 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     const [openResizeMenuId, setOpenResizeMenuId] = useState(null);
     const [widgetToRemove, setWidgetToRemove] = useState(null);
     const [draggedWidgetId, setDraggedWidgetId] = useState(null);
-    
+
     const gridRef = useRef(null);
     const dragStateRef = useRef({});
-    
+
     const allowedWidgets = useMemo(() => {
         return AVAILABLE_WIDGETS.filter(w => w.roles.includes(user.roleCode));
     }, [user.roleCode]);
@@ -1604,7 +1606,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
             if(el) el.classList.add('opacity-30');
         }, 0);
     };
-    
+
     const handleDragEnd = (e) => {
         setDraggedWidgetId(null);
         dragStateRef.current = {};
@@ -1612,27 +1614,27 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
             if(e.target) e.target.classList.remove('opacity-30');
         }, 0);
     };
-    
+
     const handleDragOver = (e, targetId) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
-        
+
         // Immediate visual swapping logic for seamless desktop Drag & Drop
         if (draggedWidgetId && targetId !== draggedWidgetId) {
-             const now = Date.now();
-             if (!dragStateRef.current.lastSwapTime || now - dragStateRef.current.lastSwapTime > 100) {
-                 setPinnedWidgets(prev => {
+            const now = Date.now();
+            if (!dragStateRef.current.lastSwapTime || now - dragStateRef.current.lastSwapTime > 100) {
+                setPinnedWidgets(prev => {
                     const fromIdx = prev.findIndex(w => w.id === draggedWidgetId);
                     const toIdx = prev.findIndex(w => w.id === targetId);
                     if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
-                    
+
                     const newArr = [...prev];
                     const [moved] = newArr.splice(fromIdx, 1);
                     newArr.splice(toIdx, 0, moved);
                     return newArr;
                 });
                 dragStateRef.current.lastSwapTime = now;
-             }
+            }
         }
     };
 
@@ -1640,7 +1642,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
         e.preventDefault();
         // The array has already been rearranged continuously in handleDragOver!
     };
-    
+
     const handleTouchStart = (e, id) => {
         if (dragStateRef.current.clone) return;
         const touch = e.touches[0];
@@ -1660,9 +1662,9 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
         clone.style.opacity = '0.9';
         clone.style.boxShadow = '0 25px 50px -12px rgba(0, 0, 0, 0.5)';
         clone.style.transform = 'scale(1.05)';
-        clone.style.transition = 'none'; 
+        clone.style.transition = 'none';
         clone.style.pointerEvents = 'none'; // Essential so touch events hit elements underneath
-        
+
         document.body.appendChild(clone);
         dragStateRef.current = {
             id: id,
@@ -1694,7 +1696,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
             if (!state.lastSwapTime || now - state.lastSwapTime > 100) {
                 const elemUnder = document.elementFromPoint(touch.clientX, touch.clientY);
                 const widgetContainer = elemUnder?.closest('.widget-container');
-                
+
                 if (widgetContainer) {
                     const targetId = widgetContainer.getAttribute('data-widget-id');
                     if (targetId && targetId !== state.id) {
@@ -1702,7 +1704,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                             const fromIdx = prev.findIndex(w => w.id === state.id);
                             const toIdx = prev.findIndex(w => w.id === targetId);
                             if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
-                            
+
                             const newArr = [...prev];
                             const [moved] = newArr.splice(fromIdx, 1);
                             newArr.splice(toIdx, 0, moved);
@@ -1754,7 +1756,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                     <h3 className={`text-base sm:text-xl font-bold tracking-tight truncate ${isDark ? 'text-white' : 'text-slate-800'}`}>My Workspace</h3>
                     <p className={`text-[10px] sm:text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Personalized telemetry widgets</p>
                 </div>
-                <button 
+                <button
                     onClick={() => setIsPanelOpen(true)}
                     className={`px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all active:scale-95 shadow-sm flex items-center shrink-0 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700' : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-200'}`}
                 >
@@ -1773,7 +1775,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                     {pinnedWidgets.map((w) => {
                         const wDef = allowedWidgets.find(aw => aw.id === w.id);
                         if (!wDef) return null;
-                        
+
                         const colSpanClasses = {
                             1: 'col-span-1',
                             2: 'col-span-2',
@@ -1781,7 +1783,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                             4: 'col-span-2 md:col-span-4',
                         };
                         const spanClass = colSpanClasses[w.cols] || colSpanClasses[1];
-                        
+
                         let rowClass = 'row-span-1 h-[180px]';
                         if (w.rows === 4) rowClass = 'row-span-4 h-[756px] sm:h-[792px]';
                         else if (w.rows === 3) rowClass = 'row-span-3 h-[564px] sm:h-[588px]';
@@ -1790,10 +1792,10 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                         const isBeingDragged = draggedWidgetId === w.id;
 
                         return (
-                            <div 
+                            <div
                                 id={`widget-${w.id}`}
                                 data-widget-id={w.id}
-                                key={w.id} 
+                                key={w.id}
                                 draggable
                                 onDragStart={(e) => handleDragStart(e, w.id)}
                                 onDragEnd={handleDragEnd}
@@ -1804,13 +1806,13 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                             >
                                 <div className={`p-2.5 sm:p-3 rounded-t-[1.25rem] sm:rounded-t-2xl border-b flex justify-between items-center transition-colors relative z-50 w-full min-w-0 ${isDark ? 'border-slate-800 bg-slate-900/40 group-hover:bg-slate-800/40' : 'border-slate-100 bg-slate-50 group-hover:bg-slate-100'}`}>
                                     <div className="flex items-center gap-1.5 sm:gap-2 px-1 min-w-0 flex-1">
-                                        <div 
+                                        <div
                                             className={`p-1.5 -ml-1.5 sm:p-1 sm:-ml-1 rounded cursor-grab active:cursor-grabbing hover:bg-slate-500/20 transition-colors ${isDark ? 'text-slate-500 hover:text-indigo-400' : 'text-slate-400 hover:text-indigo-600'}`}
                                             onTouchStart={(e) => handleTouchStart(e, w.id)}
                                         >
                                             <GripHorizontal size={14} className="sm:w-[14px] sm:h-[14px] w-4 h-4" />
                                         </div>
-                                        <span 
+                                        <span
                                             className={`font-semibold text-[11px] sm:text-xs tracking-wide uppercase hover:text-indigo-500 cursor-pointer transition-colors truncate w-full flex-1 ${isDark ? 'text-slate-300 hover:text-indigo-400' : 'text-slate-700'}`}
                                             onClick={(e) => { e.stopPropagation(); if (onNavigate) onNavigate(wDef.targetFeature); }}
                                             title="Open Feature"
@@ -1819,9 +1821,9 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-0.5 sm:gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 ml-1">
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); setOpenResizeMenuId(openResizeMenuId === w.id ? null : w.id); }} 
-                                            className={`p-1 sm:p-1.5 rounded transition-colors ${openResizeMenuId === w.id ? 'bg-indigo-500 text-white shadow-lg' : (isDark ? 'text-slate-500 hover:bg-slate-800 hover:text-white' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-900')}`} 
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); setOpenResizeMenuId(openResizeMenuId === w.id ? null : w.id); }}
+                                            className={`p-1 sm:p-1.5 rounded transition-colors ${openResizeMenuId === w.id ? 'bg-indigo-500 text-white shadow-lg' : (isDark ? 'text-slate-500 hover:bg-slate-800 hover:text-white' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-900')}`}
                                             title="Resize Widget Options"
                                         >
                                             <MoveHorizontal className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -1832,14 +1834,14 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                     </div>
 
                                     {openResizeMenuId === w.id && (
-                                        <div 
-                                            className={`absolute right-0 top-10 sm:top-12 p-3 sm:p-4 rounded-xl sm:rounded-2xl border shadow-2xl z-[100] w-[200px] sm:w-56 animate-in fade-in zoom-in-95 slide-in-from-top-4 duration-300 cursor-default backdrop-blur-xl ${isDark ? 'bg-slate-800/95 border-slate-700/80 shadow-black/50' : 'bg-white/95 border-slate-200/80 shadow-slate-300/50'}`} 
+                                        <div
+                                            className={`absolute right-0 top-10 sm:top-12 p-3 sm:p-4 rounded-xl sm:rounded-2xl border shadow-2xl z-[100] w-[200px] sm:w-56 animate-in fade-in zoom-in-95 slide-in-from-top-4 duration-300 cursor-default backdrop-blur-xl ${isDark ? 'bg-slate-800/95 border-slate-700/80 shadow-black/50' : 'bg-white/95 border-slate-200/80 shadow-slate-300/50'}`}
                                             onClick={e => e.stopPropagation()}
                                         >
                                             <div className="mb-3 sm:mb-4 text-[9px] sm:text-[10px] font-extrabold text-indigo-500 uppercase tracking-widest flex items-center gap-1.5 sm:gap-2">
                                                 <Layers size={12} /> Dimension Controls
                                             </div>
-                                            
+
                                             <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                 <span className={`text-[10px] sm:text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Width Scale</span>
                                                 <div className={`flex items-center rounded-lg p-0.5 sm:p-1 shadow-inner border ${isDark ? 'bg-slate-900/80 border-slate-700' : 'bg-slate-100 border-slate-200'}`}>
@@ -1871,7 +1873,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
 
             {isPanelOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in" onClick={() => setIsPanelOpen(false)}>
-                    <div 
+                    <div
                         className={`w-full max-w-4xl h-[85vh] sm:h-[80vh] max-h-[700px] flex flex-col sm:flex-row overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] shadow-2xl animate-in zoom-in-95 border ${isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-slate-50 border-slate-200'}`}
                         onClick={e => e.stopPropagation()}
                     >
@@ -1881,11 +1883,11 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                             </div>
                             <div className="flex-row flex sm:flex-col sm:flex-1 overflow-x-auto sm:overflow-y-auto p-2 sm:p-4 space-x-2 sm:space-x-0 sm:space-y-1 scrollbar-hide">
                                 {categories.map(cat => (
-                                    <button 
+                                    <button
                                         key={cat}
                                         onClick={() => setSelectedCategory(cat)}
                                         className={`shrink-0 sm:w-full flex items-center px-3 sm:px-4 py-2 sm:py-3 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-semibold transition-all active:scale-95 ${
-                                            selectedCategory === cat 
+                                            selectedCategory === cat
                                                 ? (isDark ? 'bg-blue-600 text-white shadow-md' : 'bg-blue-500 text-white shadow-md')
                                                 : (isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-200 text-slate-800')
                                         }`}
@@ -1923,13 +1925,13 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
                                                             <p className={`text-[9px] sm:text-xs mt-0.5 sm:mt-1 font-semibold uppercase tracking-wider truncate ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{w.category}</p>
                                                         </div>
                                                     </div>
-                                                    <button 
+                                                    <button
                                                         onClick={() => {
                                                             if (isPinned) handleRemoveRequest(null, w.id);
                                                             else togglePin(w.id);
                                                         }}
                                                         className={`w-full py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-[10px] sm:text-sm font-bold transition-all active:scale-95 ${
-                                                            isPinned 
+                                                            isPinned
                                                                 ? (isDark ? 'bg-slate-800 text-slate-300 hover:bg-rose-900/30 hover:text-rose-400 border border-slate-700' : 'bg-slate-200 text-slate-700 hover:bg-rose-100 hover:text-rose-600 border border-slate-300')
                                                                 : 'bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-900/20'
                                                         }`}
@@ -2063,13 +2065,13 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
         if (allowedModules[0]?.id === 'parking') return 'Smart Parking Management';
         return null;
     });
-    
+
     const [targetOrgIdForBuilding, setTargetOrgIdForBuilding] = useState(null);
     const [showNotifications, setShowNotifications]     = useState(false);
     const [unreadNotifCount, setUnreadNotifCount]       = useState(0);
     const [unreadMsgCount, setUnreadMsgCount]           = useState(0);
     const [isMobileMenuOpen, setIsMobileMenuOpen]       = useState(false);
-    
+
     const [searchQuery, setSearchQuery]                 = useState('');
     const [searchResults, setSearchResults]             = useState([]);
     const [showSearchResults, setShowSearchResults]     = useState(false);
@@ -2109,7 +2111,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
         }
         const lowerQuery = query.toLowerCase();
         const results = [];
-        
+
         allowedModules.forEach(mod => {
             mod.features.forEach(feat => {
                 let isMatch = feat.name.toLowerCase().includes(lowerQuery);
@@ -2135,7 +2137,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
         if (mod) {
             setActiveModule(mod);
             setActiveFeature(res.feature);
-            setTargetOrgIdForBuilding(null); 
+            setTargetOrgIdForBuilding(null);
             setIsMobileMenuOpen(false);
         }
         setSearchQuery('');
@@ -2143,8 +2145,8 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
         setIsMobileSearchOpen(false);
     };
 
-    const handleModuleChange = (module) => { 
-        setActiveModule(module); 
+    const handleModuleChange = (module) => {
+        setActiveModule(module);
         if (module.id === 'operations') {
             setActiveFeature('Ticket Management System');
         } else if (module.id === 'knowledge') {
@@ -2153,16 +2155,16 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
             const lastTab = localStorage.getItem('last_workforce_tab') || 'Employee Management';
             setActiveFeature(lastTab);
         } else if (module.id === 'communication') {
-            setActiveFeature('Messaging System'); 
+            setActiveFeature('Messaging System');
         } else if (module.id === 'parking') {
             setActiveFeature('Smart Parking Management');
         } else {
-            setActiveFeature(null); 
+            setActiveFeature(null);
         }
-        setTargetOrgIdForBuilding(null); 
+        setTargetOrgIdForBuilding(null);
         setIsMobileMenuOpen(false);
     };
-    
+
     const handleNavigateToBuilding = (orgId) => { setTargetOrgIdForBuilding(orgId); setActiveFeature('Building Management'); };
     const handleBackFromFeature = () => { setActiveFeature(null); setTargetOrgIdForBuilding(null); };
 
@@ -2177,7 +2179,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
             case 'Payroll Management':               return <WorkforceManagementView initialFeature={activeFeature} user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUpdateUser={onUpdateUser} />;
             case 'Smart Parking Management':         return <SmartParkingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
             case 'Parking Utilization Analytics':    return <ParkingUtilizationAnalytics onBack={handleBackFromFeature} isDark={isDark} />;
-            case 'Messaging System':                 return <MessagingSystem user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
+            case 'Messaging System':                 return <MessagingSystem user={effectiveUser} onBack={() => { setActiveModuleId('analytics'); setActiveFeature(null); }} isDark={isDark} onUnreadCountChange={setUnreadMsgCount} />;
             case 'Notification Center':              return <NotificationCenter user={effectiveUser} isDark={isDark} onClose={handleBackFromFeature} onUnreadCountChange={setUnreadNotifCount} fullPage={true} />;
             case 'Knowledge Base':                   return <KnowledgeBase user={effectiveUser} isDark={isDark} />;
             case 'Asset Management':                 return <AssetManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} />;
@@ -2210,9 +2212,9 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
 
     return (
         <div className={`min-h-screen flex transition-colors duration-300 ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
-            
+
             {isMobileMenuOpen && (
-                <div 
+                <div
                     className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-sm transition-opacity animate-in fade-in"
                     onClick={() => setIsMobileMenuOpen(false)}
                 />
@@ -2272,7 +2274,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                         </span>
                     </div>
                 )}
-                
+
                 <header className={`h-16 border-b flex items-center justify-between px-3 sm:px-6 shrink-0 transition-colors duration-300 z-[60] w-full min-w-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                     <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
                         {isMobileSearchOpen ? (
@@ -2282,13 +2284,13 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                                 </button>
                                 <div className="relative flex-1">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                    <input 
+                                    <input
                                         autoFocus
-                                        type="text" 
+                                        type="text"
                                         value={searchQuery}
                                         onChange={e => handleSearch(e.target.value)}
-                                        placeholder="Search module or feature..." 
-                                        className={`w-full pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`} 
+                                        placeholder="Search module or feature..."
+                                        className={`w-full pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}
                                     />
                                     {showSearchResults && searchQuery.trim() && (
                                         <div className={`absolute top-full left-0 right-0 mt-2 max-h-[60vh] overflow-y-auto rounded-xl shadow-2xl border flex flex-col z-[100] animate-in fade-in zoom-in-95 ${isDark ? 'bg-slate-800 border-slate-700 shadow-black/50' : 'bg-white border-slate-200 shadow-slate-200/50'}`}>
@@ -2328,26 +2330,26 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                             </>
                         )}
                     </div>
-                    
+
                     {!isMobileSearchOpen && (
                         <div className="flex items-center space-x-1 sm:space-x-4 shrink-0 relative">
                             <button onClick={toggleTheme} className={`p-2 rounded-full transition-all active:scale-90 focus:outline-none focus:ring-2 focus:ring-blue-500 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700' : 'bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200'}`} aria-label="Toggle Dark Mode">
                                 {isDark ? <Sun size={16} className="sm:w-[18px] sm:h-[18px]" /> : <Moon size={16} className="sm:w-[18px] sm:h-[18px]" />}
                             </button>
-                            
+
                             <button onClick={() => setIsMobileSearchOpen(true)} className={`md:hidden p-2 rounded-full transition-colors active:scale-90 ${isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`}>
                                 <Search className="h-4 w-4 sm:h-5 sm:w-5" />
                             </button>
-                            
+
                             <div className="relative hidden md:block">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                <input 
-                                    type="text" 
+                                <input
+                                    type="text"
                                     value={searchQuery}
                                     onChange={e => handleSearch(e.target.value)}
                                     onFocus={() => setShowSearchResults(true)}
-                                    placeholder="Search..." 
-                                    className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-48 lg:w-64 transition-colors relative z-[70] ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`} 
+                                    placeholder="Search..."
+                                    className={`pl-9 pr-4 py-1.5 border rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-48 lg:w-64 transition-colors relative z-[70] ${isDark ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}
                                 />
                                 {showSearchResults && searchQuery.trim() && (
                                     <>
@@ -2397,6 +2399,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                                                 onClose={() => setShowNotifications(false)}
                                                 onUnreadCountChange={setUnreadNotifCount}
                                                 onOpenMessaging={() => { setShowNotifications(false); setActiveFeature('Messaging System'); }}
+                                                onExpand={() => { setShowNotifications(false); setActiveFeature('Notification Center'); }}
                                             />
                                         </div>
                                     </>
@@ -2410,10 +2413,10 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                     <div key={`${activeModule?.id}-${activeFeature}`} className="max-w-[1400px] mx-auto w-full min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out">
 
                         {!activeFeature && activeModule.id === 'analytics' && (
-                            <AdvancedWidgetDashboard 
-                                user={effectiveUser} 
-                                isDark={isDark} 
-                                onNavigate={(featureName) => setActiveFeature(featureName)} 
+                            <AdvancedWidgetDashboard
+                                user={effectiveUser}
+                                isDark={isDark}
+                                onNavigate={(featureName) => setActiveFeature(featureName)}
                             />
                         )}
 
@@ -2452,13 +2455,13 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                                                 const featureImg = featureImgMap[feature.name] || bldgSvg;
 
                                                 return (
-                                                    <div 
-                                                        key={idx} 
+                                                    <div
+                                                        key={idx}
                                                         onClick={() => setActiveFeature(feature.name)}
                                                         className={`group relative overflow-hidden rounded-[1.5rem] sm:rounded-3xl cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl flex flex-row items-stretch ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white border border-slate-200 shadow-xl shadow-slate-200/50'}`}
                                                     >
                                                         <div className={`absolute top-0 right-0 -mt-8 -mr-8 sm:-mt-12 sm:-mr-12 w-32 h-32 sm:w-48 sm:h-48 rounded-full bg-gradient-to-br ${bgGradient} opacity-10 group-hover:opacity-20 group-hover:scale-110 transition-all duration-700 blur-2xl sm:blur-3xl`}></div>
-                                                        
+
                                                         <div className="p-4 sm:p-8 flex flex-col justify-between relative z-10 flex-1 min-w-0">
                                                             <div>
                                                                 <h4 className={`text-base sm:text-xl font-bold mb-1.5 sm:mb-2 leading-tight truncate transition-colors ${isDark ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'}`}>
@@ -2468,7 +2471,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                                                                     {info.desc}
                                                                 </p>
                                                             </div>
-                                                            
+
                                                             <div className="mt-3 sm:mt-8 flex items-center text-[10px] sm:text-sm font-semibold text-blue-500 opacity-90 group-hover:opacity-100 transition-all duration-300 transform group-hover:translate-x-2">
                                                                 Launch Module <ChevronRight size={14} className="ml-1 sm:w-4 sm:h-4" />
                                                             </div>
@@ -2507,7 +2510,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
                         )}
                     </div>
                 </div>
-                
+
                 {/* Global AI Assistant Floating Side Panel (Visible only on Dashboard) */}
                 {!activeFeature && activeModule?.id === 'analytics' && (
                     <SmartBMSAssistant user={effectiveUser} isDark={isDark} />
