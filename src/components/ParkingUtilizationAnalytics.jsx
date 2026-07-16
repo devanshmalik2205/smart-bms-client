@@ -37,8 +37,8 @@ export default function ParkingUtilizationAnalytics({ onBack, isDark }) {
 
     if (loading) {
       return (
-        <div className="text-center py-10 text-gray-500">
-          Loading Analytics...
+        <div className="flex justify-center items-center h-96">
+          <div className="animate-spin rounded-full h-10 w-10 border-4 border-blue-600 border-t-transparent"></div>
         </div>
       );
     }
@@ -118,7 +118,7 @@ const employeeVisitorData = [
 
      <div>
        <h2
-         className={`text-2xl font-bold ${
+         className={`text-xl sm:text-2xl font-bold ${
            isDark ? "text-white" : "text-slate-900"
          }`}
        >
@@ -127,48 +127,49 @@ const employeeVisitorData = [
      </div>
 
     {/* KPI Cards */}
-    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
 
-      <div className="bg-blue-600 text-white rounded-xl p-5 shadow">
+      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl p-5 shadow-lg transition-all duration-300 hover:scale-[1.02]">
         <h4 className="text-sm opacity-80">Total Slots</h4>
         <p className="text-3xl font-bold">{totalSlots}</p>
       </div>
 
-      <div className="bg-green-600 text-white rounded-xl p-5 shadow">
+      <div className="bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl p-5 shadow-lg transition-all duration-300 hover:scale-[1.02]">
         <h4 className="text-sm opacity-80">Available</h4>
         <p className="text-3xl font-bold">{availableSlots}</p>
       </div>
 
-      <div className="bg-red-600 text-white rounded-xl p-5 shadow">
+      <div className="bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl p-5 shadow-lg transition-all duration-300 hover:scale-[1.02]">
         <h4 className="text-sm opacity-80">Occupied</h4>
         <p className="text-3xl font-bold">{occupiedSlots}</p>
       </div>
 
-      <div className="bg-yellow-500 text-white rounded-xl p-5 shadow">
+      <div className="bg-gradient-to-r from-yellow-500 to-yellow-600 text-white rounded-xl p-5 shadow-lg transition-all duration-300 hover:scale-[1.02]">
         <h4 className="text-sm opacity-80">Reserved</h4>
         <p className="text-3xl font-bold">{reservedSlots}</p>
       </div>
 
-      <div className="bg-indigo-600 text-white rounded-xl p-5 shadow">
+      <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white rounded-xl p-5 shadow-lg transition-all duration-300 hover:scale-[1.02] col-span-2 sm:col-span-1">
         <h4 className="text-sm opacity-80">Utilization</h4>
         <p className="text-3xl font-bold">{utilization}%</p>
       </div>
 
     </div>
     <div
-      className={`rounded-xl p-6 shadow ${
+      className={`rounded-xl p-4 sm:p-6 shadow ${
         isDark ? "bg-slate-900" : "bg-white"
       }`}
     >
       <h3
-        className={`text-xl font-semibold mb-4 ${
+        className={`text-lg sm:text-xl font-semibold mb-4 ${
           isDark ? "text-white" : "text-slate-900"
         }`}
       >
         Weekly Parking Utilization
       </h3>
 
-      <ResponsiveContainer width="100%" height={320}>
+      <div className="h-[240px] sm:h-[320px]">
+      <ResponsiveContainer width="100%" height="100%">
         <LineChart data={weeklyData}>
           <CartesianGrid strokeDasharray="3 3" />
 
@@ -186,28 +187,30 @@ const employeeVisitorData = [
           />
         </LineChart>
       </ResponsiveContainer>
+      </div>
     </div>
 
     <div
-      className={`rounded-xl p-6 shadow mt-6 ${
+      className={`rounded-xl p-4 sm:p-6 shadow mt-6 ${
         isDark ? "bg-slate-900" : "bg-white"
       }`}
     >
       <h3
-        className={`text-xl font-semibold mb-4 ${
+        className={`text-lg sm:text-xl font-semibold mb-4 ${
           isDark ? "text-white" : "text-slate-900"
         }`}
       >
         Slot Status Distribution
       </h3>
 
-      <ResponsiveContainer width="100%" height={350}>
+      <div className="h-[280px] sm:h-[350px]">
+      <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
             data={pieData}
             cx="50%"
             cy="50%"
-            outerRadius={120}
+            outerRadius="80%"
             dataKey="value"
             label
           >
@@ -223,21 +226,23 @@ const employeeVisitorData = [
           <Legend />
         </PieChart>
       </ResponsiveContainer>
+      </div>
     </div>
     <div
-      className={`rounded-xl p-6 shadow mt-6 ${
+      className={`rounded-xl p-4 sm:p-6 shadow mt-6 ${
         isDark ? "bg-slate-900" : "bg-white"
       }`}
     >
       <h3
-        className={`text-xl font-semibold mb-4 ${
+        className={`text-lg sm:text-xl font-semibold mb-4 ${
           isDark ? "text-white" : "text-slate-900"
         }`}
       >
         Employee vs Visitor Reservations
       </h3>
 
-      <ResponsiveContainer width="100%" height={300}>
+      <div className="h-[240px] sm:h-[300px]">
+      <ResponsiveContainer width="100%" height="100%">
         <BarChart data={employeeVisitorData}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="type" />
@@ -250,6 +255,7 @@ const employeeVisitorData = [
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+      </div>
     </div>
 
    </div>

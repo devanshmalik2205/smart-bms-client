@@ -318,26 +318,24 @@ useEffect(() => {
  };
 
 
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-96">
+        <div className="animate-spin rounded-full h-10 w-10 border-4 border-blue-600 border-t-transparent"></div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 
         <div>
-          <button
-            onClick={onBack}
-            className={`text-sm flex items-center mb-2 ${
-              isDark
-                ? 'text-slate-400 hover:text-white'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <ChevronRight className="h-4 w-4 mr-1 rotate-180" />
-            Back to Modules
-          </button>
 
-          <h2 className={`text-2xl font-bold ${
+
+          <h2 className={`text-xl sm:text-2xl font-bold ${
             isDark ? 'text-white' : 'text-slate-900'
           }`}>
             Smart Parking Management
@@ -353,7 +351,7 @@ useEffect(() => {
              openReservationModal();
            }
          }}
-         className="flex items-center px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
+         className="flex items-center justify-center px-4 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md hover:shadow-lg transition-all w-full sm:w-auto"
        >
          <Plus className="h-4 w-4 mr-2" />
 
@@ -363,11 +361,11 @@ useEffect(() => {
        </button>
      )}
       </div>
-      <div className="flex gap-3">
+      <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-1 -mx-1 px-1">
 
         <button
           onClick={() => setActiveTab("slots")}
-          className={`px-5 py-2 rounded-lg ${
+          className={`px-4 sm:px-5 py-2 rounded-lg whitespace-nowrap flex-shrink-0 ${
             activeTab === "slots"
               ? "bg-blue-600 text-white"
               : "bg-gray-200 text-gray-700"
@@ -378,7 +376,7 @@ useEffect(() => {
 
         <button
           onClick={() => setActiveTab("reservations")}
-          className={`px-5 py-2 rounded-lg ${
+          className={`px-4 sm:px-5 py-2 rounded-lg whitespace-nowrap flex-shrink-0 ${
             activeTab === "reservations"
               ? "bg-blue-600 text-white"
               : "bg-gray-200 text-gray-700"
@@ -389,7 +387,7 @@ useEffect(() => {
 
         <button
           onClick={() => setActiveTab("analytics")}
-          className={`px-5 py-2 rounded-lg ${
+          className={`px-4 sm:px-5 py-2 rounded-lg whitespace-nowrap flex-shrink-0 ${
             activeTab === "analytics"
               ? "bg-blue-600 text-white"
               : "bg-gray-200 text-gray-700"
@@ -403,23 +401,23 @@ useEffect(() => {
       {/* Stats */}
       {activeTab === "slots" && (
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
-        <div className="bg-green-500 text-white rounded-xl p-5">
+        <div className="bg-gradient-to-r from-green-500 to-green-600 shadow-lg text-white rounded-xl p-5 transition-all duration-300 hover:scale-[1.02]">
           <h4 className="text-sm">Available Slots</h4>
           <p className="text-3xl font-bold">
             {slots.filter(s => s.status === 'available').length}
           </p>
         </div>
 
-        <div className="bg-red-500 text-white rounded-xl p-5">
+        <div className="bg-gradient-to-r from-red-500 to-red-600 shadow-lg text-white rounded-xl p-5 transition-all duration-300 hover:scale-[1.02]">
           <h4 className="text-sm">Occupied Slots</h4>
           <p className="text-3xl font-bold">
             {slots.filter(s => s.status === 'occupied').length}
           </p>
         </div>
 
-        <div className="bg-yellow-500 text-white rounded-xl p-5">
+        <div className="bg-gradient-to-r from-yellow-500 to-yellow-600 shadow-lg text-white rounded-xl p-5 transition-all duration-300 hover:scale-[1.02]">
           <h4 className="text-sm">Reserved Slots</h4>
           <p className="text-3xl font-bold">
             {slots.filter(s => s.status === 'reserved').length}
@@ -437,65 +435,80 @@ useEffect(() => {
           : 'bg-white border-slate-200'
       }`}>
 
-        <table className="w-full text-left">
+        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+        <table className="w-full min-w-[640px] text-left">
 
-          <thead className={`${
+          <thead className={`sticky top-0 z-10 ${
             isDark
               ? 'bg-slate-800 text-slate-300'
               : 'bg-slate-50 text-slate-600'
           }`}>
             <tr>
-              <th className="px-6 py-4">Slot ID</th>
-              <th className="px-6 py-4">Slot Number</th>
-              <th className="px-6 py-4">Zone</th>
-              <th className="px-6 py-4">Type</th>
-              <th className="px-6 py-4">Vehicle Category</th>
-              <th className="px-6 py-4">Status</th>
-              <th className="px-6 py-4">Actions</th>
+              <th className="px-3 sm:px-4 lg:px-6 py-3">Slot ID</th>
+              <th className="px-3 sm:px-4 lg:px-6 py-3">Slot Number</th>
+              <th className="px-3 sm:px-4 lg:px-6 py-3">Zone</th>
+              <th className="px-3 sm:px-4 lg:px-6 py-3">Type</th>
+              <th className="px-3 sm:px-4 lg:px-6 py-3">Vehicle Category</th>
+              <th className="px-3 sm:px-4 lg:px-6 py-3">Status</th>
+              <th className="px-3 sm:px-4 lg:px-6 py-3">Actions</th>
             </tr>
           </thead>
 
           <tbody>
 
+            {slots.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-6 py-16">
+                  <div className="flex flex-col items-center justify-center text-center gap-2">
+                    <Car className={`h-10 w-10 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
+                    <p className={`${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      No parking slots found.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            )}
+
             {slots.map((slot) => (
               <tr
                 key={slot.slot_id}
-                className={`border-t ${
+                className={`border-t transition-colors ${
                   isDark
-                    ? 'border-slate-800 text-slate-300'
-                    : 'border-slate-100 text-slate-700'
+                    ? 'border-slate-800 text-slate-300 hover:bg-slate-800'
+                    : 'border-slate-100 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <td className="px-6 py-4">
+                <td className="px-3 sm:px-4 lg:px-6 py-3">
                   #{slot.slot_id}
                 </td>
 
-                <td className="px-6 py-4 font-semibold">
+                <td className="px-3 sm:px-4 lg:px-6 py-3 font-semibold">
                   {slot.slot_number}
                 </td>
 
-                <td className="px-6 py-4">
+                <td className="px-3 sm:px-4 lg:px-6 py-3">
                   Zone {slot.parking_zone_id}
                 </td>
 
-               <td className="px-6 py-4 capitalize">
+               <td className="px-3 sm:px-4 lg:px-6 py-3 capitalize">
                  {slot.slot_type}
                </td>
 
-               <td className="px-6 py-4 capitalize">
+               <td className="px-3 sm:px-4 lg:px-6 py-3 capitalize">
                  {slot.vehicle_category?.replace("_", " ")}
                </td>
 
-               <td className="px-6 py-4">
+               <td className="px-3 sm:px-4 lg:px-6 py-3">
                   <span className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(slot.status)}`}>
                     {slot.status}
                   </span>
                 </td>
 
-              <td className="px-6 py-4 flex gap-2">
+              <td className="px-3 sm:px-4 lg:px-6 py-3 flex gap-2">
 
                <button
                  onClick={() => openModal(slot)}
+                 className={`p-2 rounded-lg transition ${isDark ? 'hover:bg-slate-700' : 'hover:bg-blue-100'}`}
                >
                  <Edit2 className="h-4 w-4 text-blue-500" />
                </button>
@@ -505,6 +518,7 @@ useEffect(() => {
                     console.log("Delete clicked", slot.slot_id);
                     deleteSlot(slot.slot_id);
                   }}
+                  className={`p-2 rounded-lg transition ${isDark ? 'hover:bg-slate-700' : 'hover:bg-red-100'}`}
                 >
                   <Trash2 className="h-4 w-4 text-red-500 cursor-pointer" />
                 </button>
@@ -517,6 +531,7 @@ useEffect(() => {
           </tbody>
 
         </table>
+        </div>
       </div>
       )}
         {activeTab === "reservations" && (
@@ -527,49 +542,63 @@ useEffect(() => {
             : "bg-white border-slate-200"
         }`}>
 
-        <table className="w-full">
+        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+        <table className="w-full min-w-[900px]">
 
-        <thead className={`${
+        <thead className={`sticky top-0 z-10 ${
           isDark
             ? "bg-slate-800 text-slate-300"
             : "bg-slate-50 text-slate-600"
         }`}>
         <tr>
-          <th className="px-4 py-3">ID</th>
-          <th className="px-4 py-3">Employee</th>
-          <th className="px-4 py-3">Reserved For</th>
-          <th className="px-4 py-3">Slot</th>
-          <th className="px-4 py-3">Date</th>
-          <th className="px-4 py-3">Start</th>
-          <th className="px-4 py-3">End</th>
-         <th className="px-4 py-3">Status</th>
-         <th className="px-4 py-3">Authorization</th>
-         <th className="px-4 py-3">Vehicle No.</th>
-         <th className="px-4 py-3">Actions</th>
+          <th className="px-3 sm:px-4 lg:px-6 py-3">ID</th>
+          <th className="px-3 sm:px-4 lg:px-6 py-3">Employee</th>
+          <th className="px-3 sm:px-4 lg:px-6 py-3">Reserved For</th>
+          <th className="px-3 sm:px-4 lg:px-6 py-3">Slot</th>
+          <th className="px-3 sm:px-4 lg:px-6 py-3">Date</th>
+          <th className="px-3 sm:px-4 lg:px-6 py-3">Start</th>
+          <th className="px-3 sm:px-4 lg:px-6 py-3">End</th>
+         <th className="px-3 sm:px-4 lg:px-6 py-3">Status</th>
+         <th className="px-3 sm:px-4 lg:px-6 py-3">Authorization</th>
+         <th className="px-3 sm:px-4 lg:px-6 py-3">Vehicle No.</th>
+         <th className="px-3 sm:px-4 lg:px-6 py-3">Actions</th>
         </tr>
         </thead>
 
         <tbody>
 
+        {reservations.length === 0 && (
+          <tr>
+            <td colSpan={11} className="px-6 py-16">
+              <div className="flex flex-col items-center justify-center text-center gap-2">
+                <Car className={`h-10 w-10 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
+                <p className={`${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  No reservations found.
+                </p>
+              </div>
+            </td>
+          </tr>
+        )}
+
         {reservations.map((r) => (
 
         <tr
           key={r.reservation_id}
-          className={`border-t ${
+          className={`border-t transition-colors ${
             isDark
-              ? "border-slate-800 text-slate-300"
-              : "border-slate-100 text-slate-700"
+              ? "border-slate-800 text-slate-300 hover:bg-slate-800"
+              : "border-slate-100 text-slate-700 hover:bg-slate-100"
           }`}
         >
 
-        <td className="px-4 py-3">{r.reservation_id}</td>
+        <td className="px-3 sm:px-4 lg:px-6 py-3">{r.reservation_id}</td>
 
-        <td className="px-4 py-3">
+        <td className="px-3 sm:px-4 lg:px-6 py-3">
           {employees.find(e => e.employee_id === r.employee_id)
             ? `${employees.find(e => e.employee_id === r.employee_id).first_name} ${employees.find(e => e.employee_id === r.employee_id).last_name}`
             : r.employee_id}
         </td>
-        <td className="px-4 py-3">
+        <td className="px-3 sm:px-4 lg:px-6 py-3">
           <span
             className={`px-3 py-1 rounded-full text-xs font-semibold ${
               r.reservation_type === "visitor"
@@ -581,22 +610,28 @@ useEffect(() => {
           </span>
         </td>
 
-        <td className="px-4 py-3">{r.slot_id}</td>
+        <td className="px-3 sm:px-4 lg:px-6 py-3">{r.slot_id}</td>
 
-        <td className="px-4 py-3">{r.reservation_date}</td>
+       <td className="px-3 sm:px-4 lg:px-6 py-3">
+         {new Date(r.reservation_date).toLocaleDateString("en-GB", {
+           day: "2-digit",
+           month: "short",
+           year: "numeric",
+         })}
+       </td>
 
-        <td className="px-4 py-3">{r.start_time}</td>
+        <td className="px-3 sm:px-4 lg:px-6 py-3">{r.start_time}</td>
 
-        <td className="px-4 py-3">{r.end_time}</td>
+        <td className="px-3 sm:px-4 lg:px-6 py-3">{r.end_time}</td>
 
-       <td className="px-4 py-3">
+       <td className="px-3 sm:px-4 lg:px-6 py-3">
          <span
            className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(r.status)}`}
          >
            {r.status}
          </span>
        </td>
-       <td className="px-4 py-3">
+       <td className="px-3 sm:px-4 lg:px-6 py-3">
          <span
            className={`px-3 py-1 rounded-full text-xs font-semibold ${
              r.is_authorized
@@ -608,20 +643,22 @@ useEffect(() => {
          </span>
        </td>
 
-       <td className="px-4 py-3">
+       <td className="px-3 sm:px-4 lg:px-6 py-3">
          {r.vehicle_number || "-"}
        </td>
 
-       <td className="px-4 py-3 flex gap-3">
+       <td className="px-3 sm:px-4 lg:px-6 py-3 flex gap-2">
 
          <button
            onClick={() => openReservationModal(r)}
+           className={`p-2 rounded-lg transition ${isDark ? 'hover:bg-slate-700' : 'hover:bg-blue-100'}`}
          >
            <Edit2 className="h-4 w-4 text-blue-500" />
          </button>
 
          <button
            onClick={() => deleteReservation(r.reservation_id)}
+           className={`p-2 rounded-lg transition ${isDark ? 'hover:bg-slate-700' : 'hover:bg-red-100'}`}
          >
            <Trash2 className="h-4 w-4 text-red-500" />
          </button>
@@ -635,6 +672,7 @@ useEffect(() => {
         </tbody>
 
         </table>
+        </div>
 
         </div>
 
@@ -648,9 +686,9 @@ useEffect(() => {
 
 
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center">
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
 
-          <div className="bg-white rounded-xl p-6 w-[450px]">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
 
             <div className="flex justify-between items-center mb-4">
 
@@ -745,9 +783,9 @@ useEffect(() => {
          </div>
        )}
    {isReservationModalOpen && (
-     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
 
-       <div className="bg-white rounded-xl p-6 w-[500px]">
+       <div className="bg-white rounded-xl p-6 w-full max-w-xl max-h-[90vh] overflow-y-auto">
 
          <div className="flex justify-between items-center mb-5">
 
@@ -831,7 +869,7 @@ useEffect(() => {
             className="w-full border rounded-lg px-3 py-2"
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
             <input
               type="time"
