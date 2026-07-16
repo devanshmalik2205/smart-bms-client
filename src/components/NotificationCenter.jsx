@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Bell, X, CheckCheck, Send, ChevronDown, AlertCircle, Info, Wrench, Users, Megaphone } from 'lucide-react';
+import { Bell, X, CheckCheck, Send, ChevronDown, AlertCircle, Info, Wrench, Users, Megaphone, Maximize2 } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
@@ -130,7 +130,7 @@ function EmptyState({ filter, isDark }) {
 
 // ── Main Component ─────────────────────────────────────────────────────────────
 
-export default function NotificationCenter({ user, isDark, onClose, onUnreadCountChange, fullPage = false }) {
+export default function NotificationCenter({ user, isDark, onClose, onUnreadCountChange, onExpand, fullPage = false }) {
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading]             = useState(true);
     const [filter, setFilter]               = useState('all');
@@ -249,6 +249,11 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
         }
     };
 
+    const handleExpand = () => {
+        onClose?.();
+        onExpand?.();
+    };
+
     const unreadCount = notifications.filter(n => !n.is_read).length;
     const filtered    = filter === 'unread'
         ? notifications.filter(n => !n.is_read)
@@ -337,6 +342,10 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                             <Send className="h-4 w-4" />
                         </button>
                     )}
+                    <button onClick={handleExpand} title="Open full view"
+                            className={`p-1.5 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}>
+                        <Maximize2 className="h-4 w-4" />
+                    </button>
                     <button onClick={onClose}
                             className={`p-1.5 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}>
                         <X className="h-4 w-4" />
