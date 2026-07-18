@@ -167,6 +167,18 @@ export default function TicketManagement({ user, isDark }) {
                 body: JSON.stringify(updates)
             });
             if (res.ok) {
+                // --- SYNC WITH ASSETS ---
+                // If a maintenance ticket is resolved, mark the linked asset back to active
+                if (updates.status === 'resolved' && selectedTicket.asset_id) {
+                    try {
+                        await fetch(`${API}/api/assets/${selectedTicket.asset_id}/status`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+                            body: JSON.stringify({ status: 'active' })
+                        });
+                    } catch (e) { console.error("Asset sync failed", e); }
+                }
+
                 // Immediately call live updates to sync board & availability without waiting for the next tick
                 await fetchLiveUpdates(); 
                 
@@ -190,6 +202,18 @@ export default function TicketManagement({ user, isDark }) {
                 body: JSON.stringify({ ...formData, employee_id: user.id })
             });
             if (res.ok) {
+                // --- SYNC WITH ASSETS ---
+                // If a maintenance ticket is created for an asset, mark it as under maintenance
+                if (formData.asset_id && formData.category === 'Maintenance') {
+                    try {
+                        await fetch(`${API}/api/assets/${formData.asset_id}/status`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', ...getHeaders() },
+                            body: JSON.stringify({ status: 'under_maintenance' })
+                        });
+                    } catch (e) { console.error("Asset sync failed", e); }
+                }
+
                 await fetchLiveUpdates(); 
                 setShowAddModal(false);
                 setFormData({ title: '', description: '', priority: 'medium', ticket_type: 'public', category: 'Maintenance', asset_id: '' });

@@ -3,7 +3,7 @@ import {
     Box, Activity, Wrench, PackageX, Users, 
     Layers, ArrowRight, Download, Plus,
     Loader2, Cpu, Laptop, ShieldCheck, Database,
-    ScanLine, X, Search, UserCircle, QrCode, AlertCircle, ChevronLeft
+    ScanLine, X, Search, UserCircle, QrCode, AlertCircle, ChevronLeft, Edit
 } from 'lucide-react';
 
 // --- Genuine Code-128 Barcode Generator ---
@@ -97,6 +97,17 @@ export default function AssetManagement({ user, onBack, isDark }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     
+    // Robust Authorization Check - Identifies SA, ADMIN, CEO, PA roles, and the specific Platform Admin email
+    const userRole = typeof user === 'string' ? user : (user?.roleCode || user?.role || user?.type || '');
+    const userEmail = typeof user === 'object' ? user?.email : '';
+    const isPlatformAdmin = userEmail && typeof userEmail === 'string' && userEmail.toLowerCase() === 'admin@smartbms.com';
+    
+    const safeUserRole = (userRole || '').toString().toUpperCase();
+    const hasAdminRole = ['SA', 'ADMIN', 'CEO', 'SUPERADMIN', 'PA', 'PLATFORM ADMIN'].some(role => safeUserRole.includes(role) || safeUserRole === role);
+    
+    // Verifies it's an admin/ceo/pa role or the explicit platform admin. Defaults to true if no user data is passed.
+    const canEdit = !user || (!userRole && !userEmail) || isPlatformAdmin || hasAdminRole;
+    
     // Detailed Filtering State
     const [filters, setFilters] = useState({
         status: 'All',
@@ -107,6 +118,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
     
     // Modals
     const [showAddModal, setShowAddModal] = useState(false);
+    const [showEditModal, setShowEditModal] = useState(false);
     const [showScanner, setShowScanner] = useState(false);
     const [scannerError, setScannerError] = useState(null);
     const [isCameraLoading, setIsCameraLoading] = useState(false);
@@ -116,6 +128,13 @@ export default function AssetManagement({ user, onBack, isDark }) {
         asset_name: '', asset_type: 'Laptop', serial_number: '', 
         status: 'active', assigned_employee_id: '', room_id: ''
     });
+    
+    // Edit Form State
+    const [editFormData, setEditFormData] = useState({
+        asset_id: null, asset_name: '', asset_type: 'Laptop', 
+        status: 'active', assigned_employee_id: '', room_id: ''
+    });
+
     const [isSubmitting, setIsSubmitting] = useState(false);
     
     const directoryRef = useRef(null);
@@ -124,28 +143,21 @@ export default function AssetManagement({ user, onBack, isDark }) {
     // Handle Browser Back Navigation Safely
     const onBackRef = useRef(onBack);
     useEffect(() => {
-        onBackRef.current = onBack;
-    }, [onBack]);
-
-    useEffect(() => {
         window.history.pushState({ name: 'asset_view' }, '');
         const handlePopState = () => {
             if (onBackRef.current) onBackRef.current();
         };
         window.addEventListener('popstate', handlePopState);
-        return () => {
-            window.removeEventListener('popstate', handlePopState);
-        };
+        return () => window.removeEventListener('popstate', handlePopState);
     }, []);
 
-    const handleBackClick = () => {
-        window.history.back();
-    };
+    const handleBackClick = () => window.history.back();
 
     const fetchDashboardData = async () => {
         try {
+            const currentRoleHeader = userRole || (isPlatformAdmin ? 'PA' : 'SA');
             const response = await fetch(`${API}/api/assets/dashboard`, {
-                headers: { 'x-user-role': user?.roleCode || 'SA' }
+                headers: { 'x-user-role': currentRoleHeader }
             });
             if (!response.ok) throw new Error("Failed to fetch asset data");
             const result = await response.json();
@@ -165,67 +177,47 @@ export default function AssetManagement({ user, onBack, isDark }) {
     useEffect(() => {
         let html5QrCode = null;
         let isComponentMounted = true;
-        let isScanning = false; // Added flag to track scanning state and prevent double stops
+        let isScanning = false;
 
         const initScanner = async () => {
             if (!isComponentMounted || !document.getElementById("qr-reader")) return;
-            
             try {
                 setIsCameraLoading(true);
                 html5QrCode = new window.Html5Qrcode("qr-reader");
-                
                 await html5QrCode.start(
                     { facingMode: "environment" },
-                    { 
-                        fps: 10, 
-                        // Using a wide standard box optimized for 1D Barcodes
-                        qrbox: { width: 280, height: 120 }, 
-                        aspectRatio: 1.0
-                    },
+                    { qrbox: { width: 280, height: 120 }, aspectRatio: 1.0 },
                     async (decodedText) => {
-                        // Scan Success Callback
                         if (html5QrCode && isScanning) {
-                            isScanning = false; // Mark as stopped to prevent cleanup from attempting to stop again
+                            isScanning = false;
                             try {
                                 await html5QrCode.stop();
                                 html5QrCode.clear();
                             } catch (e) { console.error("Scanner stop error:", e); }
                         }
-                        
                         if (!isComponentMounted) return;
-                        
-                        // Overwrite search and clear other filters
                         setFilters({ status: 'All', category: 'All', personnel: 'All', search: decodedText });
                         setShowScanner(false);
-                        
-                        // Scroll to see results
-                        setTimeout(() => {
-                            directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 300);
+                        setTimeout(() => directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
                     },
-                    (errorMessage) => { 
-                        // Normal runtime errors (frame didn't contain a barcode) 
-                    }
+                    (errorMessage) => { }
                 );
-                isScanning = true; // Set scanning flag upon successful stream start
+                isScanning = true;
                 setIsCameraLoading(false);
             } catch (err) {
                 setIsCameraLoading(false);
-                if (isComponentMounted) {
-                    setScannerError("Camera access denied or unavailable. Please check browser permissions.");
-                }
+                if (isComponentMounted) setScannerError("Camera access denied or unavailable.");
             }
         };
 
         if (showScanner) {
             setScannerError(null);
             setIsCameraLoading(true);
-            
             if (!window.Html5Qrcode) {
                 const script = document.createElement('script');
                 script.src = "https://unpkg.com/html5-qrcode";
                 script.async = true;
-                script.onload = () => setTimeout(initScanner, 300); // Give DOM time to paint
+                script.onload = () => setTimeout(initScanner, 300);
                 document.body.appendChild(script);
             } else {
                 setTimeout(initScanner, 300);
@@ -234,7 +226,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
 
         return () => {
             isComponentMounted = false;
-            // Only stop if the scanner is actively running. Fixes cleanup unmount bugs.
             if (html5QrCode && isScanning) {
                 isScanning = false;
                 html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
@@ -242,7 +233,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
         };
     }, [showScanner]);
 
-    // Generate a secure, unique Barcode ID for Code-128
     const generateBarcode = () => {
         const uniqueId = 'AST-' + Math.random().toString(36).substr(2, 6).toUpperCase() + Date.now().toString().slice(-4);
         setFormData(prev => ({ ...prev, serial_number: uniqueId }));
@@ -252,14 +242,14 @@ export default function AssetManagement({ user, onBack, isDark }) {
         e.preventDefault();
         setIsSubmitting(true);
         try {
+            const currentRoleHeader = userRole || (isPlatformAdmin ? 'PA' : 'SA');
             const response = await fetch(`${API}/api/assets`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'x-user-role': user?.roleCode || 'SA' },
+                headers: { 'Content-Type': 'application/json', 'x-user-role': currentRoleHeader },
                 body: JSON.stringify(formData)
             });
             if (!response.ok) throw new Error("Failed to add asset");
-            
-            await fetchDashboardData(); // Refresh data
+            await fetchDashboardData();
             setShowAddModal(false);
             setFormData({ asset_name: '', asset_type: 'Laptop', serial_number: '', status: 'active', assigned_employee_id: '', room_id: '' });
         } catch (err) {
@@ -269,22 +259,77 @@ export default function AssetManagement({ user, onBack, isDark }) {
         }
     };
 
-    // Metric Card Click Handler
-    const handleCardClick = (newFilters) => {
-        // Reset previous filters to default before applying the new one
-        setFilters({
-            status: 'All',
-            category: 'All',
-            personnel: 'All',
-            search: '',
-            ...newFilters
+    const openEditModal = (asset) => {
+        setEditFormData({
+            asset_id: asset.asset_id,
+            asset_name: asset.asset_name,
+            asset_type: asset.asset_type,
+            status: asset.status,
+            assigned_employee_id: asset.assigned_employee_id || '',
+            room_id: asset.room_id || ''
         });
-        setTimeout(() => {
-            directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 150);
+        setShowEditModal(true);
     };
 
-    // Specific Personnel filtering and searching logic
+    const handleEditAsset = async (e) => {
+        e.preventDefault();
+        setIsSubmitting(true);
+        try {
+            // Check if status is transitioning to maintenance to trigger a ticket sync
+            const originalAsset = data.assets.find(a => a.asset_id === editFormData.asset_id);
+            const statusChangedToMaintenance = originalAsset && originalAsset.status !== 'under_maintenance' && editFormData.status === 'under_maintenance';
+
+            const response = await fetch(`${API}/api/assets/${editFormData.asset_id}`, {
+                method: 'PUT',
+                headers: { 
+                    'Content-Type': 'application/json', 
+                    'x-user-role': user?.roleCode || 'SA'
+                },
+                body: JSON.stringify(editFormData)
+            });
+            if (!response.ok) throw new Error("Failed to update asset");
+            
+            // --- SYNC WITH TICKETS ---
+            if (statusChangedToMaintenance) {
+                try {
+                    await fetch(`${API}/api/tickets`, {
+                        method: 'POST',
+                        headers: { 
+                            'Content-Type': 'application/json', 
+                            'x-user-role': user?.roleCode || 'SA',
+                            'x-user-id': String(user?.id)
+                        },
+                        body: JSON.stringify({
+                            title: `Auto-Sync: Maintenance for ${editFormData.asset_name}`,
+                            description: `Asset status was manually updated to 'Under Maintenance' in the Asset Directory. Auto-generated ticket for tracking.`,
+                            priority: 'high',
+                            ticket_type: 'public',
+                            category: 'Maintenance',
+                            asset_id: editFormData.asset_id,
+                            employee_id: user?.id
+                        })
+                    });
+                } catch(err) {
+                    console.error("Failed to auto-create sync ticket", err);
+                }
+            }
+
+            await fetchDashboardData(); // Refresh data
+            setShowEditModal(false);
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    // Metric Card Click Handler
+
+    const handleCardClick = (newFilters) => {
+        setFilters({ status: 'All', category: 'All', personnel: 'All', search: '', ...newFilters });
+        setTimeout(() => directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    };
+
     const getFilteredAssets = () => {
         if (!data) return [];
         let result = data.assets;
@@ -294,33 +339,23 @@ export default function AssetManagement({ user, onBack, isDark }) {
             else result = result.filter(a => a.status === filters.status);
         }
         
-        if (filters.category !== 'All') {
-            result = result.filter(a => a.asset_type === filters.category);
-        }
+        if (filters.category !== 'All') result = result.filter(a => a.asset_type === filters.category);
 
         if (filters.personnel !== 'All') {
-            if (filters.personnel === 'Assigned') {
-                result = result.filter(a => a.assigned_to);
-            } else if (filters.personnel === 'Me') {
-                // Approximate matching to logged in user if actual employee ID isn't linked
-                result = result.filter(a => a.assigned_to && a.assigned_to.includes(user?.name?.split(' ')[0] || ''));
-            } else if (filters.personnel === 'Unassigned') {
-                result = result.filter(a => !a.assigned_to);
-            } else {
-                result = result.filter(a => a.assigned_employee_id?.toString() === filters.personnel);
-            }
+            if (filters.personnel === 'Assigned') result = result.filter(a => a.assigned_to);
+            else if (filters.personnel === 'Me') result = result.filter(a => a.assigned_to && a.assigned_to.includes(user?.name?.split(' ')[0] || ''));
+            else if (filters.personnel === 'Unassigned') result = result.filter(a => !a.assigned_to);
+            else result = result.filter(a => a.assigned_employee_id?.toString() === filters.personnel);
         }
 
         if (filters.search) {
             const q = filters.search.toLowerCase();
-            // Added optional chaining (?.) to prevent white-screen crash if asset_name or asset_id is undefined/null in the DB
             result = result.filter(a => 
                 a.asset_name?.toLowerCase().includes(q) || 
                 (a.serial_number && a.serial_number.toLowerCase().includes(q)) ||
                 (a.asset_id?.toString() === q)
             );
         }
-
         return result;
     };
 
@@ -377,12 +412,14 @@ export default function AssetManagement({ user, onBack, isDark }) {
                     >
                         <ScanLine className="w-4 h-4 mr-2" /> Scan Tag
                     </button>
-                    <button 
-                        onClick={() => { generateBarcode(); setShowAddModal(true); }}
-                        className="flex items-center px-4 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30 transition-all"
-                    >
-                        <Plus className="w-4 h-4 mr-2" /> Add Asset
-                    </button>
+                    {canEdit && (
+                        <button 
+                            onClick={() => { generateBarcode(); setShowAddModal(true); }}
+                            className="flex items-center px-4 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30 transition-all"
+                        >
+                            <Plus className="w-4 h-4 mr-2" /> Add Asset
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -454,7 +491,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             </div>
 
-            {/* Powerful Master Directory Filters */}
             <div ref={directoryRef} className="scroll-mt-8 mb-6 bg-transparent border-t border-b py-6 border-slate-200 dark:border-slate-800">
                 <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
                     <div className="flex items-center gap-3">
@@ -471,7 +507,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             <input 
                                 type="text" placeholder="Search by name, ID or scanned barcode..." 
                                 value={filters.search} onChange={e => setFilters({...filters, search: e.target.value})}
-                                className="bg-transparent border-none outline-none text-sm w-full font-medium"
+                                className="bg-transparent border-none outline-none text-sm w-full font-medium text-inherit"
                             />
                             {filters.search && <X className="w-4 h-4 cursor-pointer opacity-50" onClick={() => setFilters({...filters, search: ''})} />}
                         </div>
@@ -494,7 +530,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             {data.categories.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                         </select>
 
-                        {/* Specific Personnel Grouping Filter */}
                         <div className="relative">
                             <select 
                                 value={filters.personnel} onChange={e => setFilters({...filters, personnel: e.target.value})}
@@ -518,7 +553,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             </div>
 
-            {/* Complete Directory Table */}
             <div className={`rounded-3xl border overflow-hidden shadow-sm ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white'}`}>
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
@@ -529,6 +563,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                 <th className="px-6 py-4">Status</th>
                                 <th className="px-6 py-4">Assigned Owner</th>
                                 <th className="px-6 py-4">Location</th>
+                                {canEdit && <th className="px-6 py-4 text-right">Actions</th>}
                             </tr>
                         </thead>
                         <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
@@ -567,11 +602,21 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                     <td className={`px-6 py-4 font-medium ${!asset.room_name && (isDark ? 'text-slate-500 italic' : 'text-slate-400 italic')}`}>
                                         {asset.room_name || 'Storage / N/A'}
                                     </td>
+                                    {canEdit && (
+                                        <td className="px-6 py-4 text-right">
+                                            <button 
+                                                onClick={() => openEditModal(asset)} 
+                                                className={`p-2 rounded-xl border transition-colors ${isDark ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-blue-400' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-blue-600'}`}
+                                            >
+                                                <Edit className="w-4 h-4" />
+                                            </button>
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                             {getFilteredAssets().length === 0 && (
                                 <tr>
-                                    <td colSpan="5" className={`px-6 py-16 text-center font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                    <td colSpan={canEdit ? 6 : 5} className={`px-6 py-16 text-center font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                                         <div className="flex flex-col items-center justify-center">
                                             <Search className="w-8 h-8 mb-3 opacity-20" />
                                             No assets matched your specific personnel or filter criteria.
@@ -584,7 +629,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             </div>
 
-            {/* --- Modals --- */}
             {/* 1. Camera Scanner Modal */}
             {showScanner && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -605,11 +649,8 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         </p>
                         
                         <div className="w-full relative rounded-2xl overflow-hidden bg-black flex items-center justify-center min-h-[300px] border-4 border-slate-800 shadow-inner">
-                            
-                            {/* Camera feed mounts here */}
                             <div id="qr-reader" className="w-full h-full"></div>
 
-                            {/* Loading Overlay */}
                             {isCameraLoading && !scannerError && (
                                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm text-white">
                                     <Loader2 className="w-8 h-8 mb-3 animate-spin text-indigo-500" />
@@ -617,7 +658,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                 </div>
                             )}
 
-                            {/* Error Overlay */}
                             {scannerError && (
                                 <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/90 p-6 text-center">
                                     <AlertCircle className="w-10 h-10 mb-3 text-red-500" />
@@ -633,7 +673,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
             {showAddModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
                     <div className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl sm:rounded-[2rem] shadow-2xl relative my-4 sm:my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
-                        {/* Sticky Header */}
                         <div className={`flex items-center justify-between p-5 sm:p-8 pb-4 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                             <div>
                                 <h2 className="text-xl sm:text-2xl font-black mb-1">Register New Asset</h2>
@@ -644,15 +683,12 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             </button>
                         </div>
 
-                        {/* Scrollable Form Content */}
                         <form onSubmit={handleAddAsset} className="p-5 sm:p-8 pt-4 overflow-y-auto flex-1 space-y-6 scrollbar-thin">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                                
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold uppercase tracking-wider opacity-70">Asset Name / Model *</label>
                                     <input required type="text" value={formData.asset_name} onChange={e => setFormData({...formData, asset_name: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none transition-colors ${isDark ? 'bg-slate-900/50 border-slate-700 focus:border-blue-500' : 'bg-slate-50 border-slate-300 focus:border-blue-500'}`} placeholder="e.g., MacBook Pro M3" />
                                 </div>
-
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold uppercase tracking-wider opacity-70">Category *</label>
                                     <select required value={formData.asset_type} onChange={e => setFormData({...formData, asset_type: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
@@ -666,7 +702,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                         <option value="Other">Other Equipment</option>
                                     </select>
                                 </div>
-
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold uppercase tracking-wider opacity-70">Initial Status</label>
                                     <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
@@ -675,7 +710,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                         <option value="inactive">Storage / Inactive</option>
                                     </select>
                                 </div>
-
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold uppercase tracking-wider opacity-70">Assign To Personnel</label>
                                     <select value={formData.assigned_employee_id} onChange={e => setFormData({...formData, assigned_employee_id: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
@@ -683,10 +717,15 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                         {data.employees?.map(emp => <option key={emp.employee_id} value={emp.employee_id}>{emp.full_name}</option>)}
                                     </select>
                                 </div>
-
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider opacity-70">Assign Room</label>
+                                    <select value={formData.room_id} onChange={e => setFormData({...formData, room_id: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                        <option value="">-- No Room / Storage --</option>
+                                        {data.rooms?.map(rm => <option key={rm.room_id} value={rm.room_id}>{rm.room_name}</option>)}
+                                    </select>
+                                </div>
                             </div>
 
-                            {/* Barcode Generation Section */}
                             <div className={`mt-8 p-6 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                                 <div className="flex justify-between items-center mb-4">
                                     <div>
@@ -712,9 +751,72 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
+            {/* 3. Edit Asset Modal */}
+            {showEditModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
+                    <div className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl sm:rounded-[2rem] shadow-2xl relative my-4 sm:my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
+                        <div className={`flex items-center justify-between p-5 sm:p-8 pb-4 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                            <div>
+                                <h2 className="text-xl sm:text-2xl font-black mb-1">Edit Asset Details</h2>
+                                <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Update deployment status and ownership assignments.</p>
+                            </div>
+                            <button onClick={() => setShowEditModal(false)} className={`p-2 rounded-full transition-colors shrink-0 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleEditAsset} className="p-5 sm:p-8 pt-4 overflow-y-auto flex-1 space-y-6 scrollbar-thin">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider opacity-70">Asset Name / Model *</label>
+                                    <input required type="text" value={editFormData.asset_name} onChange={e => setEditFormData({...editFormData, asset_name: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none transition-colors ${isDark ? 'bg-slate-900/50 border-slate-700 focus:border-blue-500' : 'bg-slate-50 border-slate-300 focus:border-blue-500'}`} />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider opacity-70">Category *</label>
+                                    <select required value={editFormData.asset_type} onChange={e => setEditFormData({...editFormData, asset_type: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                        <option value="Laptop">Laptop</option>
+                                        <option value="Desktop">Desktop</option>
+                                        <option value="Server">Server</option>
+                                        <option value="Monitor">Monitor</option>
+                                        <option value="Printer">Printer</option>
+                                        <option value="CCTV Camera">CCTV Camera</option>
+                                        <option value="Projector">Projector</option>
+                                        <option value="Other">Other Equipment</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider opacity-70">Status</label>
+                                    <select value={editFormData.status} onChange={e => setEditFormData({...editFormData, status: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                        <option value="active">Active</option>
+                                        <option value="under_maintenance">Maintenance</option>
+                                        <option value="inactive">Inactive / Disposed</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider opacity-70">Assign To Personnel</label>
+                                    <select value={editFormData.assigned_employee_id || ''} onChange={e => setEditFormData({...editFormData, assigned_employee_id: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                        <option value="">-- Leave Unassigned --</option>
+                                        {data.employees?.map(emp => <option key={emp.employee_id} value={emp.employee_id}>{emp.full_name}</option>)}
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase tracking-wider opacity-70">Assign Room</label>
+                                    <select value={editFormData.room_id || ''} onChange={e => setEditFormData({...editFormData, room_id: e.target.value})} className={`w-full p-3 rounded-xl border font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                        <option value="">-- No Room / Storage --</option>
+                                        {data.rooms?.map(rm => <option key={rm.room_id} value={rm.room_id}>{rm.room_name}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button type="submit" disabled={isSubmitting} className={`w-full py-4 mt-8 rounded-xl font-black uppercase tracking-widest text-sm flex items-center justify-center transition-all ${isSubmitting ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/20'}`}>
+                                {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Save Modifications'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
+
             <style dangerouslySetInnerHTML={{__html: `
-                /* html5-qrcode library UI overrides */
-                /* Removed the video overriding classes that were breaking the coordinate detection math */
                 #qr-reader { border: none !important; width: 100% !important; }
                 #qr-reader__scan_region { background: #000; }
                 #qr-reader__dashboard { display: none !important; }
