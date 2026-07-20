@@ -252,13 +252,13 @@ const DepartmentCard = ({ department, index, isDark }) => {
                             <div className="absolute inset-0 bg-white/30 w-full animate-[shimmer_2s_infinite]" />
                         </motion.div>
                     </div>
-                </div>
+</div>
             </div>
         </motion.div>
     );
 };
 
-export default function BuildingManagement({ user, targetOrgId, isDark, onBack }) {
+export default function BuildingManagement({ user, targetOrgId, isDark, onBack, initialSelection, onClearIntent }) {
     const [branches, setBranches] = useState([]);
     const [activeBranchId, setActiveBranchId] = useState(null);
     
@@ -325,6 +325,21 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack }
     const handleBackClick = () => {
         window.history.back();
     };
+
+    useEffect(() => {
+        if (initialSelection && initialSelection.qr_action === 'book') {
+            setActiveBranchId(initialSelection.branchId);
+            setActiveBuildingId(initialSelection.buildingId);
+            setActiveFloorId(initialSelection.floorId);
+            setPendingScannedRoom({ id: initialSelection.roomId, floor: initialSelection.floorId });
+            setSelectedDate(new Date().toISOString().split('T')[0]);
+            
+            setBookingSuccess("Validating secure deep link... Please wait.");
+            setTimeout(() => setBookingSuccess(null), 3000);
+            
+            if (onClearIntent) onClearIntent();
+        }
+    }, [initialSelection, onClearIntent]);
 
     useEffect(() => {
         const fetchBranches = async () => {
@@ -472,13 +487,29 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack }
                     { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
                     (decodedText) => {
                         if (html5QrCode) {
-                            html5QrCode.stop().then(() => {
+                                html5QrCode.stop().then(() => {
                                 html5QrCode.clear();
                                 setShowScannerModal(false);
                                 
                                 try {
-                                    const data = JSON.parse(decodedText);
-                                    if (data.type === 'room' && data.id) {
+                                    let data;
+                                    // Handle legacy JSON format
+                                    if (decodedText.startsWith('{')) {
+                                        data = JSON.parse(decodedText);
+                                    } 
+                                    // Handle New Native deep link URL format
+                                    else if (decodedText.includes('qr_action=book')) {
+                                        const url = new URL(decodedText);
+                                        data = {
+                                            type: 'room',
+                                            id: url.searchParams.get('roomId'),
+                                            floor: url.searchParams.get('floorId'),
+                                            building: url.searchParams.get('buildingId'),
+                                            branch: url.searchParams.get('branchId')
+                                        };
+                                    }
+
+                                    if (data && data.type === 'room' && data.id) {
                                         // Automatically navigate hierarchy
                                         if (data.branch) setActiveBranchId(data.branch);
                                         if (data.building) setActiveBuildingId(data.building);
@@ -602,15 +633,11 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack }
 
     const currentQrUrl = useMemo(() => {
         if (!selectedRoom) return '';
-        const qrDataObj = {
-            type: 'room', 
-            id: selectedRoom.room_id, 
-            floor: activeFloorId, 
-            building: activeBuildingId, 
-            branch: activeBranchId
-        };
-        const qrDataStr = encodeURIComponent(JSON.stringify(qrDataObj));
-        return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${qrDataStr}`;
+        // Use current origin so it scales perfectly on prod or localhost
+        const baseUrl = window.location.origin + window.location.pathname; 
+        const qs = `?qr_action=book&roomId=${selectedRoom.room_id}&floorId=${activeFloorId}&buildingId=${activeBuildingId}&branchId=${activeBranchId}`;
+        const targetUrl = encodeURIComponent(`${baseUrl}${qs}`);
+        return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${targetUrl}`;
     }, [selectedRoom, activeFloorId, activeBuildingId, activeBranchId]);
 
     const handleDownloadQR = async () => {
@@ -633,7 +660,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack }
 
     const handlePrintQR = () => {
          if (!currentQrUrl) return;
-         const printWin = window.open('', '_blank');
+        const printWin = window.open('', '_blank');
          printWin.document.write(`
              <html>
                  <head><title>Print QR - ${selectedRoom.room_name}</title></head>
@@ -641,7 +668,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack }
                      <h1 style="margin-bottom: 5px;">${selectedRoom.room_name}</h1>
                      <h3 style="margin-top: 0; color: #555;">Room Code: ${selectedRoom.room_code}</h3>
                      <img src="${currentQrUrl}" style="width:350px; height:350px; margin: 20px 0;" />
-                     <p style="font-size: 1.2rem; max-width: 400px; text-align: center;">Scan this QR code using the Smart BMS Portal to instantly book or view space availability.</p>
+                     <p style="font-size: 1.2rem; max-width: 400px; text-align: center;">Scan this QR code natively using your smartphone camera to instantly open the booking page!</p>
                  </body>
              </html>
          `);
