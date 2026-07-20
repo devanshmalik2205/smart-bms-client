@@ -261,6 +261,7 @@ const DepartmentCard = ({ department, index, isDark }) => {
 export default function BuildingManagement({ user, targetOrgId, isDark, onBack, initialSelection, onClearIntent }) {
     const [branches, setBranches] = useState([]);
     const [activeBranchId, setActiveBranchId] = useState(null);
+    const roomDetailsRef = useRef(null);
     
     const [buildings, setBuildings] = useState([]);
     const [activeBuildingId, setActiveBuildingId] = useState(null);
@@ -449,6 +450,13 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                 setSelectedRoom(room);
                 setActiveTab('space');
                 setPendingScannedRoom(null);
+                setBookingSuccess(`Room ${room.room_name} verified! You may now book it.`);
+                setTimeout(() => setBookingSuccess(null), 3500);
+                
+                // Smooth scroll to the booking panel after framer-motion renders it
+                setTimeout(() => {
+                    roomDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 400);
             } else {
                 setFetchError("The scanned room does not exist on this floor.");
                 setPendingScannedRoom(null);
@@ -983,10 +991,10 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                             </div>
 
                                             {/* Action Sidebar / Details Panel */}
-                                            <div className="flex flex-col gap-6">
+                                            <div className="flex flex-col gap-6" ref={roomDetailsRef}>
                                                 <AnimatePresence mode="wait">
                                                     {selectedRoom ? (
-                                                        <motion.div 
+                                                        <motion.div
                                                             key="selected-room"
                                                             initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
                                                             className={`p-5 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] border shadow-xl backdrop-blur-md ${isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white border-slate-200'}`}
