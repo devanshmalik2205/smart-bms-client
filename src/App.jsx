@@ -82,7 +82,7 @@ const FEATURE_MODULES = [
         color: 'bg-blue-500',
         features: [
             { name: 'Organization Management', roles: ['PA', 'SA'] },
-            { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] },
+            { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'HR', 'IT', 'DM', 'SM', 'SS', 'MS', 'EMP'] },
             { name: 'Asset Management', roles: ['PA', 'SA', 'CEO', 'BM', 'IT', 'MM'] },
             { name: 'Utility Consumption Monitoring', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] }
         ]

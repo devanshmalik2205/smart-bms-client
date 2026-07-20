@@ -70,9 +70,20 @@ function ComposePanel({ isDark, onSend }) {
     );
 }
 
-function NotifCard({ n, isDark, onMarkRead }) {
+function NotifCard({ n, isDark, onMarkRead, onBookingAction }) {
     const cfg  = TYPE_CONFIG[n.type] || TYPE_CONFIG.general;
     const Icon = cfg.icon;
+    
+    let parsedContent = null;
+    let textContent = n.content;
+    try {
+        const parsed = JSON.parse(n.content);
+        if (parsed && typeof parsed === 'object' && parsed.text) {
+            parsedContent = parsed;
+            textContent = parsed.text;
+        }
+    } catch(e) {}
+    
     return (
         <div
             onClick={() => !n.is_read && onMarkRead(n.notification_id)}
@@ -86,7 +97,15 @@ function NotifCard({ n, isDark, onMarkRead }) {
                     <p className={`text-sm font-semibold leading-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{n.title}</p>
                     <span className={`text-[11px] shrink-0 mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{timeAgo(n.created_at)}</span>
                 </div>
-                <p className={`text-xs mt-1 leading-relaxed line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{n.content}</p>
+                <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{textContent}</p>
+                
+                {parsedContent?.action === 'booking_request' && (
+                    <div className="mt-2.5 flex gap-2">
+                        <button onClick={(e) => { e.stopPropagation(); onBookingAction(parsedContent.booking_id, 'confirmed', n.notification_id); }} className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-bold rounded-lg shadow-sm transition-all active:scale-95">Approve Access</button>
+                        <button onClick={(e) => { e.stopPropagation(); onBookingAction(parsedContent.booking_id, 'cancelled', n.notification_id); }} className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-500 text-[10px] font-bold rounded-lg transition-all active:scale-95">Decline</button>
+                    </div>
+                )}
+                
                 <div className="flex items-center gap-2 mt-1.5">
                     <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${isDark ? cfg.dark : cfg.light}`}>{cfg.label}</span>
                     {n.sender_name && <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>· {n.sender_name}</span>}
@@ -145,6 +164,7 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
         'Content-Type': 'application/json',
         'x-user-id': String(user?.id || ''),
         'x-org-id':  String(user?.orgId || 1),
+        'x-user-role': String(user?.roleCode || 'EMP')
     };
 
     // ── INITIAL LOAD — fetches all, sets highwater mark ───────────────────────
@@ -241,11 +261,35 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                 return { error: err.error || 'Failed to send.' };
             }
             setShowCompose(false);
-            // Force an immediate poll so the sender also sees their own notification
             await pollNewNotifications();
             return {};
         } catch {
             return { error: 'Network error. Please try again.' };
+        }
+    };
+
+    const handleBookingAction = async (bookingId, status, notifId) => {
+        try {
+            const res = await fetch(`${API}/api/bookings/${bookingId}/status`, {
+                method: 'PATCH',
+                headers,
+                body: JSON.stringify({ status })
+            });
+            if (res.ok) {
+                // Instantly rewrite the notification text locally so buttons disappear
+                setNotifications(prev => prev.map(n => {
+                    if (n.notification_id === notifId) {
+                        return { ...n, content: JSON.stringify({ text: `Request successfully ${status === 'confirmed' ? 'Approved' : 'Declined'}.`, action: 'resolved' }) };
+                    }
+                    return n;
+                }));
+                markRead(notifId);
+            } else {
+                const data = await res.json().catch(()=>{});
+                alert(data.error || "Failed to process booking action");
+            }
+        } catch(e) {
+            alert(e.message);
         }
     };
 
@@ -305,7 +349,7 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                     ) : filtered.length === 0 ? (
                         <EmptyState filter={filter} isDark={isDark} />
                     ) : (
-                        <div>{filtered.map(n => <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} />)}</div>
+                        <div>{filtered.map(n => <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} onBookingAction={handleBookingAction} />)}</div>
                     )}
                 </div>
             </div>
@@ -363,7 +407,7 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
                 ) : filtered.length === 0 ? (
                     <EmptyState filter={filter} isDark={isDark} />
                 ) : (
-                    filtered.map(n => <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} />)
+                    filtered.map(n => <NotifCard key={n.notification_id} n={n} isDark={isDark} onMarkRead={markRead} onBookingAction={handleBookingAction} />)
                 )}
             </div>
 

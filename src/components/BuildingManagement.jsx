@@ -6,7 +6,8 @@ import {
     Search, Server, Network, Loader2, Briefcase, Code, 
     Calculator, Wrench, Headset, Home, DoorOpen,
     ArrowRight, AlertCircle, Calendar as CalendarIcon,
-    Monitor, Wifi, Clock, Lock, QrCode, ScanLine, Printer, Download, X, ChevronLeft
+    Monitor, Wifi, Clock, Lock, QrCode, ScanLine, Printer, Download, X, ChevronLeft,
+    Trash2, UserPlus, Info
 } from 'lucide-react';
 
 const getDepartmentIcon = (name) => {
@@ -272,6 +273,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
     const [departments, setDepartments] = useState([]);
     const [rooms, setRooms] = useState([]);
     const [bookings, setBookings] = useState([]);
+    const [employees, setEmployees] = useState([]);
     
     const [activeTab, setActiveTab] = useState('space'); 
     const [searchQuery, setSearchQuery] = useState('');
@@ -284,8 +286,15 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
     const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
     const [selectedRoom, setSelectedRoom] = useState(null);
     const [bookingPurpose, setBookingPurpose] = useState('Quick Sync');
+    const [bookingStartTime, setBookingStartTime] = useState('10:00');
+    const [bookingEndTime, setBookingEndTime] = useState('11:00');
+    const [inviteeInput, setInviteeInput] = useState('');
+    const [selectedInvitees, setSelectedInvitees] = useState([]);
+    
+    const [selectedBooking, setSelectedBooking] = useState(null);
     const [isBookingLoading, setIsBookingLoading] = useState(false);
     const [bookingSuccess, setBookingSuccess] = useState(null);
+    const [bookingActionError, setBookingActionError] = useState(null);
 
     // QR Features State
     const [showQRModal, setShowQRModal] = useState(false);
@@ -347,9 +356,15 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
             setIsLoading(prev => ({ ...prev, branches: true }));
             setFetchError(null);
             try {
-                const res = await fetch(`${apiUrl}/api/branches`, { headers: authHeaders });
-                if (res.ok) setBranches(await res.json());
+                const [branchRes, empRes] = await Promise.all([
+                    fetch(`${apiUrl}/api/branches`, { headers: authHeaders }),
+                    fetch(`${apiUrl}/api/employees`, { headers: authHeaders }).catch(() => ({ ok: false }))
+                ]);
+                
+                if (branchRes.ok) setBranches(await branchRes.json());
                 else setBranches([]);
+                
+                if (empRes && empRes.ok) setEmployees(await empRes.json());
             } catch (err) {
                 setFetchError(`Network Error: ${err.message}`);
             } finally {
@@ -578,6 +593,56 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
         d.description?.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
+    // Dynamic Time Slot Generation (8 AM to 6 PM)
+    const availableStartTimes = useMemo(() => {
+        const slots = [];
+        const now = new Date();
+        const isToday = selectedDate === now.toISOString().split('T')[0];
+        
+        for (let h = 8; h <= 17; h++) {
+            for (let m of [0, 30]) {
+                if (isToday) {
+                    if (h < now.getHours() || (h === now.getHours() && m <= now.getMinutes())) continue;
+                }
+                const timeString = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                const labelString = `${h > 12 ? h - 12 : h}:${m.toString().padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                slots.push({ value: timeString, label: labelString });
+            }
+        }
+        return slots;
+    }, [selectedDate]);
+
+    const availableEndTimes = useMemo(() => {
+        const slots = [];
+        const [startH, startM] = bookingStartTime.split(':').map(Number);
+        const startTotal = startH * 60 + startM;
+
+        for (let h = 8; h <= 18; h++) {
+            for (let m of [0, 30]) {
+                if (h === 18 && m === 30) continue; 
+                const slotTotal = h * 60 + m;
+                if (slotTotal > startTotal) {
+                    const timeString = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                    const labelString = `${h > 12 ? h - 12 : h}:${m.toString().padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                    slots.push({ value: timeString, label: labelString });
+                }
+            }
+        }
+        return slots;
+    }, [bookingStartTime]);
+
+    useEffect(() => {
+        if (availableStartTimes.length > 0 && !availableStartTimes.find(t => t.value === bookingStartTime)) {
+            setBookingStartTime(availableStartTimes[0].value);
+        }
+    }, [availableStartTimes, bookingStartTime]);
+
+    useEffect(() => {
+        if (availableEndTimes.length > 0 && !availableEndTimes.find(t => t.value === bookingEndTime)) {
+            setBookingEndTime(availableEndTimes[0].value);
+        }
+    }, [availableEndTimes, bookingEndTime]);
+
     const getRoomBookings = (roomId) => bookings.filter(b => b.room_id === roomId && new Date(b.start_time).toISOString().split('T')[0] === selectedDate);
     const getDepartmentsForRoom = (room) => (room.room_type === 'office' || room.room_type === 'workspace') ? departments.filter(d => String(d.floor_id) === String(room.floor_id)) : [];
 
@@ -592,11 +657,12 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
     };
 
     const handleQuickBook = async () => {
-        if (!selectedRoom) return;
-        setIsBookingLoading(true); setBookingSuccess(null); setFetchError(null);
+        if (!selectedRoom || availableStartTimes.length === 0) return;
+        setIsBookingLoading(true); setBookingSuccess(null); setBookingActionError(null); setFetchError(null);
 
-        const start = `${selectedDate}T10:00:00.000Z`;
-        const end = `${selectedDate}T11:00:00.000Z`;
+        // Ensures Local Time format is correctly converted to UTC for DB
+        const startLocal = new Date(`${selectedDate}T${bookingStartTime}:00`);
+        const endLocal = new Date(`${selectedDate}T${bookingEndTime}:00`);
 
         try {
             const res = await fetch(`${apiUrl}/api/bookings`, {
@@ -605,31 +671,89 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                 body: JSON.stringify({
                     room_id: selectedRoom.room_id, 
                     employee_id: user?.id || 1, 
-                    start_time: start, 
-                    end_time: end, 
-                    purpose: bookingPurpose
+                    start_time: startLocal.toISOString(), 
+                    end_time: endLocal.toISOString(), 
+                    purpose: bookingPurpose,
+                    invitees: selectedInvitees.join(', ')
                 })
             });
 
             if (res.ok) {
                 const newBooking = await res.json();
                 setBookings(prev => [...prev, newBooking]);
+                setSelectedInvitees([]);
+                setBookingPurpose('');
                 setBookingSuccess(needsApproval ? "Space requested! Pending manager approval." : "Space successfully booked instantly!");
                 setTimeout(() => setBookingSuccess(null), 4000);
-            } else throw new Error("Failed to book space");
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || "Failed to book space");
+            }
         } catch (err) {
-            setFetchError(err.message);
+            setBookingActionError(err.message);
         } finally {
             setIsBookingLoading(false);
         }
     };
 
+    const handleUpdateBookingStatus = async (bookingId, newStatus) => {
+        if (!canManageDedicated) return;
+        try {
+            const res = await fetch(`${apiUrl}/api/bookings/${bookingId}/status`, {
+                method: 'PATCH',
+                headers: authHeaders,
+                body: JSON.stringify({ status: newStatus })
+            });
+            if (res.ok) {
+                const updatedBooking = await res.json();
+                if (newStatus === 'cancelled') {
+                    setBookings(prev => prev.filter(b => b.booking_id !== bookingId));
+                } else {
+                    setBookings(prev => prev.map(b => b.booking_id === bookingId ? updatedBooking : b));
+                }
+                setSelectedBooking(null);
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.error || "Failed to update booking status.");
+            }
+        } catch (err) {
+            alert(err.message);
+        }
+    };
+
+    const handleDeleteBooking = async (bookingId) => {
+        if (!canManageDedicated) return;
+        try {
+            const res = await fetch(`${apiUrl}/api/bookings/${bookingId}`, {
+                method: 'DELETE',
+                headers: authHeaders
+            });
+            if (res.ok) {
+                setBookings(prev => prev.filter(b => b.booking_id !== bookingId));
+                setSelectedBooking(null);
+            } else {
+                const data = await res.json().catch(() => ({}));
+                alert(data.error || "Failed to delete booking.");
+            }
+        } catch (err) {
+            alert(err.message);
+        }
+    };
+
+    const handleAddInvitee = () => {
+        if (!inviteeInput.trim()) return;
+        if (!selectedInvitees.includes(inviteeInput.trim())) {
+            setSelectedInvitees([...selectedInvitees, inviteeInput.trim()]);
+        }
+        setInviteeInput('');
+    };
+
     const getBookingStyle = (start, end) => {
         const startDate = new Date(start); const endDate = new Date(end);
-        const startHour = startDate.getUTCHours() + (startDate.getUTCMinutes() / 60);
-        const endHour = endDate.getUTCHours() + (endDate.getUTCMinutes() / 60);
+        const startHour = startDate.getHours() + (startDate.getMinutes() / 60);
+        const endHour = endDate.getHours() + (endDate.getMinutes() / 60);
         
-        const timelineStart = 9; const timelineEnd = 18; const duration = timelineEnd - timelineStart;
+        const timelineStart = 8; const timelineEnd = 18; const duration = timelineEnd - timelineStart;
         const clampedStart = Math.max(timelineStart, Math.min(startHour, timelineEnd));
         const clampedEnd = Math.max(timelineStart, Math.min(endHour, timelineEnd));
 
@@ -845,6 +969,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                                 <input 
                                                     type="date" 
                                                     value={selectedDate}
+                                                    min={new Date().toISOString().split('T')[0]}
                                                     onChange={(e) => setSelectedDate(e.target.value)}
                                                     className={`w-full sm:w-auto px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border shadow-sm ${
                                                         isDark ? 'bg-slate-900/80 border-slate-700 text-white [color-scheme:dark]' : 'bg-white border-slate-200 text-slate-900'
@@ -873,9 +998,9 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                                     <div className="min-w-[700px] sm:min-w-[800px]">
                                                         {/* Timeline Headers */}
                                                         <div className={`flex border-b pl-48 sm:pl-64 ${isDark ? 'border-white/5 bg-slate-900/50' : 'border-slate-100 bg-slate-50'}`}>
-                                                            {[9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => (
-                                                                <div key={h} className={`flex-1 py-2 sm:py-3 text-[10px] sm:text-xs font-bold text-center border-l ${isDark ? 'border-white/5 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                                                                    {h < 10 ? `0${h}` : h}:00
+                                                            {[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(h => (
+                                                                <div key={h} className={`flex-1 py-2 sm:py-3 text-[8px] sm:text-[9px] md:text-[10px] font-bold text-center border-l whitespace-nowrap ${isDark ? 'border-white/5 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                                                                    {h > 12 ? h - 12 : h} {h >= 12 ? 'PM' : 'AM'}
                                                                 </div>
                                                             ))}
                                                         </div>
@@ -947,7 +1072,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                                                         {/* Timeline View */}
                                                                         <div className="flex-1 relative min-h-[64px] sm:min-h-[72px]">
                                                                             <div className="absolute inset-0 flex pointer-events-none">
-                                                                                {[9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => (
+                                                                                {[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(h => (
                                                                                     <div key={h} className={`flex-1 border-l ${isDark ? 'border-white/5' : 'border-slate-100'}`} />
                                                                                 ))}
                                                                             </div>
@@ -965,21 +1090,25 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                                                                     </span>
                                                                                 </div>
                                                                             ) : (
-                                                                                roomBookings.map(b => (
-                                                                                    <div 
-                                                                                        key={b.booking_id} 
-                                                                                        style={getBookingStyle(b.start_time, b.end_time)} 
-                                                                                        className={`absolute top-2.5 bottom-2.5 sm:top-3 sm:bottom-3 rounded-md px-2 sm:px-3 py-1 sm:py-1.5 overflow-hidden flex flex-col justify-center shadow-sm cursor-default hover:opacity-90 ${
-                                                                                            b.status === 'completed' 
-                                                                                                ? (isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-300 text-slate-700')
-                                                                                                : b.status === 'pending'
-                                                                                                    ? 'bg-amber-500 text-white'
-                                                                                                    : 'bg-blue-600 text-white' 
-                                                                                        }`}
-                                                                                    >
-                                                                                        <span className="text-[9px] sm:text-[11px] font-bold truncate leading-tight">{b.purpose}</span>
-                                                                                    </div>
-                                                                                ))
+                                                                                roomBookings.map(b => {
+                                                                                    const cleanP = b.purpose ? b.purpose.split(' | Invitees: ')[0] : 'Booked';
+                                                                                    return (
+                                                                                        <div 
+                                                                                            key={b.booking_id} 
+                                                                                            onClick={(e) => { e.stopPropagation(); setSelectedBooking(b); }}
+                                                                                            style={getBookingStyle(b.start_time, b.end_time)} 
+                                                                                            className={`absolute top-2.5 bottom-2.5 sm:top-3 sm:bottom-3 rounded-md px-2 sm:px-3 py-1 sm:py-1.5 overflow-hidden flex flex-col justify-center shadow-sm cursor-pointer hover:opacity-90 transition-transform active:scale-95 z-20 ${
+                                                                                                b.status === 'completed' 
+                                                                                                    ? (isDark ? 'bg-slate-700 text-slate-300' : 'bg-slate-300 text-slate-700')
+                                                                                                    : b.status === 'pending'
+                                                                                                        ? 'bg-amber-500 text-white'
+                                                                                                        : 'bg-blue-600 text-white' 
+                                                                                            }`}
+                                                                                        >
+                                                                                            <span title={cleanP} className="text-[9px] sm:text-[11px] font-bold leading-tight break-words line-clamp-2 overflow-hidden">{cleanP}</span>
+                                                                                        </div>
+                                                                                    );
+                                                                                })
                                                                             )}
                                                                         </div>
                                                                     </div>
@@ -1067,13 +1196,28 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                                                             </button>
                                                                         )}
 
+                                                                        <div className="grid grid-cols-2 gap-3 mb-4">
+                                                                            <div>
+                                                                                <label className={`text-[10px] sm:text-xs font-bold mb-1.5 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Start Time</label>
+                                                                                <select value={bookingStartTime} onChange={(e) => setBookingStartTime(e.target.value)} disabled={isRestricted || isMaint || availableStartTimes.length === 0} className={`w-full px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-blue-500 ${isRestricted || isMaint ? (isDark ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed') : (isDark ? 'bg-slate-900/50 border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900')}`}>
+                                                                                    {availableStartTimes.length === 0 ? <option disabled>Past Hours</option> : availableStartTimes.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                                                                                </select>
+                                                                            </div>
+                                                                            <div>
+                                                                                <label className={`text-[10px] sm:text-xs font-bold mb-1.5 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>End Time</label>
+                                                                                <select value={bookingEndTime} onChange={(e) => setBookingEndTime(e.target.value)} disabled={isRestricted || isMaint || availableEndTimes.length === 0} className={`w-full px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-blue-500 ${isRestricted || isMaint ? (isDark ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed') : (isDark ? 'bg-slate-900/50 border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900')}`}>
+                                                                                    {availableEndTimes.length === 0 ? <option disabled>Past Hours</option> : availableEndTimes.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                                                                                </select>
+                                                                            </div>
+                                                                        </div>
+
                                                                         <div className="mb-4">
                                                                             <label className={`text-[10px] sm:text-xs font-bold mb-1.5 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Meeting Purpose</label>
                                                                             <input 
                                                                                 type="text" 
                                                                                 value={bookingPurpose}
                                                                                 onChange={(e) => setBookingPurpose(e.target.value)}
-                                                                                placeholder="e.g. Sync"
+                                                                                placeholder="e.g. Project Sync"
                                                                                 disabled={isRestricted || isMaint}
                                                                                 className={`w-full px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                                                                                     isRestricted || isMaint 
@@ -1083,11 +1227,60 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                                                             />
                                                                         </div>
 
+                                                                        <div className="mb-5 relative">
+                                                                            <label className={`text-[10px] sm:text-xs font-bold mb-1.5 block flex justify-between ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                                <span>Invitees / Visitors (Optional)</span>
+                                                                                <span>{selectedInvitees.length} Added</span>
+                                                                            </label>
+                                                                            
+                                                                            <div className={`flex flex-wrap gap-1.5 mb-2 ${selectedInvitees.length > 0 ? 'block' : 'hidden'}`}>
+                                                                                {selectedInvitees.map(inv => (
+                                                                                    <span key={inv} className={`px-2 py-1 rounded-md text-[10px] flex items-center font-medium ${isDark ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}`}>
+                                                                                        {inv} <button onClick={() => setSelectedInvitees(selectedInvitees.filter(i => i !== inv))} className="ml-1 hover:text-red-500"><X className="w-3 h-3"/></button>
+                                                                                    </span>
+                                                                                ))}
+                                                                            </div>
+
+                                                                            <div className="flex gap-2 relative">
+                                                                                <input 
+                                                                                    type="text" 
+                                                                                    list="employee-suggestions"
+                                                                                    value={inviteeInput}
+                                                                                    onChange={(e) => setInviteeInput(e.target.value)}
+                                                                                    onKeyDown={(e) => e.key === 'Enter' && handleAddInvitee()}
+                                                                                    placeholder="Search company list or enter visitor name..."
+                                                                                    disabled={isRestricted || isMaint}
+                                                                                    className={`w-full px-3 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                                                                                        isRestricted || isMaint 
+                                                                                            ? (isDark ? 'bg-slate-800 border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed')
+                                                                                            : (isDark ? 'bg-slate-900/50 border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900')
+                                                                                    }`}
+                                                                                />
+                                                                                <button onClick={handleAddInvitee} disabled={!inviteeInput.trim() || isRestricted || isMaint} className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${isDark ? 'bg-slate-700 hover:bg-slate-600 text-white disabled:opacity-50' : 'bg-slate-200 hover:bg-slate-300 text-slate-800 disabled:opacity-50'}`}>Add</button>
+                                                                                <datalist id="employee-suggestions">
+                                                                                    {employees.map(e => <option key={e.employee_id || e.id} value={`${e.first_name || ''} ${e.last_name || ''}`.trim() || e.name} />)}
+                                                                                </datalist>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        {bookingActionError && (
+                                                                            <div className="mb-4 p-3 rounded-xl flex items-start gap-3 bg-red-500/10 border border-red-500/20 text-red-500">
+                                                                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                                                                <div className="text-xs font-medium">{bookingActionError}</div>
+                                                                            </div>
+                                                                        )}
+                                                                        {bookingSuccess && (
+                                                                            <div className="mb-4 p-3 rounded-xl flex items-start gap-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
+                                                                                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                                                                                <div className="text-xs font-medium">{bookingSuccess}</div>
+                                                                            </div>
+                                                                        )}
+
                                                                         <button 
                                                                             onClick={handleQuickBook}
-                                                                            disabled={isBookingLoading || isRestricted || isMaint}
+                                                                            disabled={isBookingLoading || isRestricted || isMaint || availableStartTimes.length === 0}
                                                                             className={`w-full py-3 sm:py-3.5 rounded-xl font-bold text-xs sm:text-sm border-2 transition-all flex items-center justify-center ${
-                                                                                (isRestricted || isMaint)
+                                                                                (isRestricted || isMaint || availableStartTimes.length === 0)
                                                                                     ? 'border-slate-300 text-slate-400 cursor-not-allowed bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500'
                                                                                     : (isDark 
                                                                                         ? (needsApproval ? 'border-indigo-500 text-indigo-400 hover:bg-indigo-500/10' : 'border-blue-500 text-blue-400 hover:bg-blue-500/10')
@@ -1097,6 +1290,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                                                             {isBookingLoading ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" /> : 
                                                                                 isRestricted ? 'Restricted Access' :
                                                                                 isMaint ? 'Under Maintenance' :
+                                                                                availableStartTimes.length === 0 ? 'Past Operating Hours' :
                                                                                 (needsApproval ? 'Request Space (Requires Approval)' : 'Instant Book (Auto-Confirm)')
                                                                             }
                                                                         </button>
@@ -1239,53 +1433,92 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
 
             {/* QR Scanner Modal */}
             <AnimatePresence>
-                {showScannerModal && (
+                {selectedBooking && (
                     <motion.div 
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+                        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
                     >
-                        <motion.div 
-                            initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
-                            className={`w-full max-w-md rounded-[2rem] p-6 shadow-2xl relative flex flex-col items-center ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'}`}
-                        >
-                            <button onClick={() => setShowScannerModal(false)} className={`absolute top-4 right-4 p-2 rounded-full z-10 transition-colors ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}>
-                                <X className="w-5 h-5" />
-                            </button>
-                            
-                            <div className={`p-3 rounded-full mb-3 ${isDark ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-100 text-indigo-600'}`}>
-                                <QrCode className="w-6 h-6" />
-                            </div>
-                            
-                            <h3 className={`text-xl font-black mb-2 text-center ${isDark ? 'text-white' : 'text-slate-900'}`}>Scan Facility QR</h3>
-                            <p className={`text-xs text-center mb-6 px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Position a room's QR code within the frame to instantly locate and book it.</p>
-                            
-                            <div className="w-full max-w-[300px] overflow-hidden rounded-2xl bg-black mb-4 relative min-h-[300px] flex items-center justify-center border-4 border-indigo-500/30">
-                                <div id="qr-reader" className="w-full h-full flex items-center justify-center"></div>
-                                
-                                {/* Scanning Reticle Animation (hidden if error occurs) */}
-                                {!scannerError && (
-                                    <div className="absolute inset-0 pointer-events-none z-10">
-                                        <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-indigo-500 m-4 rounded-tl-lg" />
-                                        <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-indigo-500 m-4 rounded-tr-lg" />
-                                        <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-indigo-500 m-4 rounded-bl-lg" />
-                                        <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-indigo-500 m-4 rounded-br-lg" />
-                                        <motion.div 
-                                            animate={{ y: [0, 260, 0] }} 
-                                            transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                                            className="w-full h-0.5 bg-indigo-500/80 shadow-[0_0_15px_rgba(99,102,241,0.8)] absolute top-4" 
-                                        />
+                        {(() => {
+                            const purposeText = selectedBooking.purpose || '';
+                            const inviteesMatch = purposeText.includes(' | Invitees: ') ? purposeText.split(' | Invitees: ')[1] : null;
+                            const cleanPurpose = purposeText.split(' | Invitees: ')[0];
+
+                            return (
+                                <motion.div 
+                                    initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
+                                    className={`w-full max-w-sm rounded-[2rem] p-6 shadow-2xl relative ${isDark ? 'bg-slate-900 border border-slate-800' : 'bg-white'}`}
+                                >
+                                    <button onClick={() => setSelectedBooking(null)} className={`absolute top-4 right-4 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}>
+                                        <X className="w-5 h-5" />
+                                    </button>
+                                    <div className={`p-3 rounded-full mb-3 inline-block ${isDark ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
+                                        <Info className="w-6 h-6" />
                                     </div>
-                                )}
-                                
-                                {/* Error Display Overlay */}
-                                {scannerError && (
-                                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm p-6 text-center">
-                                        <AlertCircle className="w-10 h-10 mb-3 text-red-500" />
-                                        <span className="text-red-500 text-xs font-bold leading-relaxed">{scannerError}</span>
+                                    <h3 className={`text-xl font-black mb-1 break-words ${isDark ? 'text-white' : 'text-slate-900'}`}>{cleanPurpose}</h3>
+                                    <p className={`text-xs mb-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                        {new Date(selectedBooking.start_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - {new Date(selectedBooking.end_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                    </p>
+
+                                    {selectedBooking.status === 'pending' && (
+                                        <div className={`p-3 rounded-xl mb-4 border ${isDark ? 'bg-amber-500/10 border-amber-500/30' : 'bg-amber-50 border-amber-200'}`}>
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <Clock className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-amber-600'}`} />
+                                                <span className={`text-sm font-bold ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
+                                                    Access Request Pending
+                                                </span>
+                                            </div>
+                                            <p className={`text-xs ${isDark ? 'text-amber-500/80' : 'text-amber-600/80'}`}>Awaiting manager approval to confirm this booking.</p>
+                                        </div>
+                                    )}
+
+                                    <div className={`p-4 rounded-xl mb-6 ${isDark ? 'bg-slate-800/50' : 'bg-slate-50'}`}>
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <Users className={`w-4 h-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                                            <span className={`text-sm font-semibold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                                                Organizer ID: {selectedBooking.employee_id}
+                                            </span>
+                                        </div>
+                                        {inviteesMatch && (
+                                            <div className="flex items-start gap-2">
+                                                <UserPlus className={`w-4 h-4 mt-0.5 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                                                <div className={`text-sm flex flex-col ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                                                    <span className="font-semibold text-xs opacity-70 uppercase tracking-wider mb-1">Invitees & Visitors</span>
+                                                    {inviteesMatch.split(',').map((inv, idx) => (
+                                                        <span key={idx} className="block truncate max-w-[200px]">• {inv.trim()}</span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
-                                )}
-                            </div>
-                        </motion.div>
+
+                                    {canManageDedicated && (
+                                        selectedBooking.status === 'pending' ? (
+                                            <div className="flex gap-3">
+                                                <button 
+                                                    onClick={() => handleUpdateBookingStatus(selectedBooking.booking_id, 'confirmed')} 
+                                                    className="flex-1 py-3 rounded-xl font-bold flex items-center justify-center text-sm transition-colors bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
+                                                >
+                                                    <CheckCircle2 className="w-4 h-4 mr-2" /> Approve
+                                                </button>
+                                                <button 
+                                                    onClick={() => handleUpdateBookingStatus(selectedBooking.booking_id, 'cancelled')} 
+                                                    className="flex-1 py-3 rounded-xl font-bold flex items-center justify-center text-sm transition-colors bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/30"
+                                                >
+                                                    <X className="w-4 h-4 mr-2" /> Decline
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <button 
+                                                onClick={() => handleDeleteBooking(selectedBooking.booking_id)} 
+                                                className="w-full py-3 rounded-xl font-bold flex items-center justify-center text-sm transition-colors bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/30"
+                                            >
+                                                <Trash2 className="w-4 h-4 mr-2" /> Remove Booking
+                                            </button>
+                                        )
+                                    )}
+                                </motion.div>
+                            );
+                        })()}
                     </motion.div>
                 )}
             </AnimatePresence>
