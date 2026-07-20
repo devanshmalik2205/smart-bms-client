@@ -1976,7 +1976,7 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     );
 };
 
-const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
+const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialIntent, clearIntent }) => {
     const [workforcePermissions, setWorkforcePermissions] = useState([]);
     const [liveStatus, setLiveStatus] = useState(() => user?.status || 'active');
 
@@ -2049,7 +2049,10 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
         }).filter(m => m.features.length > 0);
     }, [effectiveUser.roleCode, workforcePermissions, isTerminatedUser]);
 
-    const [activeModuleId, setActiveModuleId]           = useState(() => allowedModules[0]?.id || null);
+    const [activeModuleId, setActiveModuleId]           = useState(() => {
+        if (initialIntent?.qr_action === 'book') return 'facility';
+        return allowedModules[0]?.id || null;
+    });
 
     const activeModule = useMemo(() => {
         return allowedModules.find(m => m.id === activeModuleId) || allowedModules[0] || null;
@@ -2060,6 +2063,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
     }, []);
 
     const [activeFeature, setActiveFeature]             = useState(() => {
+        if (initialIntent?.qr_action === 'book') return 'Building Management';
         if (allowedModules[0]?.id === 'operations') return 'Ticket Management System';
         if (allowedModules[0]?.id === 'knowledge') return 'Knowledge Base';
         if (allowedModules[0]?.id === 'parking') return 'Smart Parking Management';
@@ -2168,10 +2172,20 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme }) => {
     const handleNavigateToBuilding = (orgId) => { setTargetOrgIdForBuilding(orgId); setActiveFeature('Building Management'); };
     const handleBackFromFeature = () => { setActiveFeature(null); setTargetOrgIdForBuilding(null); };
 
+    useEffect(() => {
+        if (initialIntent && initialIntent.qr_action === 'book') {
+            const facilityMod = allowedModules.find(m => m.id === 'facility');
+            if (facilityMod) {
+                setActiveModule(facilityMod);
+                setActiveFeature('Building Management');
+            }
+        }
+    }, [initialIntent, allowedModules, setActiveModule]);
+
     const renderFeature = () => {
         switch (activeFeature) {
             case 'Organization Management':          return <OrganizationManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
-            case 'Building Management':              return <BuildingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} />;
+            case 'Building Management':              return <BuildingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} initialSelection={initialIntent} onClearIntent={clearIntent} />;
             case 'Employee Management':
             case 'Role-Based Access Control (RBAC)':
             case 'Attendance Management':
@@ -2525,6 +2539,30 @@ export default function App() {
         const saved = sessionStorage.getItem('authUser');
         return saved ? JSON.parse(saved) : null;
     });
+    
+    const [pendingIntent, setPendingIntent] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('qr_action') === 'book') {
+                return {
+                    qr_action: 'book',
+                    roomId: params.get('roomId'),
+                    floorId: params.get('floorId'),
+                    buildingId: params.get('buildingId'),
+                    branchId: params.get('branchId')
+                };
+            }
+        }
+        return null;
+    });
+
+    useEffect(() => {
+        if (pendingIntent) {
+            // Clean up the URL cosmetically once the intent is captured
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    }, [pendingIntent]);
+
     const [isDark, setIsDark] = useState(() => {
         const saved = sessionStorage.getItem('isDarkTheme');
         if (saved !== null) return JSON.parse(saved);
@@ -2575,7 +2613,7 @@ export default function App() {
             <div key={user ? 'dashboard' : 'login'} className="animate-in fade-in slide-in-from-bottom-4 zoom-in-95 duration-700 h-full w-full">
                 {!user
                     ? <LoginScreen onLogin={handleLogin} isDark={isDark} toggleTheme={toggleTheme} />
-                    : <Dashboard user={user} onLogout={handleLogout} isDark={isDark} toggleTheme={toggleTheme} />
+                    : <Dashboard user={user} onLogout={handleLogout} isDark={isDark} toggleTheme={toggleTheme} initialIntent={pendingIntent} clearIntent={() => setPendingIntent(null)} />
                 }
             </div>
         </div>
