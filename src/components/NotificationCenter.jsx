@@ -270,22 +270,6 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
 
     const handleBookingAction = async (bookingId, status, notifId) => {
         try {
-            // 1. Check current status from the server first to prevent race conditions
-            const checkRes = await fetch(`${API}/api/bookings`, { headers });
-            const allBookings = await checkRes.json();
-            const booking = allBookings.find(b => b.booking_id === bookingId);
-
-            if (!booking || booking.status !== 'pending') {
-                alert("This request has already been processed by another administrator.");
-                // Update local UI to reflect it's no longer pending
-                setNotifications(prev => prev.map(n => n.notification_id === notifId ? { 
-                    ...n, 
-                    content: JSON.stringify({ text: "This request was already processed.", action: 'resolved' }) 
-                } : n));
-                return;
-            }
-
-            // 2. Proceed with status update
             const res = await fetch(`${API}/api/bookings/${bookingId}/status`, {
                 method: 'PATCH',
                 headers,
@@ -293,23 +277,30 @@ export default function NotificationCenter({ user, isDark, onClose, onUnreadCoun
             });
             
             if (res.ok) {
-                // 3. Update all notifications related to this booking ID
+                // Success: Instantly rewrite the notification text locally
                 setNotifications(prev => prev.map(n => {
-                    let parsed;
-                    try { parsed = JSON.parse(n.content); } catch(e) {}
-                    
-                    if (parsed && parsed.booking_id === bookingId) {
-                        return { 
-                            ...n, 
-                            content: JSON.stringify({ 
-                                text: `Request successfully ${status === 'confirmed' ? 'Approved' : 'Declined'} by management.`, 
-                                action: 'resolved' 
-                            }) 
-                        };
-                    }
+                    try {
+                        const parsed = JSON.parse(n.content);
+                        if (parsed && parsed.booking_id === bookingId) {
+                            return { ...n, content: JSON.stringify({ text: `Request successfully ${status === 'confirmed' ? 'Approved' : 'Declined'}.`, action: 'resolved' }) };
+                        }
+                    } catch(e) {}
                     return n;
                 }));
                 markRead(notifId);
+            } else if (res.status === 409) {
+                // Conflict: Another admin already clicked it
+                setNotifications(prev => prev.map(n => {
+                    try {
+                        const parsed = JSON.parse(n.content);
+                        if (parsed && parsed.booking_id === bookingId) {
+                            return { ...n, content: JSON.stringify({ text: `This request was already processed by another admin.`, action: 'resolved' }) };
+                        }
+                    } catch(e) {}
+                    return n;
+                }));
+                markRead(notifId);
+                alert("This request has already been processed by another administrator.");
             } else {
                 const data = await res.json().catch(()=>{});
                 alert(data.error || "Failed to process booking action");
