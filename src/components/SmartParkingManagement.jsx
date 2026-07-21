@@ -743,7 +743,6 @@ useEffect(() => {
               >
                 <option value="2_wheeler">2 Wheeler</option>
                 <option value="4_wheeler">4 Wheeler</option>
-                <option value="heavy_vehicle">Heavy Vehicle</option>
               </select>
 
               <select
