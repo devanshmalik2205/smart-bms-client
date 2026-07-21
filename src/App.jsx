@@ -1,5 +1,3 @@
-App.jsx
-
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import apiClient from './services/apiClient';
 import { fetchWorkforcePermissions, hasWorkforceAccess, subscribeToWorkforcePermissions } from './config/workforceConfig';
@@ -30,6 +28,9 @@ import UtilityConsumptionMonitoring from './components/UtilityConsumption';
 import TicketManagement from './components/TicketManagement';
 import MessagingSystem from './components/MessagingSystem';
 
+import AccessPermissionManagement from './components/AccessPermissionManagement';
+import AccessLogging from './components/AccessLogging';
+import SecurityIncidentManagement from './components/SecurityIncidentManagement';
 import orgSvg from './assets/organization.svg';
 import bldgSvg from './assets/building.svg';
 import assetSvg from './assets/asset.svg';
@@ -2184,6 +2185,9 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
 
     const renderFeature = () => {
         switch (activeFeature) {
+            case 'Access Permission Management':   return <AccessPermissionManagement user={effectiveUser} isDark={isDark} />;
+            case 'Access Logging':                 return <AccessLogging user={effectiveUser} isDark={isDark} />;
+            case 'Security Incident Management':   return <SecurityIncidentManagement user={effectiveUser} isDark={isDark} />;
             case 'Organization Management':          return <OrganizationManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} onNavigateToBuilding={handleNavigateToBuilding} />;
             case 'Building Management':              return <BuildingManagement user={effectiveUser} onBack={handleBackFromFeature} isDark={isDark} targetOrgId={targetOrgIdForBuilding} initialSelection={initialIntent} onClearIntent={clearIntent} />;
             case 'Employee Management':
