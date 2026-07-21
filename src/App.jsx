@@ -33,6 +33,10 @@ import bldgSvg from './assets/building.svg';
 import assetSvg from './assets/asset.svg';
 import utilSvg from './assets/utility.svg';
 
+import permissionSvg from './assets/permission.svg';
+import incidentSvg from './assets/incident.svg';
+import accessSvg from './assets/access.svg';
+
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
 export const getAvatarColor = (name) => {
@@ -93,8 +97,7 @@ const FEATURE_MODULES = [
         features: [
             { name: 'Access Permission Management', roles: ['PA', 'SA', 'SM', 'SS'] },
             { name: 'Access Logging', roles: ['PA', 'SA', 'SM', 'SS'] },
-            { name: 'Security Incident Management', roles: ['PA', 'SA', 'SM', 'SS'] },
-            { name: 'Emergency Alert System', roles: ['PA', 'SA', 'CEO', 'BM', 'SM'] }
+            { name: 'Security Incident Management', roles: ['PA', 'SA', 'SM', 'SS'] }
         ]
     },
     {
@@ -2447,7 +2450,8 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
                                         </div>
                                     </div>
 
-                                    {activeModule?.id === 'facility' ? (
+                                    {}
+                                    {['facility', 'security'].includes(activeModule?.id) ? (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                             {activeModule.features.map((feature, idx) => {
                                                 const info = getFeatureDisplayInfo(feature.name, effectiveUser.roleCode);
@@ -2462,7 +2466,10 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
                                                     'Organization Management': orgSvg,
                                                     'Building Management': bldgSvg,
                                                     'Asset Management': assetSvg,
-                                                    'Utility Consumption Monitoring': utilSvg
+                                                    'Utility Consumption Monitoring': utilSvg,
+                                                    'Access Permission Management': permissionSvg,
+                                                    'Access Logging': accessSvg,
+                                                    'Security Incident Management': incidentSvg
                                                 };
                                                 const featureImg = featureImgMap[feature.name] || bldgSvg;
 
