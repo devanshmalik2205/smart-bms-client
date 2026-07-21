@@ -149,12 +149,24 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
             try {
                 const [empRes, assetRes, payRes] = await Promise.allSettled([
                     fetch(`${API_BASE}/api/employees`, { headers }),
-                    fetch(`${API_BASE}/api/assets`, { headers }),
+                    fetch(`${API_BASE}/api/assets/dashboard`, { headers }), // Changed to target the correct dashboard route
                     fetch(`${API_BASE}/api/payroll`, { headers })
                 ]);
-                if (empRes.status === 'fulfilled' && empRes.value.ok) setEmployees(await empRes.value.json() || []);
-                if (assetRes.status === 'fulfilled' && assetRes.value.ok) setAssets(await assetRes.value.json() || []);
-                if (payRes.status === 'fulfilled' && payRes.value.ok) setPayrolls(await payRes.value.json() || []);
+                
+                if (empRes.status === 'fulfilled' && empRes.value.ok) {
+                    setEmployees(await empRes.value.json() || []);
+                }
+                
+                if (assetRes.status === 'fulfilled' && assetRes.value.ok) {
+                    const assetData = await assetRes.value.json();
+                    // Extract the specific 'assets' array from the dashboard response object
+                    setAssets(assetData.assets || []); 
+                }
+                
+                if (payRes.status === 'fulfilled' && payRes.value.ok) {
+                    setPayrolls(await payRes.value.json() || []);
+                }
+                
             } catch (error) {
                 console.warn("Backend unavailable. Initializing Galaxy failed.", error);
             } finally {
