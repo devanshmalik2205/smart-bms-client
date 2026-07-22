@@ -90,6 +90,13 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
     return { total, active, onLeave, rate, depts };
   }, [data]);
 
+  // Designation options — derived live from actual employee records, never hardcoded.
+  const designationOptions = useMemo(() => {
+    const list = Array.isArray(data) ? data : [];
+    const set = new Set(list.map(e => (e?.designation || '').trim()).filter(Boolean));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [data]);
+
   const fetchRolesAndDepts = async () => {
     try {
       const [rRes, dRes, bRes] = await Promise.allSettled([
@@ -954,24 +961,19 @@ export default function EmployeeManagement({ isDark, user, permissions, onUpdate
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${validationErrors.phone ? 'border-rose-500 ring-1 ring-rose-500/30' : glassInput}`} />
                 {validationErrors.phone && <p className="text-rose-500 text-xs mt-1 font-medium">{validationErrors.phone}</p>}
               </div>
-              {/* Designation */}
+              {/* Designation — select-only, built live from existing employee records (no hardcoding) */}
               <div>
                 <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Designation *</label>
-                <input required name="designation" list="designation-suggestions" value={formData.designation} onChange={handleInputChange} placeholder="Senior Engineer"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
-                <datalist id="designation-suggestions">
-                  <option value="Senior Software Engineer" />
-                  <option value="HR Manager" />
-                  <option value="Branch Manager" />
-                  <option value="Department Manager" />
-                  <option value="System Administrator" />
-                  <option value="Financial Analyst" />
-                  <option value="Marketing Lead" />
-                  <option value="Sales Executive" />
-                  <option value="Operations Head" />
-                  <option value="Executive Assistant" />
-                  <option value="Staff Member" />
-                </datalist>
+                <select required name="designation" value={formData.designation} onChange={handleInputChange}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
+                  <option value="">Select Designation...</option>
+                  {designationOptions.map(d => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                  {formData.designation && !designationOptions.includes(formData.designation) && (
+                    <option value={formData.designation}>{formData.designation}</option>
+                  )}
+                </select>
               </div>
               {/* Salary */}
               <div>
