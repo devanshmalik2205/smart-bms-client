@@ -421,7 +421,7 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
       {/* Modal — Glassmorphism */}
       {isModalOpen && canWrite && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
-          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl ${isDark
+          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl max-h-[90vh] overflow-y-auto ${isDark
             ? 'bg-slate-900/80 border-slate-700/50 shadow-purple-950/20'
             : 'bg-white/90 border-white/60 shadow-violet-200/30'
           }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
