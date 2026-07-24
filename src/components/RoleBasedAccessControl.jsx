@@ -4,7 +4,6 @@ import apiClient from '../services/apiClient';
 
 import { hasWorkforceAccess, fetchWorkforcePermissions } from '../config/workforceConfig';
 
-// All 12 live role codes mapped to distinct colours
 const roleBadgeClasses = {
   SA:  'border-violet-300  bg-violet-50  text-violet-700  dark:border-violet-700/60 dark:bg-violet-950/40 dark:text-violet-300',
   PA:  'border-indigo-300  bg-indigo-50  text-indigo-700  dark:border-indigo-700/60 dark:bg-indigo-950/40 dark:text-indigo-300',
@@ -32,6 +31,7 @@ const getRoleIcon = (roleName = '') => {
 
 const SYSTEM_ROLES = ['SA', 'PA', 'CEO', 'HR', 'BM', 'DM', 'MM', 'SM', 'IT', 'EMP', 'SS', 'MS'];
 const WORKFORCE_MODULES = [
+  'Employee Management',
   'Role-Based Access Control (RBAC)',
   'Attendance Management',
   'Leave Management',
@@ -63,7 +63,9 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
       setRules(Array.isArray(rolesRes.data) ? rolesRes.data : []);
       setAllPermissions(Array.isArray(permsRes) ? permsRes : []);
     } catch (err) {
-      setError(err.message || 'Failed to fetch roles');
+      console.error('Fetch roles error:', err.response?.data || err);
+      const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to fetch roles';
+      setError(errorMsg);
     } finally {
       setIsLoading(false);
     }
@@ -75,7 +77,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // Filter roles by search
   const visibleRules = useMemo(() => {
     const base = Array.isArray(rules) ? rules : [];
     if (!search.trim()) return base;
@@ -110,7 +111,9 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
       await apiClient.delete(`/api/roles/${id}`);
       setRules((prev) => prev.filter((item) => item.role_id !== id));
     } catch (err) {
-      setError(err.message || 'Failed to delete role');
+      console.error('Delete role error:', err.response?.data || err);
+      const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to delete role';
+      setError(errorMsg);
     } finally {
       setIsLoading(false);
     }
@@ -148,18 +151,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
     setIsModalOpen(true);
   };
 
-  const handleToggleModuleAll = (mod, isProtected) => {
-    if (isProtected) return;
-    setPermissionMatrix(prev => {
-      const current = prev[mod] || { can_read: false, can_write: false };
-      const nextVal = !(current.can_read && current.can_write);
-      return {
-        ...prev,
-        [mod]: { can_read: nextVal, can_write: nextVal }
-      };
-    });
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!canWrite) return;
@@ -174,16 +165,12 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
         description: formData.get('description'),
       };
 
-      let savedRole;
       if (editingItem) {
-        const res = await apiClient.put(`/api/roles/${editingItem.role_id}`, payload);
-        savedRole = res.data;
+        await apiClient.put(`/api/roles/${editingItem.role_id}`, payload);
       } else {
-        const res = await apiClient.post('/api/roles', payload);
-        savedRole = res.data;
+        await apiClient.post('/api/roles', payload);
       }
 
-      // Save permissions matrix (`Bugs #43, #49, #94`)
       if (!SYSTEM_ROLES.includes(targetCode) && targetCode !== 'EMP') {
         const matrixPayload = WORKFORCE_MODULES.map(mod => ({
           role_code: targetCode,
@@ -199,13 +186,14 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
       await fetchRules();
       setIsModalOpen(false);
     } catch (err) {
-      setError(err.message || 'Failed to save role');
+      console.error('Role save error details:', err.response?.data || err);
+      const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to save role';
+      setError(errorMsg);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Glassmorphism + Neumorphic + Skeuomorphic shared classes
   const glassCard = isDark
     ? 'bg-gradient-to-b from-slate-900/90 via-slate-900/80 to-slate-950/90 border border-slate-700/60 shadow-[0_12px_30px_-10px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.12)]'
     : 'bg-gradient-to-b from-white/95 via-white/85 to-slate-50/90 border border-slate-200/90 shadow-[0_12px_30px_-10px_rgba(148,163,184,0.25),inset_0_1px_1px_rgba(255,255,255,1)]';
@@ -216,9 +204,7 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
 
   return (
     <div className="space-y-6">
-      {/* ── Bento KPI Dashboard — Skeuomorphic + Bauhaus + Glassmorphism ───────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Total Roles Card */}
         <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-violet-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
             <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Roles</span>
@@ -230,7 +216,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
           </div>
         </div>
 
-        {/* System Roles Card */}
         <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-purple-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
             <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>System & Core</span>
@@ -242,7 +227,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
           </div>
         </div>
 
-        {/* Custom Roles Card */}
         <div className={`p-5 rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border-l-[5px] border-l-fuchsia-500 ${glassCard}`} style={{ backdropFilter: 'blur(20px)' }}>
           <div className="flex items-center justify-between">
             <span className={`text-[11px] font-mono font-bold uppercase tracking-[0.15em] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Operational Roles</span>
@@ -256,8 +240,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
       </div>
 
       <div className={`rounded-2xl border overflow-hidden relative ${glassCard}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)' }}>
-        {/* Header */}
-        {/* Header — Skeuomorphic Tactile */}
         <div className="px-6 pt-6 pb-5 sm:px-8 relative z-10 border-b border-slate-700/30 dark:border-slate-800/60">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
@@ -275,7 +257,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0 flex-wrap">
-              {/* Search filter — frosted skeuomorphic */}
               <div className="relative">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
@@ -309,7 +290,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
           )}
         </div>
 
-        {/* Table */}
         <div className="relative z-10">
           {error && (
             <div className={`m-5 rounded-xl p-3.5 text-sm font-medium flex items-center gap-3 backdrop-blur-sm ${isDark
@@ -418,7 +398,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
         </div>
       </div>
 
-      {/* Modal — Glassmorphism */}
       {isModalOpen && canWrite && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
           <div className={`w-full max-w-xl rounded-3xl border shadow-2xl max-h-[90vh] overflow-y-auto ${isDark
@@ -466,7 +445,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                   className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
               </div>
 
-              {/* ── Permission Matrix Block — High Contrast Skeuomorphic + Bauhaus ────────────────── */}
               <div className="sm:col-span-2 pt-3">
                 <div className="flex items-center justify-between mb-3">
                   <label className={`text-xs font-mono font-bold uppercase tracking-widest ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>Workforce Module Permissions</label>
@@ -526,15 +504,6 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                                 />
                                 Manage (Write)
                               </label>
-                              {!isProtected && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleModuleAll(mod, isProtected)}
-                                  className={`px-4 py-2 rounded-xl text-xs font-mono font-bold tracking-wider uppercase border shadow-md transition-all hover:-translate-y-0.5 active:translate-y-0.5 ${cell.can_read && cell.can_write ? (isDark ? 'bg-gradient-to-r from-purple-500 to-indigo-600 border-purple-400 text-white shadow-purple-500/30' : 'bg-gradient-to-r from-purple-600 to-indigo-600 border-purple-500 text-white shadow-purple-500/20') : (isDark ? 'border-slate-600 bg-slate-800 hover:bg-slate-700 hover:border-slate-400 text-white' : 'border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 text-slate-800')}`}
-                                >
-                                  {cell.can_read && cell.can_write ? 'All Access' : 'Toggle All'}
-                                </button>
-                              )}
                             </div>
                           </div>
                         );
@@ -544,17 +513,14 @@ export default function RoleBasedAccessControl({ isDark, user, permissions, onPe
                 })()}
               </div>
 
-              <div className={`sm:col-span-2 flex items-center justify-end gap-3 pt-4 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
+              <div className="sm:col-span-2 flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                 <button type="button" onClick={() => { setError(null); setIsModalOpen(false); }}
-                  className={`rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
-                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
-                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                  }`}>
+                  className={`px-5 py-2.5 rounded-xl text-sm font-bold border transition-all ${isDark ? 'border-slate-700 text-slate-300 hover:bg-slate-800' : 'border-slate-300 text-slate-700 hover:bg-slate-100'}`}>
                   Cancel
                 </button>
                 <button type="submit" disabled={isLoading}
-                  className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-semibold shadow-lg shadow-violet-500/25 hover:shadow-violet-500/40 transition-all hover:scale-[1.02]">
-                  {isLoading ? 'Saving...' : (editingItem ? 'Save Changes' : 'Create Role')}
+                  className="px-6 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 text-white shadow-lg shadow-violet-500/25 transition-all disabled:opacity-50">
+                  {isLoading ? 'Saving…' : (editingItem ? 'Save Changes' : 'Create Role')}
                 </button>
               </div>
             </form>

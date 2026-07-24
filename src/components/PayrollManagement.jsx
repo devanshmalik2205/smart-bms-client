@@ -558,102 +558,116 @@ export default function PayrollManagement({ isDark, user, permissions }) {
       </div>
 
       {/* Modal — Glassmorphism */}
+      {/* Add / Edit Payroll Modal */}
       {isModalOpen && canW && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
-          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl ${isDark
-            ? 'bg-slate-900/80 border-slate-700/50 shadow-rose-950/20'
-            : 'bg-white/90 border-white/60 shadow-rose-200/30'
-            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
-            <div className={`flex items-center justify-between border-b px-6 py-5 ${isDark ? 'border-slate-700/50' : 'border-slate-200/60'}`}>
-              <div>
-                <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{editingItem ? 'Edit Payroll Run' : 'Process Payroll'}</h2>
-                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Enter raw amounts in ₹. Net pay is calculated automatically.</p>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm transition-opacity">
+          <div className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-700/80' : 'bg-white border-slate-200'}`}>
+            <div className={`p-5 sm:p-6 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+              <div className="flex items-center justify-between">
+                <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  {editingItem ? 'Edit Payroll Record' : 'Run New Payroll'}
+                </h2>
+                <button onClick={() => setIsModalOpen(false)} className={`p-2 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'}`}>
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button onClick={() => { setError(null); setIsModalOpen(false); }}
-                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800/60' : 'text-slate-500 hover:bg-slate-100/80'}`}>
-                <X className="h-5 w-5" />
-              </button>
             </div>
 
-            {error && (
-              <div className={`mx-6 mt-4 rounded-xl p-3 text-sm font-medium flex items-center gap-3 ${isDark
-                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
+            <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+              {error && (
+                <div className={`p-3 rounded-xl text-sm font-medium flex items-center gap-2.5 ${isDark
+                  ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                  : 'bg-rose-50/80 text-rose-600 border border-rose-200/60'
                 }`}>
-                <AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="grid gap-4 px-6 py-6 sm:grid-cols-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
               <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Employee *</label>
-                <select required name="employee_id" defaultValue={editingItem ? editingItem.employee_id : ''}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
-                  <option value="">Select Employee...</option>
-                  {employeesList.map(emp => (
-                    <option key={emp.employee_id} value={emp.employee_id}>
-                      {emp.first_name} {emp.last_name} (ID: #{emp.employee_id})
+                <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Employee</label>
+                <select
+                  name="employee_id"
+                  defaultValue={editingItem?.employee_id || ''}
+                  required
+                  className={`w-full px-3 py-2.5 rounded-xl border text-sm outline-none transition-all ${glassInput}`}
+                >
+                  <option value="" disabled>Select Employee</option>
+                  {employeesList.map((emp) => (
+                    <option key={emp.employee_id || emp.id} value={emp.employee_id || emp.id}>
+                      {emp.name || `${emp.first_name || ''} ${emp.last_name || ''}`}
                     </option>
                   ))}
                 </select>
               </div>
+
               <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Month *</label>
-                <select required name="month"
+                <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Payroll Month</label>
+                <select
+                  name="month"
                   value={selectedModalMonth}
                   onChange={(e) => setSelectedModalMonth(e.target.value)}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`}>
+                  required
+                  className={`w-full px-3 py-2.5 rounded-xl border text-sm outline-none transition-all ${glassInput}`}
+                >
                   <option value="" disabled>Select Month</option>
                   {MONTHS.map((m, idx) => (
                     <option key={m} value={idx + 1}>{m}</option>
                   ))}
                 </select>
-                {(() => {
-                  const nowM = new Date().getMonth() + 1;
-                  const selM = parseInt(selectedModalMonth, 10);
-                  if (!isNaN(selM) && selM > nowM) {
-                    return (
-                      <div className={`mt-2 rounded-xl p-3 text-xs flex items-center gap-2 border ${isDark ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
-                        <span><strong>Future Month Warning:</strong> Generating/editing advance payroll for {MONTHS[selM - 1]}. Confirmation required on submit.</span>
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
               </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Basic Salary (₹)</label>
+                  <input
+                    type="number"
+                    name="basic_salary"
+                    step="0.01"
+                    min="0"
+                    defaultValue={editingItem ? stripCurrency(editingItem.basic_salary) : ''}
+                    required
+                    className={`w-full px-3 py-2.5 rounded-xl border text-sm outline-none transition-all ${glassInput}`}
+                  />
+                </div>
+                <div>
+                  <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Bonus (₹)</label>
+                  <input
+                    type="number"
+                    name="bonus"
+                    step="0.01"
+                    min="0"
+                    defaultValue={editingItem ? stripCurrency(editingItem.bonus) : '0'}
+                    className={`w-full px-3 py-2.5 rounded-xl border text-sm outline-none transition-all ${glassInput}`}
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Basic Salary (₹) *</label>
-                <input type="number" required name="basic_salary" min="0" step="0.01"
-                  defaultValue={editingItem ? stripCurrency(editingItem.basic_salary) : ''}
-                  placeholder="95000"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
-              </div>
-              <div>
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Bonus (₹)</label>
-                <input type="number" name="bonus" min="0" step="0.01"
-                  defaultValue={editingItem ? stripCurrency(editingItem.bonus) : '0'}
-                  placeholder="5000"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deductions (₹)</label>
-                <input type="number" name="deductions" min="0" step="0.01"
+                <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-rose-400' : 'text-rose-600'}`}>Deductions (₹)</label>
+                <input
+                  type="number"
+                  name="deductions"
+                  step="0.01"
+                  min="0"
                   defaultValue={editingItem ? stripCurrency(editingItem.deductions) : '0'}
-                  placeholder="8000"
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all backdrop-blur-sm ${glassInput}`} />
+                  className={`w-full px-3 py-2.5 rounded-xl border text-sm outline-none transition-all ${glassInput}`}
+                />
               </div>
-              <div className={`sm:col-span-2 flex items-center justify-end gap-3 pt-2 ${isDark ? 'border-t border-slate-700/50' : 'border-t border-slate-200/60'}`}>
-                <button type="button" onClick={() => { setError(null); setIsModalOpen(false); }}
-                  className={`rounded-xl border px-5 py-2.5 text-sm font-semibold transition-all hover:scale-[1.02] ${isDark
-                    ? 'border-slate-700/50 text-slate-300 hover:bg-slate-800/60'
-                    : 'border-slate-200/80 text-slate-700 hover:bg-slate-50/80'
-                    }`}>
+
+              <div className="pt-4 mt-2 border-t border-slate-700/30 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}
+                >
                   Cancel
                 </button>
-                <button type="submit" disabled={isLoading}
-                  className="rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 disabled:opacity-50 text-white px-6 py-2.5 text-sm font-semibold shadow-lg shadow-rose-500/25 transition-all hover:scale-[1.02]">
-                  {isLoading ? 'Processing...' : (editingItem ? 'Save Changes' : 'Process Payout')}
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 shadow-md shadow-rose-500/20 transition-all disabled:opacity-50"
+                >
+                  {isLoading ? 'Saving...' : (editingItem ? 'Update Payroll' : 'Process Payroll')}
                 </button>
               </div>
             </form>
@@ -661,91 +675,106 @@ export default function PayrollManagement({ isDark, user, permissions }) {
         </div>
       )}
 
-      {/* ── Payslip Preview Card Modal (`Bug #87, #88`) — Glassmorphism ────── */}
+      {/* FIXED Payslip Preview Modal - Optimized for Printing */}
       {previewItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-md">
-          <div className={`w-full max-w-2xl max-w-[95vw] overflow-x-auto rounded-3xl border shadow-2xl p-6 sm:p-8 ${isDark
-            ? 'bg-slate-900/95 border-slate-700/60 text-white shadow-rose-950/20'
-            : 'bg-white/95 border-white/80 text-slate-900 shadow-rose-200/30'
-            }`} style={{ backdropFilter: 'blur(24px) saturate(180%)' }}>
-            <div className="flex items-center justify-between border-b pb-4 border-slate-200 dark:border-slate-700">
-              <div className="flex items-center gap-3">
-                <div className={`p-2.5 rounded-xl ${isDark ? 'bg-rose-500/20 text-rose-400' : 'bg-rose-50 text-rose-600'}`}>
-                  <Banknote className="h-6 w-6" />
-                </div>
+        <>
+          {/* This style block intercepts the browser print dialog to isolate ONLY the payslip */}
+          <style>
+            {`
+              @media print {
+                body * {
+                  visibility: hidden;
+                }
+                #printable-payslip, #printable-payslip * {
+                  visibility: visible;
+                }
+                #printable-payslip {
+                  position: absolute;
+                  left: 0;
+                  top: 0;
+                  width: 100%;
+                  background-color: white !important;
+                }
+              }
+            `}
+          </style>
+          
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm transition-opacity">
+            <div id="printable-payslip" className={`w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col print:border-none print:shadow-none ${isDark ? 'bg-[#111827] border-slate-700/60' : 'bg-white border-slate-200'}`}>
+              
+              {/* Modal Header */}
+              <div className="flex items-start justify-between p-6 border-b border-slate-700/50 print:border-b print:border-gray-300">
                 <div>
-                  <h2 className="text-xl font-bold tracking-tight">Official Payslip Voucher</h2>
-                  <p className="text-xs text-slate-400">Smart Workforce Management System</p>
+                  <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight print:text-black">Salary Voucher</h2>
+                  <p className="text-sm text-slate-400 mt-1 print:text-gray-500">Smart BMS Management System</p>
+                </div>
+                {/* Hide the X button when printing */}
+                <button onClick={() => setPreviewItem(null)} className="p-2 text-slate-400 hover:text-white transition-colors print:hidden">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-6 sm:p-8 flex-1 space-y-8">
+                <div className="flex flex-col items-center justify-center space-y-2">
+                  <span className="text-[11px] font-bold tracking-[0.15em] text-slate-400 uppercase print:text-gray-500">Payroll Period & Status</span>
+                  <div className="text-lg font-bold text-white print:text-black">{previewItem.month}</div>
+                  <span className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full print:bg-white print:text-black print:border-gray-300">
+                    {previewItem.status || 'DISBURSED'}
+                  </span>
+                </div>
+
+                <div className="h-px w-full bg-slate-700/50 print:bg-gray-200" />
+
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center text-sm font-medium">
+                    <span className="text-slate-300 print:text-gray-700">Basic Salary</span>
+                    <span className="text-white font-mono print:text-black">{fmtCurr(previewItem.basic_salary)}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-sm font-medium">
+                    <span className="text-emerald-400 print:text-emerald-700">Allowances</span>
+                    <span className="text-emerald-400 font-mono print:text-emerald-700">{fmtCurr(previewItem.bonus, '+₹')}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-sm font-medium">
+                    <span className="text-rose-400 print:text-rose-700">Taxes & Deductions</span>
+                    <span className="text-rose-400 font-mono print:text-rose-700">{fmtCurr(previewItem.deductions, '-₹')}</span>
+                  </div>
+                </div>
+
+                <div className="h-px w-full bg-slate-700/50 print:bg-gray-200" />
+
+                <div className="flex justify-between items-center">
+                  <span className="text-base font-bold text-slate-300 print:text-black">Net Pay</span>
+                  <span className="px-4 py-2 rounded-xl text-xl font-bold font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-inner print:bg-transparent print:border-none print:shadow-none print:text-black print:p-0">
+                    {fmtCurr(previewItem.net_pay || previewItem.net_salary)}
+                  </span>
                 </div>
               </div>
-              <button onClick={() => setPreviewItem(null)}
-                className={`rounded-full p-2 transition-all hover:scale-110 ${isDark ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-400 hover:bg-slate-100'}`}>
-                <X className="h-5 w-5" />
-              </button>
-            </div>
 
-            <div className="my-6 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl p-4 bg-slate-500/5 border border-slate-500/10 text-sm">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Employee Details</span>
-                <span className="font-bold text-base mt-1 block">{previewItem.employee_name || `Employee #${previewItem.employee_id}`}</span>
-                <span className="text-xs text-slate-400 font-mono">ID: #{previewItem.employee_id}</span>
-              </div>
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Payroll Period & Status</span>
-                <span className="font-bold text-base mt-1 block">{previewItem.month}</span>
-                <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase">
-                  {previewItem.status || 'Disbursed'}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-3 font-mono text-sm border-t border-b py-4 border-slate-200 dark:border-slate-700">
-              <div className="flex justify-between items-center py-1">
-                <span className="font-sans font-medium text-slate-500 dark:text-slate-400">Basic Salary Earnings</span>
-                <span className="font-semibold">{fmtCurr(previewItem.basic_salary)}</span>
-              </div>
-              <div className="flex justify-between items-center py-1 text-emerald-600 dark:text-emerald-400">
-                <span className="font-sans font-medium">Performance Bonus & Allowances</span>
-                <span className="font-semibold">{fmtCurr(previewItem.bonus, '+₹')}</span>
-              </div>
-              <div className="flex justify-between items-center py-1 text-rose-600 dark:text-rose-400">
-                <span className="font-sans font-medium">Applicable Deductions & Taxes</span>
-                <span className="font-semibold">{fmtCurr(previewItem.deductions, '-₹')}</span>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-center pt-4 text-lg font-bold">
-              <span className="font-sans tracking-tight">Net Disbursed Payout</span>
-              <span className="font-mono text-2xl text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-4 py-1.5 rounded-2xl border border-emerald-500/20">
-                {fmtCurr(previewItem.net_pay || previewItem.net_salary)}
-              </span>
-            </div>
-
-            <div className="mt-8 flex justify-end gap-3">
-              <button onClick={() => setPreviewItem(null)}
-                className={`px-5 py-2.5 rounded-xl border text-sm font-semibold transition-all hover:scale-[1.02] ${isDark ? 'border-slate-700 text-slate-300 hover:bg-slate-800' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}`}>
-                Close Preview
-              </button>
-              <button
-                type="button"
-                disabled={isPrinting}
-                onClick={() => {
-                  setIsPrinting(true);
-                  // Ensure DOM render completion before print trigger (`Bug #88`)
-                  requestAnimationFrame(() => {
+              {/* Modal Footer - Entirely hidden during print */}
+              <div className="p-6 bg-slate-900/50 border-t border-slate-700/50 flex justify-end gap-4 print:hidden">
+                <button
+                  onClick={() => setPreviewItem(null)}
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 border border-slate-700 hover:bg-slate-800 transition-colors"
+                >
+                  Close Preview
+                </button>
+                <button
+                  onClick={() => {
+                    setIsPrinting(true);
                     setTimeout(() => {
                       window.print();
                       setIsPrinting(false);
-                    }, 150);
-                  });
-                }}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold shadow-lg shadow-blue-500/25 transition-all hover:scale-[1.02] disabled:opacity-50"
-              >
-                {isPrinting ? 'Preparing Print...' : 'Print Payslip'}
-              </button>
+                    }, 100);
+                  }}
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-500/20 transition-all"
+                >
+                  {isPrinting ? 'Preparing...' : 'Print Payslip'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
