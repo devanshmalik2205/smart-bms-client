@@ -97,7 +97,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     
-    // Robust Authorization Check - Identifies SA, ADMIN, CEO, PA roles, and the specific Platform Admin email
+    // Robust Authorization Check
     const userRole = typeof user === 'string' ? user : (user?.roleCode || user?.role || user?.type || '');
     const userEmail = typeof user === 'object' ? user?.email : '';
     const isPlatformAdmin = userEmail && typeof userEmail === 'string' && userEmail.toLowerCase() === 'admin@smartbms.com';
@@ -105,15 +105,12 @@ export default function AssetManagement({ user, onBack, isDark }) {
     const safeUserRole = (userRole || '').toString().toUpperCase();
     const hasAdminRole = ['SA', 'ADMIN', 'CEO', 'SUPERADMIN', 'PA', 'PLATFORM ADMIN'].some(role => safeUserRole.includes(role) || safeUserRole === role);
     
-    // Verifies it's an admin/ceo/pa role or the explicit platform admin. Defaults to true if no user data is passed.
+    // Verifies it's an admin/ceo/pa role or the explicit platform admin.
     const canEdit = !user || (!userRole && !userEmail) || isPlatformAdmin || hasAdminRole;
     
     // Detailed Filtering State
     const [filters, setFilters] = useState({
-        status: 'All',
-        category: 'All',
-        personnel: 'All',
-        search: ''
+        status: 'All', category: 'All', personnel: 'All', search: ''
     });
     
     // Modals
@@ -123,24 +120,21 @@ export default function AssetManagement({ user, onBack, isDark }) {
     const [scannerError, setScannerError] = useState(null);
     const [isCameraLoading, setIsCameraLoading] = useState(false);
 
-    // Form State
+    // Form States
     const [formData, setFormData] = useState({
         asset_name: '', asset_type: 'Laptop', serial_number: '', 
         status: 'active', assigned_employee_id: '', room_id: ''
     });
     
-    // Edit Form State
     const [editFormData, setEditFormData] = useState({
         asset_id: null, asset_name: '', asset_type: 'Laptop', 
         status: 'active', assigned_employee_id: '', room_id: ''
     });
 
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
     const directoryRef = useRef(null);
     const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
-    // Handle Browser Back Navigation Safely
     const onBackRef = useRef(onBack);
     useEffect(() => {
         window.history.pushState({ name: 'asset_view' }, '');
@@ -173,7 +167,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
         fetchDashboardData();
     }, [API, user]);
 
-    // Robust HTML5 QR/Barcode Scanner
+    // Robust HTML5 QR/Barcode Scanner - Adapted for Laptop/Desktop Webcams
     useEffect(() => {
         let html5QrCode = null;
         let isComponentMounted = true;
@@ -184,9 +178,20 @@ export default function AssetManagement({ user, onBack, isDark }) {
             try {
                 setIsCameraLoading(true);
                 html5QrCode = new window.Html5Qrcode("qr-reader");
+                
                 await html5QrCode.start(
                     { facingMode: "environment" },
-                    { qrbox: { width: 280, height: 120 }, aspectRatio: 1.0 },
+                    { 
+                        fps: 10,
+                        // Removed hardcoded aspectRatio: 1.0. 
+                        // Laptop webcams are often 16:9, forcing 1.0 causes distortion or overflow.
+                        // We use a dynamic qrbox function based on actual video feed dimensions.
+                        qrbox: (viewfinderWidth, viewfinderHeight) => {
+                            const boxWidth = Math.min(viewfinderWidth * 0.8, 400); // Max width 400px
+                            const boxHeight = 120; // Thin height optimized for 1D barcodes
+                            return { width: boxWidth, height: boxHeight };
+                        }
+                    },
                     async (decodedText) => {
                         if (html5QrCode && isScanning) {
                             isScanning = false;
@@ -200,7 +205,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         setShowScanner(false);
                         setTimeout(() => directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
                     },
-                    (errorMessage) => { }
+                    (errorMessage) => { 
+                        // Ignore periodic scan failure messages 
+                    }
                 );
                 isScanning = true;
                 setIsCameraLoading(false);
@@ -253,7 +260,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
             setShowAddModal(false);
             setFormData({ asset_name: '', asset_type: 'Laptop', serial_number: '', status: 'active', assigned_employee_id: '', room_id: '' });
         } catch (err) {
-            alert(err.message);
+            console.error(err.message);
         } finally {
             setIsSubmitting(false);
         }
@@ -275,7 +282,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
         e.preventDefault();
         setIsSubmitting(true);
         try {
-            // Check if status is transitioning to maintenance to trigger a ticket sync
             const originalAsset = data.assets.find(a => a.asset_id === editFormData.asset_id);
             const statusChangedToMaintenance = originalAsset && originalAsset.status !== 'under_maintenance' && editFormData.status === 'under_maintenance';
 
@@ -289,7 +295,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
             });
             if (!response.ok) throw new Error("Failed to update asset");
             
-            // --- SYNC WITH TICKETS ---
+            // Auto-Sync with tickets
             if (statusChangedToMaintenance) {
                 try {
                     await fetch(`${API}/api/tickets`, {
@@ -314,16 +320,14 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 }
             }
 
-            await fetchDashboardData(); // Refresh data
+            await fetchDashboardData();
             setShowEditModal(false);
         } catch (err) {
-            alert(err.message);
+            console.error(err.message);
         } finally {
             setIsSubmitting(false);
         }
     };
-
-    // Metric Card Click Handler
 
     const handleCardClick = (newFilters) => {
         setFilters({ status: 'All', category: 'All', personnel: 'All', search: '', ...newFilters });
@@ -629,10 +633,10 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             </div>
 
-            {/* 1. Camera Scanner Modal */}
+            {}
             {showScanner && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-                    <div className={`w-full max-w-lg p-6 rounded-3xl shadow-2xl relative flex flex-col items-center ${isDark ? 'bg-[#0f1623] border border-slate-800' : 'bg-white'}`}>
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+                    <div className={`w-full max-w-lg p-6 rounded-3xl shadow-2xl relative flex flex-col items-center my-4 ${isDark ? 'bg-[#0f1623] border border-slate-800' : 'bg-white'}`}>
                         <button onClick={() => setShowScanner(false)} className={`absolute top-4 right-4 p-2 rounded-full z-20 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
                             <X className="w-5 h-5" />
                         </button>
@@ -648,8 +652,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             Align the physical barcode horizontally within the frame below to instantly retrieve the asset profile.
                         </p>
                         
-                        <div className="w-full relative rounded-2xl overflow-hidden bg-black flex items-center justify-center min-h-[300px] border-4 border-slate-800 shadow-inner">
-                            <div id="qr-reader" className="w-full h-full"></div>
+                        {/* Modified Scanner Container to prevent overflow on Laptops */}
+                        <div className="w-full relative rounded-2xl overflow-hidden bg-black flex flex-col items-center justify-center min-h-[250px] max-h-[50vh] border-4 border-slate-800 shadow-inner">
+                            <div id="qr-reader" className="w-full h-full flex flex-col items-center justify-center"></div>
 
                             {isCameraLoading && !scannerError && (
                                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm text-white">
@@ -669,6 +674,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
+            {}
             {/* 2. Add Asset Modal */}
             {showAddModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
@@ -751,6 +757,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
+            {}
             {/* 3. Edit Asset Modal */}
             {showEditModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
@@ -816,9 +823,12 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
+            {}
             <style dangerouslySetInnerHTML={{__html: `
-                #qr-reader { border: none !important; width: 100% !important; }
-                #qr-reader__scan_region { background: #000; }
+                #qr-reader { border: none !important; width: 100% !important; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+                #qr-reader__scan_region { background: transparent !important; width: 100% !important; text-align: center; }
+                /* Critical Fix for Laptops: Use object-fit contain and bound the max-height to 50vh */
+                #qr-reader__scan_region video { object-fit: contain !important; max-height: 50vh !important; width: 100% !important; border-radius: 0.5rem; }
                 #qr-reader__dashboard { display: none !important; }
             `}} />
         </div>
