@@ -242,6 +242,30 @@ const handleReservationSubmit = async (e) => {
     alert("End time must be after Start time.");
     return;
   }
+const conflictingReservation = reservations.find((reservation) => {
+
+
+  if (
+    editingReservation &&
+    reservation.reservation_id === editingReservation.reservation_id
+  ) {
+    return false;
+  }
+
+  return (
+    Number(reservation.slot_id) === Number(reservationForm.slot_id) &&
+    reservation.reservation_date.split("T")[0] === reservationForm.reservation_date &&
+    reservationForm.start_time < reservation.end_time &&
+    reservationForm.end_time > reservation.start_time
+  );
+});
+
+if (conflictingReservation) {
+  alert(
+    "This parking slot is already reserved for the selected date and time."
+  );
+  return;
+}
 
   try {
 
@@ -316,6 +340,58 @@ useEffect(() => {
        return "bg-gray-100 text-gray-700";
    }
  };
+const availableSlots = slots.filter((slot) => {
+
+  // Ignore slots that aren't available
+  if (slot.status !== "available") return false;
+
+  // Before user selects date/time, show all available slots
+  if (
+    !reservationForm.reservation_date ||
+    !reservationForm.start_time ||
+    !reservationForm.end_time
+  ) {
+    return true;
+  }
+
+  // Check whether this slot already has a conflicting reservation
+  const conflict = reservations.some((reservation) => {
+
+    return (
+      Number(reservation.slot_id) === Number(slot.slot_id) &&
+      reservation.reservation_date.split("T")[0] === reservationForm.reservation_date &&
+      reservationForm.start_time < reservation.end_time &&
+      reservationForm.end_time > reservation.start_time &&
+      (
+        !editingReservation ||
+        reservation.reservation_id !== editingReservation.reservation_id
+      )
+    );
+
+  });
+
+  return !conflict;
+});
+useEffect(() => {
+  if (
+    reservationForm.slot_id &&
+    !availableSlots.some(
+      (slot) => Number(slot.slot_id) === Number(reservationForm.slot_id)
+    )
+  ) {
+    setReservationForm((prev) => ({
+      ...prev,
+      slot_id: "",
+    }));
+  }
+}, [
+  reservationForm.reservation_date,
+  reservationForm.start_time,
+  reservationForm.end_time,
+  availableSlots,
+  reservationForm.slot_id,
+]);
+
 
 
   if (loading) {
@@ -844,9 +920,7 @@ useEffect(() => {
          >
            <option value="">Select Parking Slot</option>
 
-          {slots
-            .filter((slot) => slot.status === "available")
-            .map((slot) => (
+         {availableSlots.map((slot) => (
              <option
                key={slot.slot_id}
                value={slot.slot_id}
@@ -856,17 +930,19 @@ useEffect(() => {
            ))}
          </select>
 
-          <input
-            type="date"
-            value={reservationForm.reservation_date}
-            onChange={(e) =>
-              setReservationForm({
-                ...reservationForm,
-                reservation_date: e.target.value
-              })
-            }
-            className="w-full border rounded-lg px-3 py-2"
-          />
+         <input
+           type="date"
+           min={new Date().toISOString().split("T")[0]}
+           value={reservationForm.reservation_date}
+           onChange={(e) =>
+             setReservationForm({
+               ...reservationForm,
+               reservation_date: e.target.value
+             })
+           }
+           className="w-full border rounded-lg px-3 py-2"
+           required
+         />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
