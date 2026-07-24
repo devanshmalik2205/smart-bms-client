@@ -58,6 +58,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
   const roleCode = user?.roleCode || 'EMP';
   const userId = Number(user?.id || user?.employeeId || 0);
   const isEmp = roleCode === 'EMP';
+  const isPA = String(roleCode).toUpperCase() === 'PA';
 
   const canEdit = (rc) => !['EMP', 'MS', 'SS'].includes(String(rc || '').toUpperCase()) && hasWorkforceAccess(permissions, rc, 'Leave Management', 'write');
   const canApprove = (rc) => !['EMP', 'MS', 'SS'].includes(String(rc || '').toUpperCase()) && hasWorkforceAccess(permissions, rc, 'Leave Management', 'write');
@@ -292,6 +293,7 @@ export default function LeaveManagement({ isDark, user, permissions }) {
 
   // ─── Add / Edit form ──────────────────────────────────────────────────────
   const openForm = (item = null) => {
+    if (isPA && !item) return;
     setError(null);
     setEditingItem(item);
     setModalLeaveType(item?.leave_type || 'Annual Leave');
@@ -587,11 +589,13 @@ export default function LeaveManagement({ isDark, user, permissions }) {
                 </div>
               </div>
 
-              <button onClick={() => openForm()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white px-5 py-2.5 text-sm font-bold tracking-tight shadow-[0_4px_12px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.35)] hover:shadow-[0_6px_20px_rgba(245,158,11,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)] transition-all shrink-0 self-start sm:self-auto">
-                <Plus className="h-4 w-4 stroke-[2.5]" />
-                {isEmp ? 'Request Leave' : 'Add Leave Request'}
-              </button>
+              {!isPA && (
+                <button onClick={() => openForm()}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white px-5 py-2.5 text-sm font-bold tracking-tight shadow-[0_4px_12px_rgba(245,158,11,0.4),inset_0_1px_1px_rgba(255,255,255,0.35)] hover:shadow-[0_6px_20px_rgba(245,158,11,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)] transition-all shrink-0 self-start sm:self-auto">
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
+                  {isEmp ? 'Request Leave' : 'Add Leave Request'}
+                </button>
+              )}
             </div>
 
             {/* Bottom row: Filter Toolbar */}

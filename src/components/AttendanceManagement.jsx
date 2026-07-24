@@ -1124,13 +1124,6 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                   <p className={`mt-0.5 text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{isEmp ? 'View your daily attendance logs and work hours.' : 'Track employee check-in, check-out, and daily attendance status.'}</p>
                 </div>
               </div>
-
-              {canWrite && (
-                <button onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-5 py-2.5 text-sm font-bold tracking-tight shadow-[0_4px_12px_rgba(16,185,129,0.4),inset_0_1px_1px_rgba(255,255,255,0.35)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.4)] transition-all shrink-0 self-start sm:self-auto">
-                  <Plus className="h-4 w-4 stroke-[2.5]" /> Mark Attendance
-                </button>
-              )}
             </div>
 
             {/* Bottom row: Filter Toolbar */}
