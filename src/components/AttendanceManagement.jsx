@@ -962,27 +962,6 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               </div>
             </div>
 
-            {/* Bug #62: Request Half Day section */}
-            <div className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all duration-200 backdrop-blur-sm ${isDark ? 'border-orange-700/30 bg-orange-950/15' : 'border-orange-200/60 bg-orange-50/50'}`}>
-              <div>
-                <h4 className={`text-sm font-semibold flex items-center gap-1.5 ${isDark ? 'text-orange-300' : 'text-orange-700'}`}>
-                  <Clock className="h-4 w-4" /> Need a Half-Day Leave Today?
-                </h4>
-                <p className="text-xs opacity-80 mt-0.5 text-slate-500 dark:text-slate-400">
-                  {halfDay ? 'Your half-day request for today has been approved.' : halfDayMsg ? halfDayMsg : 'Apply for a quick half-day leave to check out early.'}
-                </p>
-              </div>
-              <button
-                onClick={handleRequestHalfDay}
-                disabled={!!halfDay || requestingHalfDay || !!halfDayMsg}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${halfDay || halfDayMsg
-                  ? `${isDark ? 'bg-orange-900/20 text-orange-400 border border-orange-800/40' : 'bg-orange-100 text-orange-700'} cursor-default`
-                  : 'bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white shadow-md shadow-orange-500/20'
-                  }`}
-              >
-                {requestingHalfDay ? 'Submitting...' : halfDay ? 'Approved' : halfDayMsg ? 'Requested' : 'Request Half Day'}
-              </button>
-            </div>
 
             {/* Bug #68: GPS & Error alert notification display */}
             {(gpsStatus === 'far' || gpsStatus === 'denied' || error) && (
