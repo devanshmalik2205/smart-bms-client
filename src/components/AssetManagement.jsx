@@ -3,14 +3,11 @@ import {
     Box, Activity, Wrench, PackageX, Users, 
     Layers, ArrowRight, Download, Plus,
     Loader2, Cpu, Laptop, ShieldCheck, Database,
-    ScanLine, X, Search, UserCircle, QrCode, AlertCircle, ChevronLeft, Edit
+    ScanLine, X, Search, UserCircle, QrCode, AlertCircle, 
+    ChevronLeft, Edit, Clock, Ticket, History, Info
 } from 'lucide-react';
 
-// --- Genuine Code-128 Barcode Generator ---
-// Uses the reliable bwip-js API to render an actual scannable barcode image.
 const VisualBarcode = ({ value }) => {
-    // We enforce a white background and black text/bars because 
-    // physical cameras require high contrast to read 1D barcodes successfully.
     const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(value)}&scale=2&height=12&includetext=false`;
     
     return (
@@ -28,7 +25,6 @@ const VisualBarcode = ({ value }) => {
     );
 };
 
-// --- Custom SVG Donut Chart ---
 const DonutChart = ({ data, isDark }) => {
     let cumulativePercent = 0;
     return (
@@ -62,7 +58,6 @@ const DonutChart = ({ data, isDark }) => {
     );
 };
 
-// --- Summary Card Component ---
 const MetricCard = ({ title, value, icon: Icon, colorTheme, isDark, onClick }) => {
     const themes = {
         lime: { light: 'bg-[#e2f7b8] text-[#3f5713]', dark: 'bg-[#2d4013]/40 border-[#4a6b1c] text-[#e2f7b8]', icon: 'text-[#5a8019]' },
@@ -92,6 +87,24 @@ const MetricCard = ({ title, value, icon: Icon, colorTheme, isDark, onClick }) =
     );
 };
 
+const getAssetIconPath = (type) => {
+    const t = (type || '').toLowerCase();
+    if (t.includes('bus')) return '/src/assets/assets/bus.svg';
+    if (t.includes('car')) return '/src/assets/assets/car.svg';
+    if (t.includes('house') || t.includes('room') || t.includes('office')) return '/src/assets/assets/house.svg';
+    if (t.includes('id') || t.includes('card') || t.includes('badge')) return '/src/assets/assets/id_card.svg';
+    if (t.includes('key')) return '/src/assets/assets/key.svg';
+    if (t.includes('keyboard')) return '/src/assets/assets/keyboard.svg';
+    if (t.includes('laptop') || t.includes('mac') || t.includes('pc')) return '/src/assets/assets/laptop.svg';
+    if (t.includes('monitor') || t.includes('screen') || t.includes('display')) return '/src/assets/assets/monitor.svg';
+    if (t.includes('mouse')) return '/src/assets/assets/mouse.svg';
+    if (t.includes('phone') || t.includes('mobile') || t.includes('cell')) return '/src/assets/assets/phone.svg';
+    if (t.includes('printer') || t.includes('scanner')) return '/src/assets/assets/printer.svg';
+    if (t.includes('projector')) return '/src/assets/assets/projector.svg';
+    if (t.includes('watch') || t.includes('wearable')) return '/src/assets/assets/watch.svg';
+    return null; // Signals to use fallback Lucide icons
+};
+
 export default function AssetManagement({ user, onBack, isDark }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -100,23 +113,28 @@ export default function AssetManagement({ user, onBack, isDark }) {
     // Robust Authorization Check
     const userRole = typeof user === 'string' ? user : (user?.roleCode || user?.role || user?.type || '');
     const userEmail = typeof user === 'object' ? user?.email : '';
-    const isPlatformAdmin = userEmail && typeof userEmail === 'string' && userEmail.toLowerCase() === 'admin@smartbms.com';
+    const userId = user?.id || user?.employee_id;
+    const userName = user?.name || user?.full_name || user?.first_name || '';
     
+    const isPlatformAdmin = userEmail && typeof userEmail === 'string' && userEmail.toLowerCase() === 'admin@smartbms.com';
     const safeUserRole = (userRole || '').toString().toUpperCase();
     const hasAdminRole = ['SA', 'ADMIN', 'CEO', 'SUPERADMIN', 'PA', 'PLATFORM ADMIN'].some(role => safeUserRole.includes(role) || safeUserRole === role);
     
-    // Verifies it's an admin/ceo/pa role or the explicit platform admin.
-    const canEdit = !user || (!userRole && !userEmail) || isPlatformAdmin || hasAdminRole;
+    const canEdit = !user || (!userRole && !userEmail && !userId) || isPlatformAdmin || hasAdminRole;
     
-    // Detailed Filtering State
-    const [filters, setFilters] = useState({
-        status: 'All', category: 'All', personnel: 'All', search: ''
-    });
+    const [filters, setFilters] = useState({ status: 'All', category: 'All', personnel: 'All', search: '' });
     
     // Modals
     const [showAddModal, setShowAddModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showScanner, setShowScanner] = useState(false);
+    
+    // Employee Detailed Asset View
+    const [selectedAsset, setSelectedAsset] = useState(null);
+    const [assetTickets, setAssetTickets] = useState([]);
+    const [isTicketsLoading, setIsTicketsLoading] = useState(false);
+    const [activeTab, setActiveTab] = useState('info'); // info, history, tickets
+
     const [scannerError, setScannerError] = useState(null);
     const [isCameraLoading, setIsCameraLoading] = useState(false);
 
@@ -167,7 +185,34 @@ export default function AssetManagement({ user, onBack, isDark }) {
         fetchDashboardData();
     }, [API, user]);
 
-    // Robust HTML5 QR/Barcode Scanner - Adapted for Laptop/Desktop Webcams
+    // Fetch related tickets when an employee opens the detailed asset modal
+    useEffect(() => {
+        if (selectedAsset && !canEdit) {
+            const fetchAssetTickets = async () => {
+                setIsTicketsLoading(true);
+                try {
+                    const response = await fetch(`${API}/api/tickets`, {
+                        headers: { 
+                            'x-user-role': user?.roleCode || 'EMP',
+                            'x-user-id': String(userId) 
+                        }
+                    });
+                    if (response.ok) {
+                        const tickets = await response.json();
+                        const related = tickets.filter(t => t.asset_id === selectedAsset.asset_id);
+                        setAssetTickets(related);
+                    }
+                } catch(e) {
+                    console.error("Failed to fetch tickets for asset");
+                } finally {
+                    setIsTicketsLoading(false);
+                }
+            };
+            fetchAssetTickets();
+            setActiveTab('info'); // Reset tab on new selection
+        }
+    }, [selectedAsset, canEdit, API, userId, user]);
+
     useEffect(() => {
         let html5QrCode = null;
         let isComponentMounted = true;
@@ -183,12 +228,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                     { facingMode: "environment" },
                     { 
                         fps: 10,
-                        // Removed hardcoded aspectRatio: 1.0. 
-                        // Laptop webcams are often 16:9, forcing 1.0 causes distortion or overflow.
-                        // We use a dynamic qrbox function based on actual video feed dimensions.
                         qrbox: (viewfinderWidth, viewfinderHeight) => {
-                            const boxWidth = Math.min(viewfinderWidth * 0.8, 400); // Max width 400px
-                            const boxHeight = 120; // Thin height optimized for 1D barcodes
+                            const boxWidth = Math.min(viewfinderWidth * 0.8, 400); 
+                            const boxHeight = 120; 
                             return { width: boxWidth, height: boxHeight };
                         }
                     },
@@ -205,9 +247,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         setShowScanner(false);
                         setTimeout(() => directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
                     },
-                    (errorMessage) => { 
-                        // Ignore periodic scan failure messages 
-                    }
+                    (errorMessage) => { /* Ignore periodic failures */ }
                 );
                 isScanning = true;
                 setIsCameraLoading(false);
@@ -295,7 +335,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
             });
             if (!response.ok) throw new Error("Failed to update asset");
             
-            // Auto-Sync with tickets
             if (statusChangedToMaintenance) {
                 try {
                     await fetch(`${API}/api/tickets`, {
@@ -307,7 +346,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         },
                         body: JSON.stringify({
                             title: `Auto-Sync: Maintenance for ${editFormData.asset_name}`,
-                            description: `Asset status was manually updated to 'Under Maintenance' in the Asset Directory. Auto-generated ticket for tracking.`,
+                            description: `Asset status manually updated to 'Under Maintenance'. Auto-generated ticket for tracking.`,
                             priority: 'high',
                             ticket_type: 'public',
                             category: 'Maintenance',
@@ -334,22 +373,60 @@ export default function AssetManagement({ user, onBack, isDark }) {
         setTimeout(() => directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     };
 
+    if (loading) return (
+        <div className={`w-full h-full min-h-[500px] flex flex-col items-center justify-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <Loader2 className="w-10 h-10 animate-spin text-blue-500 mb-4" />
+            <p className="text-sm font-bold tracking-widest uppercase opacity-50">Aggregating Telemetry...</p>
+        </div>
+    );
+
+    if (error || !data) return (
+        <div className="p-8 text-red-500 font-bold bg-red-100 rounded-2xl m-6">Error loading dashboard: {error}</div>
+    );
+
+    // Ensure standard employees only see their assets
+    const visibleAssets = canEdit ? (data.assets || []) : (data.assets || []).filter(a => {
+        if (userId && String(a.assigned_employee_id) === String(userId)) return true;
+        if (userName && a.assigned_to && a.assigned_to.toLowerCase() === userName.toLowerCase()) return true;
+        return false;
+    });
+
+    const visibleActivity = canEdit ? (data.activity || []) : (data.activity || []).filter(act => {
+        return visibleAssets.some(va => va.asset_name === act.item);
+    });
+
+    const viewStats = {
+        total: visibleAssets.length,
+        active: visibleAssets.filter(a => a.status === 'active').length,
+        maintenance: visibleAssets.filter(a => a.status === 'under_maintenance').length,
+        inactive: visibleAssets.filter(a => ['inactive', 'disposed'].includes(a.status)).length,
+        categories: [...new Set(visibleAssets.map(a => a.asset_type))].length,
+        assigned: visibleAssets.filter(a => a.assigned_to).length
+    };
+
+    const viewDistribution = [
+        { name: 'Active', value: viewStats.active, percent: viewStats.total ? Math.round((viewStats.active / viewStats.total) * 100) : 0, color: '#68d391' },
+        { name: 'Maintenance', value: viewStats.maintenance, percent: viewStats.total ? Math.round((viewStats.maintenance / viewStats.total) * 100) : 0, color: '#f6ad55' },
+        { name: 'Inactive', value: viewStats.inactive, percent: viewStats.total ? Math.round((viewStats.inactive / viewStats.total) * 100) : 0, color: '#fc8181' }
+    ];
+
+    const viewCategories = [...new Set(visibleAssets.map(a => a.asset_type))].map(name => ({ name }));
+
     const getFilteredAssets = () => {
-        if (!data) return [];
-        let result = data.assets;
+        let result = visibleAssets;
 
         if (filters.status !== 'All') {
-            if (filters.status === 'inactive') result = result.filter(a => a.status === 'inactive' || a.status === 'disposed');
+            if (filters.status === 'inactive') result = result.filter(a => ['inactive', 'disposed'].includes(a.status));
             else result = result.filter(a => a.status === filters.status);
         }
         
         if (filters.category !== 'All') result = result.filter(a => a.asset_type === filters.category);
 
-        if (filters.personnel !== 'All') {
+        if (canEdit && filters.personnel !== 'All') {
             if (filters.personnel === 'Assigned') result = result.filter(a => a.assigned_to);
             else if (filters.personnel === 'Me') result = result.filter(a => a.assigned_to && a.assigned_to.includes(user?.name?.split(' ')[0] || ''));
             else if (filters.personnel === 'Unassigned') result = result.filter(a => !a.assigned_to);
-            else result = result.filter(a => a.assigned_employee_id?.toString() === filters.personnel);
+            else result = result.filter(a => String(a.assigned_employee_id) === filters.personnel);
         }
 
         if (filters.search) {
@@ -362,17 +439,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
         }
         return result;
     };
-
-    if (loading) return (
-        <div className={`w-full h-full min-h-[500px] flex flex-col items-center justify-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            <Loader2 className="w-10 h-10 animate-spin text-blue-500 mb-4" />
-            <p className="text-sm font-bold tracking-widest uppercase opacity-50">Aggregating Telemetry...</p>
-        </div>
-    );
-
-    if (error || !data) return (
-        <div className="p-8 text-red-500 font-bold bg-red-100 rounded-2xl m-6">Error loading dashboard: {error}</div>
-    );
 
     const formatStageColor = (stage) => {
         const s = stage.toLowerCase();
@@ -390,7 +456,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
     };
 
     return (
-        <div className={`p-4 md:p-8 font-sans ${isDark ? 'bg-[#0f1623] text-white' : 'bg-white text-slate-900'} rounded-3xl min-h-screen overflow-x-hidden relative`}>
+        <div className={`p-4 md:p-8 font-sans ${isDark ? 'bg-[#0f1623] text-white' : 'bg-slate-50 text-slate-900'} rounded-3xl min-h-screen overflow-x-hidden relative`}>
             
             {/* Header & Primary Actions */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
@@ -399,117 +465,135 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         <ChevronLeft className="h-4 w-4 mr-1 transition-transform group-hover:-translate-x-1" /> Back to Modules
                     </button>
                     <h1 className="text-3xl font-black tracking-tight flex items-center gap-3">
-                        Asset Intelligence
+                        {canEdit ? 'Asset Intelligence' : 'My Allocated Workspace'}
                         <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest ${isDark ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-700'}`}>
                             Live Feed
                         </span>
                     </h1>
                     <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Comprehensive overview of organizational equipment and lifecycle.
+                        {canEdit ? 'Comprehensive overview of organizational equipment and lifecycle.' : 'View the status and details of equipment assigned directly to you.'}
                     </p>
                 </div>
                 
                 <div className="flex gap-3">
-                    <button 
-                        onClick={() => setShowScanner(true)}
-                        className={`flex items-center px-4 py-2.5 rounded-xl text-sm font-bold border transition-all ${isDark ? 'border-slate-700 hover:bg-slate-800 text-white' : 'border-slate-300 hover:bg-slate-50 text-slate-800'}`}
-                    >
-                        <ScanLine className="w-4 h-4 mr-2" /> Scan Tag
-                    </button>
+                    {/* Hide Scan button for normal employees to keep UI clean, unless they specifically need it. Given the instructions, we focus on their assigned assets. */}
                     {canEdit && (
-                        <button 
-                            onClick={() => { generateBarcode(); setShowAddModal(true); }}
-                            className="flex items-center px-4 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30 transition-all"
-                        >
-                            <Plus className="w-4 h-4 mr-2" /> Add Asset
-                        </button>
+                        <>
+                            <button 
+                                onClick={() => setShowScanner(true)}
+                                className={`flex items-center px-4 py-2.5 rounded-xl text-sm font-bold border transition-all ${isDark ? 'border-slate-700 hover:bg-slate-800 text-white' : 'border-slate-300 hover:bg-slate-50 text-slate-800'}`}
+                            >
+                                <ScanLine className="w-4 h-4 mr-2" /> Scan Tag
+                            </button>
+                            <button 
+                                onClick={() => { generateBarcode(); setShowAddModal(true); }}
+                                className="flex items-center px-4 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30 transition-all"
+                            >
+                                <Plus className="w-4 h-4 mr-2" /> Add Asset
+                            </button>
+                        </>
                     )}
                 </div>
             </div>
 
-            {/* Dashboard Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
-                <div className="lg:col-span-8 space-y-8">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                        <MetricCard title="Total Assets" value={data.stats.total} icon={Box} colorTheme="lime" isDark={isDark} onClick={() => handleCardClick({ status: 'All', personnel: 'All', category: 'All', search: '' })} />
-                        <MetricCard title="Active Systems" value={data.stats.active} icon={Activity} colorTheme="sky" isDark={isDark} onClick={() => handleCardClick({ status: 'active' })} />
-                        <MetricCard title="Under Maintenance" value={data.stats.maintenance} icon={Wrench} colorTheme="purple" isDark={isDark} onClick={() => handleCardClick({ status: 'under_maintenance' })} />
-                        <MetricCard title="Inactive / Disposed" value={data.stats.inactive} icon={PackageX} colorTheme="rose" isDark={isDark} onClick={() => handleCardClick({ status: 'inactive' })} />
-                        <MetricCard title="Unique Categories" value={data.stats.categories} icon={Layers} colorTheme="indigo" isDark={isDark} onClick={() => handleCardClick({ category: 'All' })} />
-                        <MetricCard title="Assigned Personnel" value={data.stats.assigned} icon={Users} colorTheme="emerald" isDark={isDark} onClick={() => handleCardClick({ personnel: 'Assigned' })} />
+            {/* Dashboard Grid - Conditional Render for Admin vs Employee */}
+            {canEdit && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
+                    <div className="lg:col-span-8 space-y-8">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                            <MetricCard title="Total Assets" value={viewStats.total} icon={Box} colorTheme="lime" isDark={isDark} onClick={() => handleCardClick({ status: 'All', personnel: 'All', category: 'All', search: '' })} />
+                            <MetricCard title="Active Systems" value={viewStats.active} icon={Activity} colorTheme="sky" isDark={isDark} onClick={() => handleCardClick({ status: 'active' })} />
+                            <MetricCard title="Under Maintenance" value={viewStats.maintenance} icon={Wrench} colorTheme="purple" isDark={isDark} onClick={() => handleCardClick({ status: 'under_maintenance' })} />
+                            <MetricCard title="Inactive / Disposed" value={viewStats.inactive} icon={PackageX} colorTheme="rose" isDark={isDark} onClick={() => handleCardClick({ status: 'inactive' })} />
+                            <MetricCard title="Unique Categories" value={viewStats.categories} icon={Layers} colorTheme="indigo" isDark={isDark} onClick={() => handleCardClick({ category: 'All' })} />
+                            <MetricCard title="Assigned Personnel" value={viewStats.assigned} icon={Users} colorTheme="emerald" isDark={isDark} onClick={() => handleCardClick({ personnel: 'Assigned' })} />
+                        </div>
+
+                        {/* Recent Activity Table */}
+                        <div>
+                            <div className="flex justify-between items-center mb-4">
+                                <h2 className="text-lg font-bold tracking-tight">Recent Activity</h2>
+                            </div>
+                            <div className={`rounded-3xl border overflow-hidden ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white'}`}>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className={`text-[10px] uppercase font-black tracking-widest border-b ${isDark ? 'text-slate-500 border-slate-800 bg-slate-900' : 'text-slate-500 border-slate-200 bg-slate-50'}`}>
+                                            <tr>
+                                                <th className="px-6 py-4">Date</th>
+                                                <th className="px-6 py-4">Action</th>
+                                                <th className="px-6 py-4">Item</th>
+                                                <th className="px-6 py-4">Remarks</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
+                                            {visibleActivity.map((act) => (
+                                                <tr key={act.lifecycle_id} className={`transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
+                                                    <td className={`px-6 py-4 font-medium whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{new Date(act.date).toLocaleDateString('en-GB')}</td>
+                                                    <td className="px-6 py-4"><span className={`px-2.5 py-1 border rounded-md text-[10px] font-bold uppercase tracking-wider ${formatStageColor(act.action)}`}>{act.action}</span></td>
+                                                    <td className="px-6 py-4 font-bold flex items-center gap-2 mt-1">
+                                                        {(() => {
+                                                            const iconPath = getAssetIconPath(act.asset_type);
+                                                            if (iconPath) return <img src={iconPath} alt={act.asset_type} className="w-5 h-5 object-contain opacity-80" />;
+                                                            return act.asset_type?.toLowerCase().includes('laptop') ? <Laptop className="w-4 h-4 opacity-50" /> : <Cpu className="w-4 h-4 opacity-50" />;
+                                                        })()}
+                                                        {act.item}
+                                                    </td>
+                                                    <td className={`px-6 py-4 truncate max-w-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{act.remarks}</td>
+                                                </tr>
+                                            ))}
+                                            {visibleActivity.length === 0 && (
+                                                <tr>
+                                                    <td colSpan={4} className={`px-6 py-8 text-center font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                        No recent activity found.
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Recent Activity Table */}
-                    <div>
-                        <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-lg font-bold tracking-tight">Recent Activity</h2>
-                        </div>
-                        <div className={`rounded-3xl border overflow-hidden ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white'}`}>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm text-left">
-                                    <thead className={`text-[10px] uppercase font-black tracking-widest border-b ${isDark ? 'text-slate-500 border-slate-800 bg-slate-900' : 'text-slate-500 border-slate-200 bg-slate-50'}`}>
-                                        <tr>
-                                            <th className="px-6 py-4">Date</th>
-                                            <th className="px-6 py-4">Action</th>
-                                            <th className="px-6 py-4">Item</th>
-                                            <th className="px-6 py-4">Remarks</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
-                                        {data.activity.map((act) => (
-                                            <tr key={act.lifecycle_id} className={`transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
-                                                <td className={`px-6 py-4 font-medium whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{new Date(act.date).toLocaleDateString('en-GB')}</td>
-                                                <td className="px-6 py-4"><span className={`px-2.5 py-1 border rounded-md text-[10px] font-bold uppercase tracking-wider ${formatStageColor(act.action)}`}>{act.action}</span></td>
-                                                <td className="px-6 py-4 font-bold flex items-center gap-2 mt-1">
-                                                    {act.asset_type.toLowerCase().includes('laptop') ? <Laptop className="w-4 h-4 opacity-50" /> : <Cpu className="w-4 h-4 opacity-50" />}
-                                                    {act.item}
-                                                </td>
-                                                <td className={`px-6 py-4 truncate max-w-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{act.remarks}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                    {/* Dashboard Chart Context */}
+                    <div className="lg:col-span-4 space-y-8">
+                        <div className={`p-6 rounded-3xl border flex flex-col items-center shadow-sm ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-200'}`}>
+                            <h2 className="text-lg font-bold tracking-tight w-full mb-6 text-left">Assets by Status</h2>
+                            <DonutChart data={viewDistribution} isDark={isDark} />
+                            <div className="w-full mt-8 space-y-5">
+                                {viewDistribution.map(stat => (
+                                    <div key={stat.name} className="cursor-pointer group" onClick={() => handleCardClick({ status: stat.name === 'Active' ? 'active' : stat.name === 'Maintenance' ? 'under_maintenance' : 'inactive' })}>
+                                        <div className="flex justify-between text-xs font-bold mb-2">
+                                            <span className={`transition-colors ${isDark ? 'text-slate-300 group-hover:text-white' : 'text-slate-700 group-hover:text-slate-900'}`}>{stat.name}</span>
+                                            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{stat.percent}%</span>
+                                        </div>
+                                        <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-100'}`}>
+                                            <div className="h-full rounded-full transition-all duration-1000 opacity-90 group-hover:opacity-100" style={{ width: `${stat.percent}%`, backgroundColor: stat.color }} />
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         </div>
                     </div>
                 </div>
+            )}
 
-                <div className="lg:col-span-4 space-y-8">
-                    <div className={`p-6 rounded-3xl border flex flex-col items-center shadow-sm ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-200'}`}>
-                        <h2 className="text-lg font-bold tracking-tight w-full mb-6 text-left">Assets by Status</h2>
-                        <DonutChart data={data.distribution} isDark={isDark} />
-                        <div className="w-full mt-8 space-y-5">
-                            {data.distribution.map(stat => (
-                                <div key={stat.name} className="cursor-pointer group" onClick={() => handleCardClick({ status: stat.name === 'Active' ? 'active' : stat.name === 'Maintenance' ? 'under_maintenance' : 'inactive' })}>
-                                    <div className="flex justify-between text-xs font-bold mb-2">
-                                        <span className={`transition-colors ${isDark ? 'text-slate-300 group-hover:text-white' : 'text-slate-700 group-hover:text-slate-900'}`}>{stat.name}</span>
-                                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{stat.percent}%</span>
-                                    </div>
-                                    <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-100'}`}>
-                                        <div className="h-full rounded-full transition-all duration-1000 opacity-90 group-hover:opacity-100" style={{ width: `${stat.percent}%`, backgroundColor: stat.color }} />
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div ref={directoryRef} className="scroll-mt-8 mb-6 bg-transparent border-t border-b py-6 border-slate-200 dark:border-slate-800">
+            {/* Directory / Grid Filter Section */}
+            <div ref={directoryRef} className={`scroll-mt-8 mb-6 bg-transparent ${canEdit ? 'border-t' : ''} border-b py-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                 <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
                     <div className="flex items-center gap-3">
                         <Database className={`w-6 h-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                         <div>
-                            <h2 className="text-xl font-black tracking-tight">Master Directory</h2>
-                            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Refined filtering logic applied.</p>
+                            <h2 className="text-xl font-black tracking-tight">{canEdit ? 'Master Directory' : 'My Hardware Inventory'}</h2>
+                            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{canEdit ? 'Refined filtering logic applied.' : 'Showing assets officially allocated to your profile.'}</p>
                         </div>
                     </div>
                     
                     <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
-                        <div className={`flex items-center border rounded-xl px-3 py-2 flex-grow max-w-sm ${isDark ? 'bg-slate-900/50 border-slate-700 focus-within:border-blue-500' : 'bg-slate-50 border-slate-300 focus-within:border-blue-500'}`}>
+                        <div className={`flex items-center border rounded-xl px-3 py-2 flex-grow max-w-sm ${isDark ? 'bg-slate-900/50 border-slate-700 focus-within:border-blue-500' : 'bg-white border-slate-300 focus-within:border-blue-500'}`}>
                             <Search className={`w-4 h-4 mr-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                             <input 
-                                type="text" placeholder="Search by name, ID or scanned barcode..." 
+                                type="text" placeholder="Search name or ID..." 
                                 value={filters.search} onChange={e => setFilters({...filters, search: e.target.value})}
                                 className="bg-transparent border-none outline-none text-sm w-full font-medium text-inherit"
                             />
@@ -523,90 +607,102 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             <option value="All">All Statuses</option>
                             <option value="active">Active</option>
                             <option value="under_maintenance">Maintenance</option>
-                            <option value="inactive">Inactive/Disposed</option>
+                            <option value="inactive">Inactive</option>
                         </select>
 
-                        <select 
-                            value={filters.category} onChange={e => setFilters({...filters, category: e.target.value})}
-                            className={`px-4 py-2.5 rounded-xl text-sm font-bold border outline-none appearance-none cursor-pointer ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'}`}
-                        >
-                            <option value="All">All Categories</option>
-                            {data.categories.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-                        </select>
-
-                        <div className="relative">
-                            <select 
-                                value={filters.personnel} onChange={e => setFilters({...filters, personnel: e.target.value})}
-                                className={`pl-10 pr-4 py-2.5 rounded-xl text-sm font-bold border outline-none appearance-none cursor-pointer ${filters.personnel !== 'All' ? 'border-blue-500 text-blue-500 bg-blue-50 dark:bg-blue-500/10 dark:border-blue-500/50' : isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'}`}
-                            >
-                                <option value="All">Everyone's Assets</option>
-                                <option value="Assigned">All Assigned Assets</option>
-                                <option value="Me">My Assigned Assets</option>
-                                <option value="Unassigned">Unassigned / Storage</option>
-                                <optgroup label="Specific Employee">
-                                    {data.employees?.map(emp => (
-                                        <option key={emp.employee_id} value={emp.employee_id.toString()}>
-                                            {emp.full_name}
-                                        </option>
-                                    ))}
-                                </optgroup>
-                            </select>
-                            <UserCircle className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${filters.personnel !== 'All' ? 'text-blue-500' : 'opacity-50'}`} />
-                        </div>
+                        {canEdit && (
+                            <>
+                                <select 
+                                    value={filters.category} onChange={e => setFilters({...filters, category: e.target.value})}
+                                    className={`px-4 py-2.5 rounded-xl text-sm font-bold border outline-none appearance-none cursor-pointer ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'}`}
+                                >
+                                    <option value="All">All Categories</option>
+                                    {viewCategories.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                                </select>
+                                <div className="relative">
+                                    <select 
+                                        value={filters.personnel} onChange={e => setFilters({...filters, personnel: e.target.value})}
+                                        className={`pl-10 pr-4 py-2.5 rounded-xl text-sm font-bold border outline-none appearance-none cursor-pointer ${filters.personnel !== 'All' ? 'border-blue-500 text-blue-500 bg-blue-50 dark:bg-blue-500/10 dark:border-blue-500/50' : isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'}`}
+                                    >
+                                        <option value="All">Everyone's Assets</option>
+                                        <option value="Assigned">All Assigned</option>
+                                        <option value="Unassigned">Storage</option>
+                                        <optgroup label="Specific Employee">
+                                            {data.employees?.map(emp => (
+                                                <option key={emp.employee_id} value={emp.employee_id.toString()}>
+                                                    {emp.full_name}
+                                                </option>
+                                            ))}
+                                        </optgroup>
+                                    </select>
+                                    <UserCircle className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${filters.personnel !== 'All' ? 'text-blue-500' : 'opacity-50'}`} />
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>
 
-            <div className={`rounded-3xl border overflow-hidden shadow-sm ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white'}`}>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                        <thead className={`text-[10px] uppercase font-black tracking-widest border-b ${isDark ? 'text-slate-500 border-slate-800 bg-slate-900' : 'text-slate-500 border-slate-200 bg-slate-50'}`}>
-                            <tr>
-                                <th className="px-6 py-4">ID / Tag</th>
-                                <th className="px-6 py-4">Item Details</th>
-                                <th className="px-6 py-4">Status</th>
-                                <th className="px-6 py-4">Assigned Owner</th>
-                                <th className="px-6 py-4">Location</th>
-                                {canEdit && <th className="px-6 py-4 text-right">Actions</th>}
-                            </tr>
-                        </thead>
-                        <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
-                            {getFilteredAssets().map((asset) => (
-                                <tr key={asset.asset_id} className={`transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
-                                    <td className="px-6 py-4">
-                                        <div className="flex flex-col w-32">
-                                            {asset.serial_number ? (
-                                                <VisualBarcode value={asset.serial_number} />
-                                            ) : (
-                                                <span className={`font-mono text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>#{asset.asset_id}</span>
-                                            )}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <div className="flex flex-col">
-                                            <span className={`font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{asset.asset_name}</span>
-                                            <span className={`text-[10px] font-bold uppercase tracking-wider mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{asset.asset_type}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <span className={`px-2.5 py-1 border rounded-md text-[10px] font-bold uppercase tracking-wider ${formatStatusColor(asset.status)}`}>
-                                            {asset.status.replace('_', ' ')}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <div className="flex items-center gap-2">
-                                            <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] ${asset.assigned_to ? 'bg-blue-500 text-white' : (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-200 text-slate-400')}`}>
-                                                {asset.assigned_to ? asset.assigned_to.charAt(0) : '?'}
+            {canEdit ? (
+                // --- ADMIN VIEW (TABLE) ---
+                <div className={`rounded-3xl border overflow-hidden shadow-sm ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white'}`}>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                            <thead className={`text-[10px] uppercase font-black tracking-widest border-b ${isDark ? 'text-slate-500 border-slate-800 bg-slate-900' : 'text-slate-500 border-slate-200 bg-slate-50'}`}>
+                                <tr>
+                                    <th className="px-6 py-4">ID / Tag</th>
+                                    <th className="px-6 py-4">Item Details</th>
+                                    <th className="px-6 py-4">Status</th>
+                                    <th className="px-6 py-4">Assigned Owner</th>
+                                    <th className="px-6 py-4">Location</th>
+                                    <th className="px-6 py-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
+                                {getFilteredAssets().map((asset) => (
+                                    <tr key={asset.asset_id} className={`transition-colors ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'}`}>
+                                        <td className="px-6 py-4">
+                                            <div className="flex flex-col w-32">
+                                                {asset.serial_number ? (
+                                                    <VisualBarcode value={asset.serial_number} />
+                                                ) : (
+                                                    <span className={`font-mono text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>#{asset.asset_id}</span>
+                                                )}
                                             </div>
-                                            <span className={`font-medium ${!asset.assigned_to && (isDark ? 'text-slate-500 italic' : 'text-slate-400 italic')}`}>
-                                                {asset.assigned_to || 'Unassigned'}
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center gap-3">
+                                                <div className={`flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl border ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-200'}`}>
+                                                    {(() => {
+                                                        const iconPath = getAssetIconPath(asset.asset_type);
+                                                        if (iconPath) return <img src={iconPath} alt={asset.asset_type} className="w-6 h-6 object-contain" />;
+                                                        return asset.asset_type?.toLowerCase().includes('laptop') ? <Laptop className="w-5 h-5 text-slate-500" /> : <Cpu className="w-5 h-5 text-slate-500" />;
+                                                    })()}
+                                                </div>
+                                                <div className="flex flex-col">
+                                                    <span className={`font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{asset.asset_name}</span>
+                                                    <span className={`text-[10px] font-bold uppercase tracking-wider mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{asset.asset_type}</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <span className={`px-2.5 py-1 border rounded-md text-[10px] font-bold uppercase tracking-wider ${formatStatusColor(asset.status)}`}>
+                                                {asset.status.replace('_', ' ')}
                                             </span>
-                                        </div>
-                                    </td>
-                                    <td className={`px-6 py-4 font-medium ${!asset.room_name && (isDark ? 'text-slate-500 italic' : 'text-slate-400 italic')}`}>
-                                        {asset.room_name || 'Storage / N/A'}
-                                    </td>
-                                    {canEdit && (
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center gap-2">
+                                                <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] ${asset.assigned_to ? 'bg-blue-500 text-white' : (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-200 text-slate-400')}`}>
+                                                    {asset.assigned_to ? asset.assigned_to.charAt(0) : '?'}
+                                                </div>
+                                                <span className={`font-medium ${!asset.assigned_to && (isDark ? 'text-slate-500 italic' : 'text-slate-400 italic')}`}>
+                                                    {asset.assigned_to || 'Unassigned'}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className={`px-6 py-4 font-medium ${!asset.room_name && (isDark ? 'text-slate-500 italic' : 'text-slate-400 italic')}`}>
+                                            {asset.room_name || 'Storage'}
+                                        </td>
                                         <td className="px-6 py-4 text-right">
                                             <button 
                                                 onClick={() => openEditModal(asset)} 
@@ -615,25 +711,228 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                                 <Edit className="w-4 h-4" />
                                             </button>
                                         </td>
-                                    )}
-                                </tr>
-                            ))}
-                            {getFilteredAssets().length === 0 && (
-                                <tr>
-                                    <td colSpan={canEdit ? 6 : 5} className={`px-6 py-16 text-center font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                                        <div className="flex flex-col items-center justify-center">
-                                            <Search className="w-8 h-8 mb-3 opacity-20" />
-                                            No assets matched your specific personnel or filter criteria.
-                                        </div>
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+                                    </tr>
+                                ))}
+                                {getFilteredAssets().length === 0 && (
+                                    <tr>
+                                        <td colSpan={6} className={`px-6 py-16 text-center font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                            <div className="flex flex-col items-center justify-center">
+                                                <Search className="w-8 h-8 mb-3 opacity-20" />
+                                                No assets matched your specific filter criteria.
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
+            ) : (
+                // --- EMPLOYEE VIEW (CARD GRID) ---
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                    {getFilteredAssets().map((asset) => {
+                        const iconPath = getAssetIconPath(asset.asset_type);
+                        return (
+                            <div 
+                                key={asset.asset_id} 
+                                onClick={() => setSelectedAsset(asset)}
+                                className={`group relative rounded-3xl p-6 cursor-pointer border overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${isDark ? 'bg-slate-900 border-slate-800 shadow-black/40' : 'bg-white border-slate-200 shadow-slate-200/50'}`}
+                            >
+                                {/* Decorative Blur Background */}
+                                <div className={`absolute -top-12 -right-12 w-32 h-32 rounded-full opacity-10 group-hover:opacity-20 transition-opacity blur-2xl ${asset.status === 'active' ? 'bg-emerald-500' : asset.status === 'under_maintenance' ? 'bg-amber-500' : 'bg-rose-500'}`}></div>
 
-            {}
+                                {/* Icon Layer */}
+                                <div className="flex flex-col items-center justify-center mb-6 pt-4">
+                                    <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center relative drop-shadow-xl group-hover:scale-110 transition-transform duration-500">
+                                        {iconPath ? (
+                                            <img src={iconPath} alt={asset.asset_type} className="w-full h-full object-contain filter" />
+                                        ) : (
+                                            <Box className={`w-16 h-16 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
+                                        )}
+                                    </div>
+                                    <span className={`mt-5 text-[11px] font-black tracking-[0.2em] uppercase ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                        {asset.asset_type}
+                                    </span>
+                                </div>
+
+                                {/* Details Layer */}
+                                <div className="text-center w-full">
+                                    <h3 className={`text-lg font-bold truncate px-2 transition-colors ${isDark ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'}`}>
+                                        {asset.asset_name}
+                                    </h3>
+                                    <div className="flex justify-center mt-3">
+                                        <span className={`px-3 py-1 border rounded-md text-[10px] font-bold uppercase tracking-wider ${formatStatusColor(asset.status)}`}>
+                                            {asset.status.replace('_', ' ')}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        )
+                    })}
+                    {getFilteredAssets().length === 0 && (
+                        <div className={`col-span-full py-20 rounded-3xl border flex flex-col items-center justify-center text-center ${isDark ? 'bg-slate-900/50 border-slate-800 text-slate-500' : 'bg-white border-slate-200 text-slate-400'}`}>
+                            <Laptop className="w-12 h-12 mb-4 opacity-20" />
+                            <p className="font-bold text-lg">No Assets Allocated</p>
+                            <p className="text-sm mt-1 max-w-md">There is currently no hardware officially assigned to your profile. If you recently requested equipment, please wait for IT to dispatch it.</p>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {selectedAsset && !canEdit && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md p-4 sm:p-6 overflow-hidden animate-in fade-in duration-300" onClick={() => setSelectedAsset(null)}>
+                    <div className={`w-full max-w-5xl h-[85vh] sm:h-[80vh] flex flex-col rounded-[2rem] shadow-2xl relative border overflow-hidden animate-in zoom-in-95 ${isDark ? 'bg-[#0f1623] border-slate-800' : 'bg-white border-slate-200'}`} onClick={e => e.stopPropagation()}>
+                        
+                        {/* Header */}
+                        <div className={`flex items-center justify-between p-6 sm:px-10 border-b shrink-0 ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-100 bg-slate-50/50'}`}>
+                            <div>
+                                <h2 className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedAsset.asset_name}</h2>
+                                <p className={`text-xs font-bold uppercase tracking-wider mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{selectedAsset.asset_type}</p>
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <span className={`hidden sm:inline-flex px-3 py-1 border rounded-md text-[10px] font-bold uppercase tracking-wider ${formatStatusColor(selectedAsset.status)}`}>
+                                    {selectedAsset.status.replace('_', ' ')}
+                                </span>
+                                <button onClick={() => setSelectedAsset(null)} className={`p-2.5 rounded-full transition-all active:scale-95 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700' : 'bg-slate-200 text-slate-600 hover:text-black hover:bg-slate-300'}`}>
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Body Layout: Left Side (Icon + Core Details) & Right Side (Tabs) */}
+                        <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
+                            
+                            {/* Left Panel */}
+                            <div className={`w-full md:w-1/3 p-6 sm:p-10 flex flex-col items-center border-r overflow-y-auto ${isDark ? 'border-slate-800 bg-slate-900/20' : 'border-slate-100 bg-white'}`}>
+                                <div className="w-32 h-32 sm:w-48 sm:h-48 flex items-center justify-center drop-shadow-2xl mb-8">
+                                    {getAssetIconPath(selectedAsset.asset_type) ? (
+                                        <img src={getAssetIconPath(selectedAsset.asset_type)} alt={selectedAsset.asset_type} className="w-full h-full object-contain filter drop-shadow-xl" />
+                                    ) : (
+                                        <Box className={`w-24 h-24 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
+                                    )}
+                                </div>
+
+                                <div className="w-full space-y-6">
+                                    <div className={`p-5 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                                        <p className={`text-[10px] font-bold uppercase tracking-widest mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Hardware Identity</p>
+                                        {selectedAsset.serial_number ? (
+                                            <div className="flex justify-center"><VisualBarcode value={selectedAsset.serial_number} /></div>
+                                        ) : (
+                                            <span className={`font-mono text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>No physical tag assigned. ID: #{selectedAsset.asset_id}</span>
+                                        )}
+                                    </div>
+
+                                    <div className={`text-sm space-y-4 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                                        <div className="flex justify-between border-b pb-2 border-slate-200 dark:border-slate-800">
+                                            <span className="font-semibold opacity-70">Category</span>
+                                            <span className="font-bold">{selectedAsset.asset_type}</span>
+                                        </div>
+                                        <div className="flex justify-between border-b pb-2 border-slate-200 dark:border-slate-800">
+                                            <span className="font-semibold opacity-70">Purchase Date</span>
+                                            <span className="font-bold">{selectedAsset.purchase_date ? new Date(selectedAsset.purchase_date).toLocaleDateString('en-GB') : 'N/A'}</span>
+                                        </div>
+                                        <div className="flex justify-between pb-2">
+                                            <span className="font-semibold opacity-70">Location</span>
+                                            <span className="font-bold">{selectedAsset.room_name || 'With Assignee'}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Right Panel (Tabs) */}
+                            <div className="flex-1 flex flex-col bg-transparent overflow-hidden">
+                                <div className={`flex px-6 sm:px-10 pt-6 gap-6 border-b shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                                    <button onClick={() => setActiveTab('info')} className={`pb-4 font-bold text-sm tracking-wide transition-colors relative ${activeTab === 'info' ? (isDark ? 'text-blue-400' : 'text-blue-600') : (isDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-500 hover:text-slate-800')}`}>
+                                        <span className="flex items-center gap-2"><Info className="w-4 h-4" /> Overview</span>
+                                        {activeTab === 'info' && <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-500 rounded-t-full"></div>}
+                                    </button>
+                                    <button onClick={() => setActiveTab('history')} className={`pb-4 font-bold text-sm tracking-wide transition-colors relative ${activeTab === 'history' ? (isDark ? 'text-blue-400' : 'text-blue-600') : (isDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-500 hover:text-slate-800')}`}>
+                                        <span className="flex items-center gap-2"><History className="w-4 h-4" /> Lifecycle</span>
+                                        {activeTab === 'history' && <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-500 rounded-t-full"></div>}
+                                    </button>
+                                    <button onClick={() => setActiveTab('tickets')} className={`pb-4 font-bold text-sm tracking-wide transition-colors relative ${activeTab === 'tickets' ? (isDark ? 'text-blue-400' : 'text-blue-600') : (isDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-500 hover:text-slate-800')}`}>
+                                        <span className="flex items-center gap-2"><Ticket className="w-4 h-4" /> Tickets</span>
+                                        {activeTab === 'tickets' && <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-500 rounded-t-full"></div>}
+                                    </button>
+                                </div>
+
+                                <div className="flex-1 overflow-y-auto p-6 sm:p-10 scrollbar-thin">
+                                    {activeTab === 'info' && (
+                                        <div className="space-y-6 animate-in fade-in">
+                                            <h3 className={`text-lg font-bold mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>Equipment Summary</h3>
+                                            <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                                                This {selectedAsset.asset_type.toLowerCase()} is officially allocated to you. Please ensure proper care and notify the IT or Facilities department via the Support module if you encounter any technical defects.
+                                            </p>
+                                            
+                                            <div className="mt-8 p-6 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                                                <AlertCircle className="w-8 h-8 text-indigo-500 shrink-0" />
+                                                <div className="text-sm">
+                                                    <span className="font-bold text-indigo-500 dark:text-indigo-400 block mb-1">Having an issue with this device?</span>
+                                                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Use the Operations & Support module to raise a new maintenance ticket directly against this asset.</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activeTab === 'history' && (
+                                        <div className="relative pl-6 sm:pl-8 border-l-2 border-slate-200 dark:border-slate-800 space-y-8 animate-in fade-in">
+                                            {data.activity.filter(a => a.item === selectedAsset.asset_name).length > 0 ? (
+                                                data.activity.filter(a => a.item === selectedAsset.asset_name).map((act, i) => (
+                                                    <div key={act.lifecycle_id} className="relative">
+                                                        <div className={`absolute -left-[35px] sm:-left-[43px] p-1.5 rounded-full ring-4 ${isDark ? 'bg-slate-900 ring-slate-900' : 'bg-white ring-white'}`}>
+                                                            <div className={`w-3 h-3 rounded-full ${act.action.toLowerCase().includes('maintenance') ? 'bg-amber-500' : 'bg-blue-500'}`}></div>
+                                                        </div>
+                                                        <span className={`text-xs font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'} flex items-center mb-1`}><Clock className="w-3 h-3 mr-1" /> {new Date(act.date).toLocaleDateString('en-GB')}</span>
+                                                        <h4 className={`text-sm font-black uppercase tracking-wider mb-2 ${formatStageColor(act.action).split(' ')[0]}`}>{act.action}</h4>
+                                                        <p className={`text-sm ${isDark ? 'text-slate-300' : 'text-slate-700'} bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm`}>{act.remarks}</p>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <p className="text-slate-500 italic text-sm py-4">No lifecycle history available for this asset.</p>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {activeTab === 'tickets' && (
+                                        <div className="space-y-4 animate-in fade-in">
+                                            {isTicketsLoading ? (
+                                                <div className="flex flex-col items-center justify-center py-10">
+                                                    <Loader2 className="w-8 h-8 animate-spin text-blue-500 mb-3" />
+                                                    <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Searching Records...</span>
+                                                </div>
+                                            ) : assetTickets.length > 0 ? (
+                                                assetTickets.map(ticket => (
+                                                    <div key={ticket.ticket_id} className={`p-5 rounded-2xl border flex flex-col gap-3 ${isDark ? 'bg-slate-800/50 border-slate-700' : 'bg-white border-slate-200 shadow-sm'}`}>
+                                                        <div className="flex justify-between items-start gap-4">
+                                                            <h4 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{ticket.title}</h4>
+                                                            <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border shrink-0 ${ticket.status === 'resolved' || ticket.status === 'closed' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-amber-500/10 text-amber-500 border-amber-500/20'}`}>
+                                                                {ticket.status}
+                                                            </span>
+                                                        </div>
+                                                        <p className={`text-xs line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{ticket.description}</p>
+                                                        <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 pt-2 border-t border-slate-200 dark:border-slate-700">
+                                                            <span>Priority: <span className={ticket.priority === 'high' || ticket.priority === 'critical' ? 'text-rose-500' : 'text-current uppercase'}>{ticket.priority.toUpperCase()}</span></span>
+                                                            <span>Logged: {new Date(ticket.created_at).toLocaleDateString()}</span>
+                                                        </div>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <div className="text-center py-12">
+                                                    <ShieldCheck className="w-12 h-12 mx-auto text-emerald-500 mb-4 opacity-50" />
+                                                    <h3 className={`text-lg font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Zero Incidents Logged</h3>
+                                                    <p className={`text-sm mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>This device has a perfectly clean operational record.</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Scanner Modal overlay */}
             {showScanner && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
                     <div className={`w-full max-w-lg p-6 rounded-3xl shadow-2xl relative flex flex-col items-center my-4 ${isDark ? 'bg-[#0f1623] border border-slate-800' : 'bg-white'}`}>
@@ -652,7 +951,6 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             Align the physical barcode horizontally within the frame below to instantly retrieve the asset profile.
                         </p>
                         
-                        {/* Modified Scanner Container to prevent overflow on Laptops */}
                         <div className="w-full relative rounded-2xl overflow-hidden bg-black flex flex-col items-center justify-center min-h-[250px] max-h-[50vh] border-4 border-slate-800 shadow-inner">
                             <div id="qr-reader" className="w-full h-full flex flex-col items-center justify-center"></div>
 
@@ -674,10 +972,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
-            {}
-            {/* 2. Add Asset Modal */}
-            {showAddModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
+            {/* Add Asset Modal (Admin Only) */}
+            {canEdit && showAddModal && (
+                <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
                     <div className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl sm:rounded-[2rem] shadow-2xl relative my-4 sm:my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
                         <div className={`flex items-center justify-between p-5 sm:p-8 pb-4 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                             <div>
@@ -757,10 +1054,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
-            {}
-            {/* 3. Edit Asset Modal */}
-            {showEditModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
+            {/* Edit Asset Modal (Admin Only) */}
+            {canEdit && showEditModal && (
+                <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
                     <div className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl sm:rounded-[2rem] shadow-2xl relative my-4 sm:my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
                         <div className={`flex items-center justify-between p-5 sm:p-8 pb-4 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                             <div>
@@ -823,11 +1119,9 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
-            {}
             <style dangerouslySetInnerHTML={{__html: `
                 #qr-reader { border: none !important; width: 100% !important; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
                 #qr-reader__scan_region { background: transparent !important; width: 100% !important; text-align: center; }
-                /* Critical Fix for Laptops: Use object-fit contain and bound the max-height to 50vh */
                 #qr-reader__scan_region video { object-fit: contain !important; max-height: 50vh !important; width: 100% !important; border-radius: 0.5rem; }
                 #qr-reader__dashboard { display: none !important; }
             `}} />

@@ -33,6 +33,7 @@ import AccessLogging from './components/AccessLogging';
 import SecurityIncidentManagement from './components/SecurityIncidentManagement';
 import orgSvg from './assets/organization.svg';
 import bldgSvg from './assets/building.svg';
+import roomBookingSvg from './assets/room_booking.svg';
 import assetSvg from './assets/asset.svg';
 import utilSvg from './assets/utility.svg';
 
@@ -88,7 +89,7 @@ const FEATURE_MODULES = [
         features: [
             { name: 'Organization Management', roles: ['PA', 'SA'] },
             { name: 'Building Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'HR', 'IT', 'DM', 'SM', 'SS', 'MS', 'EMP'] },
-            { name: 'Asset Management', roles: ['PA', 'SA', 'CEO', 'BM', 'IT', 'MM'] },
+            { name: 'Asset Management', roles: ['PA', 'SA', 'CEO', 'BM', 'MM', 'HR', 'IT', 'DM', 'SM', 'SS', 'MS', 'EMP'] },
             { name: 'Utility Consumption Monitoring', roles: ['PA', 'SA', 'CEO', 'BM', 'MM'] }
         ]
     },
@@ -208,7 +209,14 @@ const IsometricCube = ({ x, y, color = 'white', scale = 1, isDark = false, class
 };
 
 const getFeatureDisplayInfo = (name, roleCode) => {
-    const isEmpOrStaff = ['EMP', 'MS', 'SS'].includes(String(roleCode || '').toUpperCase());
+    const safeRole = String(roleCode || '').toUpperCase();
+    const isEmpOrStaff = ['EMP', 'MS', 'SS'].includes(safeRole);
+    const isAdminRole = ['SA', 'ADMIN', 'CEO', 'PA', 'SUPERADMIN', 'PLATFORM ADMIN'].includes(safeRole);
+
+    if (name === 'Building Management' && !isAdminRole) {
+        return { title: 'Room Booking', desc: 'Book meeting rooms and workspaces' };
+    }
+
     if (!isEmpOrStaff) {
         return {
             title: name,
@@ -2459,8 +2467,10 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
                                     {}
                                     {['facility', 'security'].includes(activeModule?.id) ? (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                                            {activeModule.features.map((feature, idx) => {
+                                                                                        {activeModule.features.map((feature, idx) => {
                                                 const info = getFeatureDisplayInfo(feature.name, effectiveUser.roleCode);
+                                                const safeRole = String(effectiveUser.roleCode || '').toUpperCase();
+                                                const isAdminRole = ['SA', 'ADMIN', 'CEO', 'PA', 'SUPERADMIN', 'PLATFORM ADMIN'].includes(safeRole);
                                                 const cardStyles = [
                                                     'from-blue-600 to-indigo-600',
                                                     'from-emerald-500 to-teal-600',
@@ -2470,7 +2480,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
                                                 const bgGradient = cardStyles[idx % cardStyles.length];
                                                 const featureImgMap = {
                                                     'Organization Management': orgSvg,
-                                                    'Building Management': bldgSvg,
+                                                    'Building Management': isAdminRole ? bldgSvg : roomBookingSvg,
                                                     'Asset Management': assetSvg,
                                                     'Utility Consumption Monitoring': utilSvg,
                                                     'Access Permission Management': permissionSvg,
