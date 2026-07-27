@@ -88,22 +88,23 @@ const MetricCard = ({ title, value, icon: Icon, colorTheme, isDark, onClick }) =
 };
 
 const getAssetIconPath = (type) => {
-const t = (type || '').toLowerCase();
+    const t = (type || '').toLowerCase();
 
-if (t.includes('bus')) return '/src/assets/assets_icons/bus.svg';
-if (t.includes('car')) return '/src/assets/assets_icons/car.svg';
-if (t.includes('house') || t.includes('room') || t.includes('office')) return '/src/assets/assets_icons/house.svg';
-if (t.includes('id') || t.includes('card') || t.includes('badge')) return '/src/assets/assets_icons/id_card.svg';
-if (t.includes('key')) return '/src/assets/assets_icons/key.svg';
-if (t.includes('keyboard')) return '/src/assets/assets_icons/keyboard.svg';
-if (t.includes('laptop') || t.includes('mac') || t.includes('pc')) return '/src/assets/assets_icons/laptop.svg';
-if (t.includes('monitor') || t.includes('screen') || t.includes('display')) return '/src/assets/assets_icons/monitor.svg';
-if (t.includes('mouse')) return '/src/assets/assets_icons/mouse.svg';
-if (t.includes('phone') || t.includes('mobile') || t.includes('cell')) return '/src/assets/assets_icons/phone.svg';
-if (t.includes('printer') || t.includes('scanner')) return '/src/assets/assets_icons/printer.svg';
-if (t.includes('projector')) return '/src/assets/assets_icons/projector.svg';
-if (t.includes('watch') || t.includes('wearable')) return '/src/assets/assets_icons/watch.svg';
-    return null; // Signals to use fallback Lucide icons
+    if (t.includes('bus')) return '/assets_icons/bus.svg';
+    if (t.includes('car')) return '/assets_icons/car.svg';
+    if (t.includes('house') || t.includes('room') || t.includes('office')) return '/assets_icons/house.svg';
+    if (t.includes('id') || t.includes('card') || t.includes('badge')) return '/assets_icons/id_card.svg';
+    if (t.includes('key')) return '/assets_icons/key.svg';
+    if (t.includes('keyboard')) return '/assets_icons/keyboard.svg';
+    if (t.includes('laptop') || t.includes('mac') || t.includes('pc')) return '/assets_icons/laptop.svg';
+    if (t.includes('monitor') || t.includes('screen') || t.includes('display')) return '/assets_icons/monitor.svg';
+    if (t.includes('mouse')) return '/assets_icons/mouse.svg';
+    if (t.includes('phone') || t.includes('mobile') || t.includes('cell')) return '/assets_icons/phone.svg';
+    if (t.includes('printer') || t.includes('scanner')) return '/assets_icons/printer.svg';
+    if (t.includes('projector')) return '/assets_icons/projector.svg';
+    if (t.includes('watch') || t.includes('wearable')) return '/assets_icons/watch.svg';
+
+    return null;
 };
 
 export default function AssetManagement({ user, onBack, isDark }) {
