@@ -22,7 +22,7 @@ const getDepartmentIcon = (name) => {
     return Users;
 };
 
-const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDark, isLoading }) => {
+const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDark, isLoading, disabled }) => {
     const isSelected = !!value;
     
     return (
@@ -32,21 +32,23 @@ const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDar
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9, filter: "blur(4px)" }}
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className={`relative flex flex-col w-full md:w-56 lg:w-64 shrink-0 group`}
+            className={`relative flex flex-col w-full md:w-56 lg:w-64 shrink-0 group ${disabled ? 'opacity-80' : ''}`}
         >
-            <div className={`absolute -inset-0.5 rounded-2xl blur opacity-0 group-hover:opacity-30 transition duration-500 ${
-                isSelected ? (isDark ? 'bg-emerald-500' : 'bg-emerald-400') : (isDark ? 'bg-indigo-500' : 'bg-indigo-400')
-            }`} />
+            {!disabled && (
+                <div className={`absolute -inset-0.5 rounded-2xl blur opacity-0 group-hover:opacity-30 transition duration-500 ${
+                    isSelected ? (isDark ? 'bg-emerald-500' : 'bg-emerald-400') : (isDark ? 'bg-indigo-500' : 'bg-indigo-400')
+                }`} />
+            )}
             
             <div className={`relative flex flex-col p-2.5 sm:p-3 rounded-2xl border backdrop-blur-xl transition-all duration-300 ${
                 isSelected 
                     ? (isDark ? 'bg-slate-900/80 border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'bg-white/90 border-emerald-200 shadow-emerald-500/10')
                     : (isDark ? 'bg-slate-900/60 border-indigo-500/30 shadow-[0_0_20px_rgba(99,102,241,0.15)]' : 'bg-white border-indigo-200 shadow-indigo-500/10')
-            }`}>
+            } ${disabled ? (isDark ? 'bg-slate-900/90 border-slate-700 shadow-none' : 'bg-slate-50 border-slate-200 shadow-none') : ''}`}>
                 <div className="flex items-center gap-2 mb-1.5 sm:mb-2 px-1">
                     <div className={`flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[9px] sm:text-[10px] font-bold ${
                         isSelected 
-                            ? 'bg-emerald-500 text-white' 
+                            ? (disabled ? 'bg-slate-500 text-white' : 'bg-emerald-500 text-white') 
                             : 'bg-indigo-500 text-white animate-pulse'
                     }`}>
                         {isSelected ? '✓' : step}
@@ -62,15 +64,16 @@ const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDar
                 <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <Icon className={`h-4 w-4 ${
-                            isSelected ? 'text-emerald-500' : 'text-indigo-500'
+                            isSelected ? (disabled ? 'text-slate-500' : 'text-emerald-500') : 'text-indigo-500'
                         }`} />
                     </div>
                     <select
                         value={value || ''}
                         onChange={(e) => onChange(e.target.value)}
-                        className={`w-full pl-9 pr-10 py-2 sm:py-2.5 rounded-xl appearance-none text-xs sm:text-sm font-semibold focus:outline-none transition-all cursor-pointer bg-transparent
+                        disabled={disabled}
+                        className={`w-full pl-9 pr-10 py-2 sm:py-2.5 rounded-xl appearance-none text-xs sm:text-sm font-semibold focus:outline-none transition-all bg-transparent
                             ${isDark ? 'text-white' : 'text-slate-900'}
-                            hover:bg-slate-500/5 focus:bg-slate-500/10`}
+                            ${disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer hover:bg-slate-500/5 focus:bg-slate-500/10'}`}
                     >
                         <option value="" disabled className={isDark ? 'bg-slate-900' : 'bg-white'}>
                             Select {label.split(' / ')[0]}...
@@ -82,7 +85,11 @@ const SelectorNode = ({ icon: Icon, step, label, options, value, onChange, isDar
                         ))}
                     </select>
                     <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                        <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${isSelected ? 'text-emerald-500' : 'text-indigo-500'}`} />
+                        {disabled ? (
+                            <Lock className={`h-3.5 w-3.5 opacity-50 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                        ) : (
+                            <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${isSelected ? 'text-emerald-500' : 'text-indigo-500'}`} />
+                        )}
                     </div>
                 </div>
             </div>
@@ -102,12 +109,19 @@ const Connector = ({ isDark }) => (
     </motion.div>
 );
 
-const DynamicPrompt = ({ step, isDark }) => {
-    const prompts = {
+const DynamicPrompt = ({ step, isDark, isStandardUser }) => {
+    const adminPrompts = {
         1: { icon: MapPin, title: "Locate Region", desc: "Select a regional branch to begin mapping your facility operations." },
         2: { icon: Building2, title: "Select Facility", desc: "Region confirmed. Now, identify the specific building to monitor." },
         3: { icon: Layers, title: "Target Floor Level", desc: "Facility locked. Choose a specific floor level to view telemetry & spaces." }
     };
+    const userPrompts = {
+        1: { icon: MapPin, title: "Locating Branch", desc: "Connecting to your assigned regional branch..." },
+        2: { icon: Building2, title: "Locating Facility", desc: "Connecting to your assigned building..." },
+        3: { icon: Layers, title: "Select Floor", desc: "Choose a floor level to find available spaces and book your room." }
+    };
+    
+    const prompts = isStandardUser ? userPrompts : adminPrompts;
     const current = prompts[step] || prompts[1];
     const Icon = current.icon;
 
@@ -253,7 +267,7 @@ const DepartmentCard = ({ department, index, isDark }) => {
                             <div className="absolute inset-0 bg-white/30 w-full animate-[shimmer_2s_infinite]" />
                         </motion.div>
                     </div>
-</div>
+                </div>
             </div>
         </motion.div>
     );
@@ -279,7 +293,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
     const [searchQuery, setSearchQuery] = useState('');
     const [fetchError, setFetchError] = useState(null);
     
-    // Initial loading states, we suppress loader for silent real-time updates
     const [isLoading, setIsLoading] = useState({ branches: true, buildings: false, floors: false, data: false });
     const [loadedFloorId, setLoadedFloorId] = useState(null);
     
@@ -302,16 +315,25 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
     const [pendingScannedRoom, setPendingScannedRoom] = useState(null);
     const [scannerError, setScannerError] = useState(null);
 
+    // Auto-selection flags to prevent override loops
+    const [hasAutoSelectedBranch, setHasAutoSelectedBranch] = useState(false);
+    const [hasAutoSelectedBuilding, setHasAutoSelectedBuilding] = useState(false);
+
     const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
     const activeOrgId = targetOrgId || user?.orgId || 1; 
 
     // Authorization evaluation for dedicated spaces & QR tools
-    const canManageDedicated = ['SA', 'CEO', 'PA'].includes(user?.roleCode); // Higher authorities
-    const needsApproval = ['EMP', 'SS', 'MS'].includes(user?.roleCode); // Standard employees
+    const adminRoles = ['SA', 'CEO', 'PA', 'BM', 'HR'];
+    const canManageDedicated = adminRoles.includes(user?.roleCode); 
+    const needsApproval = ['EMP', 'SS', 'MS'].includes(user?.roleCode); 
+    
+    // Standard User flag: if true, UI simplifies and auto-selects their location
+    const isStandardUser = !adminRoles.includes(user?.roleCode);
 
     const authHeaders = useMemo(() => ({
-        'x-user-role': user?.roleCode || 'SA', 
+        'x-user-role': user?.roleCode || 'EMP', 
         'x-org-id': String(activeOrgId), 
+        'x-user-id': String(user?.id || 1),
         'Content-Type': 'application/json'
     }), [user, activeOrgId]);
 
@@ -361,8 +383,19 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                     fetch(`${apiUrl}/api/employees`, { headers: authHeaders }).catch(() => ({ ok: false }))
                 ]);
                 
-                if (branchRes.ok) setBranches(await branchRes.json());
-                else setBranches([]);
+                if (branchRes.ok) {
+                    const data = await branchRes.json();
+                    setBranches(data);
+
+                    // Auto-select Branch for standard users
+                    if (isStandardUser && !initialSelection && !hasAutoSelectedBranch && data.length > 0) {
+                        const userBranch = data.find(b => String(b.branch_id) === String(user?.branch_id));
+                        setActiveBranchId(userBranch ? userBranch.branch_id : data[0].branch_id);
+                        setHasAutoSelectedBranch(true);
+                    }
+                } else {
+                    setBranches([]);
+                }
                 
                 if (empRes && empRes.ok) setEmployees(await empRes.json());
             } catch (err) {
@@ -372,7 +405,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
             }
         };
         fetchBranches();
-    }, [authHeaders, apiUrl]);
+    }, [authHeaders, apiUrl, isStandardUser, user, initialSelection, hasAutoSelectedBranch]);
 
     useEffect(() => {
         const fetchBuildings = async () => {
@@ -382,7 +415,15 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                 const res = await fetch(`${apiUrl}/api/buildings?orgId=${activeOrgId}`, { headers: authHeaders });
                 if (res.ok) {
                     const data = await res.json();
-                    setBuildings(data.filter(b => String(b.branch_id) === String(activeBranchId)));
+                    const branchBuildings = data.filter(b => String(b.branch_id) === String(activeBranchId));
+                    setBuildings(branchBuildings);
+
+                    // Auto-select Building for standard users
+                    if (isStandardUser && !initialSelection && !hasAutoSelectedBuilding && branchBuildings.length > 0) {
+                        const userBuilding = branchBuildings.find(b => String(b.building_id) === String(user?.building_id));
+                        setActiveBuildingId(userBuilding ? userBuilding.building_id : branchBuildings[0].building_id);
+                        setHasAutoSelectedBuilding(true);
+                    }
                 }
             } catch (err) {
                 setFetchError(`Network Error: ${err.message}`);
@@ -391,7 +432,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
             }
         };
         fetchBuildings();
-    }, [activeBranchId, activeOrgId, authHeaders, apiUrl]);
+    }, [activeBranchId, activeOrgId, authHeaders, apiUrl, isStandardUser, user, initialSelection, hasAutoSelectedBuilding]);
 
     useEffect(() => {
         const fetchFloors = async () => {
@@ -444,9 +485,8 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
             }
         };
 
-        fetchFloorData(false); // Initial load with spinner
+        fetchFloorData(false); 
         
-        // Setup 5-second polling for real-time updates
         const intervalId = setInterval(() => {
             fetchFloorData(true);
         }, 5000);
@@ -468,7 +508,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                 setBookingSuccess(`Room ${room.room_name} verified! You may now book it.`);
                 setTimeout(() => setBookingSuccess(null), 3500);
                 
-                // Smooth scroll to the booking panel after framer-motion renders it
                 setTimeout(() => {
                     roomDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }, 400);
@@ -500,8 +539,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
             
             if (!isComponentMounted) return;
             
-            // Initialize the raw Html5Qrcode class instead of Html5QrcodeScanner
-            // This gives us full control over the UI and bypasses the manual permission button wrapper
             html5QrCode = new window.Html5Qrcode("qr-reader");
             
             try {
@@ -516,12 +553,9 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                 
                                 try {
                                     let data;
-                                    // Handle legacy JSON format
                                     if (decodedText.startsWith('{')) {
                                         data = JSON.parse(decodedText);
-                                    } 
-                                    // Handle New Native deep link URL format
-                                    else if (decodedText.includes('qr_action=book')) {
+                                    } else if (decodedText.includes('qr_action=book')) {
                                         const url = new URL(decodedText);
                                         data = {
                                             type: 'room',
@@ -533,13 +567,12 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                     }
 
                                     if (data && data.type === 'room' && data.id) {
-                                        // Automatically navigate hierarchy
                                         if (data.branch) setActiveBranchId(data.branch);
                                         if (data.building) setActiveBuildingId(data.building);
                                         if (data.floor) setActiveFloorId(data.floor);
                                         
                                         setPendingScannedRoom({ id: data.id, floor: data.floor });
-                                        setSelectedDate(new Date().toISOString().split('T')[0]); // Default to today
+                                        setSelectedDate(new Date().toISOString().split('T')[0]);
                                         setBookingSuccess("QR Validated! Room selected for instant booking.");
                                         setTimeout(() => setBookingSuccess(null), 4000);
                                     } else {
@@ -551,9 +584,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                             }).catch(e => console.error("Error stopping scanner:", e));
                         }
                     },
-                    (error) => {
-                        // Suppress continuous frame processing errors silently
-                    }
+                    (error) => {}
                 );
             } catch (err) {
                 if (isComponentMounted) {
@@ -570,11 +601,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
             isComponentMounted = false;
             if (html5QrCode) {
                 try {
-                    html5QrCode.stop().then(() => {
-                        html5QrCode.clear();
-                    }).catch(() => {
-                        html5QrCode.clear();
-                    });
+                    html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => html5QrCode.clear());
                 } catch(e) {
                     try { html5QrCode.clear(); } catch(err) {}
                 }
@@ -583,9 +610,10 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
         
     }, [showScannerModal]);
 
-
-    const handleBranchChange = (val) => { setActiveBranchId(val); setActiveBuildingId(null); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); };
-    const handleBuildingChange = (val) => { setActiveBuildingId(val); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); };
+    // Change handlers only allow modifying higher level selections if not a standard user
+    // or if we explicitly decide to let them, but standard users are auto-locked to their location.
+    const handleBranchChange = (val) => { if(!isStandardUser) { setActiveBranchId(val); setActiveBuildingId(null); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); }};
+    const handleBuildingChange = (val) => { if(!isStandardUser) { setActiveBuildingId(val); setActiveFloorId(null); setSelectedRoom(null); setPendingScannedRoom(null); }};
     const handleFloorChange = (val) => { setActiveFloorId(val); setSelectedRoom(null); setPendingScannedRoom(null); };
 
     const filteredDepartments = departments.filter(d => 
@@ -660,7 +688,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
         if (!selectedRoom || availableStartTimes.length === 0) return;
         setIsBookingLoading(true); setBookingSuccess(null); setBookingActionError(null); setFetchError(null);
 
-        // Ensures Local Time format is correctly converted to UTC for DB
         const startLocal = new Date(`${selectedDate}T${bookingStartTime}:00`);
         const endLocal = new Date(`${selectedDate}T${bookingEndTime}:00`);
 
@@ -765,7 +792,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
 
     const currentQrUrl = useMemo(() => {
         if (!selectedRoom) return '';
-        // Use current origin so it scales perfectly on prod or localhost
         const baseUrl = window.location.origin + window.location.pathname; 
         const qs = `?qr_action=book&roomId=${selectedRoom.room_id}&floorId=${activeFloorId}&buildingId=${activeBuildingId}&branchId=${activeBranchId}`;
         const targetUrl = encodeURIComponent(`${baseUrl}${qs}`);
@@ -833,11 +859,23 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                 <ChevronLeft className="h-4 w-4 mr-1 transition-transform group-hover:-translate-x-1" /> Back to Modules
                             </button>
                             <h1 className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-2 sm:mb-3 flex items-center ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                                <Activity className="w-6 h-6 sm:w-10 sm:h-10 lg:w-12 lg:h-12 mr-3 sm:mr-4 text-indigo-500 shrink-0" /> 
-                                Operations Center
+                                {isStandardUser ? (
+                                    <>
+                                        <CalendarIcon className="w-6 h-6 sm:w-10 sm:h-10 lg:w-12 lg:h-12 mr-3 sm:mr-4 text-indigo-500 shrink-0" /> 
+                                        Room Booking
+                                    </>
+                                ) : (
+                                    <>
+                                        <Activity className="w-6 h-6 sm:w-10 sm:h-10 lg:w-12 lg:h-12 mr-3 sm:mr-4 text-indigo-500 shrink-0" /> 
+                                        Operations Center
+                                    </>
+                                )}
                             </h1>
                             <p className={`text-xs sm:text-base max-w-2xl ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                Navigate through your organizational hierarchy to monitor telemetry and manage spatial allocation in real-time.
+                                {isStandardUser 
+                                    ? "Select a floor to view available spaces, check schedules, and instantly book a room for your meetings." 
+                                    : "Navigate through your organizational hierarchy to monitor telemetry and manage spatial allocation in real-time."
+                                }
                             </p>
                         </div>
                     </div>
@@ -869,6 +907,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                             options={branches.map(b => ({ id: b.branch_id, label: b.branch_name }))}
                             value={activeBranchId} onChange={handleBranchChange}
                             isDark={isDark} isLoading={isLoading.branches}
+                            disabled={isStandardUser}
                         />
                         
                         <AnimatePresence>
@@ -880,6 +919,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                         options={buildings.map(b => ({ id: b.building_id, label: b.building_name }))}
                                         value={activeBuildingId} onChange={handleBuildingChange}
                                         isDark={isDark} isLoading={isLoading.buildings}
+                                        disabled={isStandardUser}
                                     />
                                 </>
                             )}
@@ -894,6 +934,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                         options={floors.map(f => ({ id: f.id, label: f.name || `Floor ${f.floor_number}` }))}
                                         value={activeFloorId} onChange={handleFloorChange}
                                         isDark={isDark} isLoading={isLoading.floors}
+                                        disabled={false} 
                                     />
                                 </>
                             )}
@@ -901,11 +942,10 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                     </motion.div>
                 </div>
 
-                {/* Main Content Area */}
                 <div className="flex-grow mt-4 sm:mt-6">
                     <AnimatePresence mode="wait">
                         {currentStep < 4 ? (
-                            <DynamicPrompt key={`prompt-${currentStep}`} step={currentStep} isDark={isDark} />
+                            <DynamicPrompt key={`prompt-${currentStep}`} step={currentStep} isDark={isDark} isStandardUser={isStandardUser} />
                         ) : isLoading.data && departments.length === 0 ? (
                             <motion.div 
                                 key="loading"
@@ -947,7 +987,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                                     </button>
                                 </div>
 
-                                {}
                                 {activeTab === 'space' ? (
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pb-20">
                                         
@@ -1377,8 +1416,6 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                     </AnimatePresence>
                 </div>
             </div>
-
-            {}
             
             {/* Floating Action Button for Scanning */}
             <button
@@ -1431,7 +1468,7 @@ export default function BuildingManagement({ user, targetOrgId, isDark, onBack, 
                 )}
             </AnimatePresence>
 
-            {/* QR Scanner Modal */}
+            {/* Event Info / Action Modal */}
             <AnimatePresence>
                 {selectedBooking && (
                     <motion.div 
