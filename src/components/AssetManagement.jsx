@@ -1,29 +1,32 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, memo } from 'react';
+import { createPortal } from 'react-dom';
 import { 
     Box, Activity, Wrench, PackageX, Users, 
     Layers, ArrowRight, Plus, Loader2, Cpu, 
     Laptop, ShieldCheck, Database, ScanLine, 
     X, Search, UserCircle, QrCode, AlertCircle, 
-    ChevronLeft, Edit, Clock, Ticket, History, Info
+    ChevronLeft, Edit, Clock, Ticket, History, Info,
+    Trash2, AlertTriangle
 } from 'lucide-react';
 
-const VisualBarcode = ({ value }) => {
+const VisualBarcode = memo(({ value }) => {
     const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(value)}&scale=2&height=12&includetext=false`;
     
     return (
-        <div className="flex flex-col items-center bg-white p-2 rounded-xl shadow-sm border border-slate-200" style={{ width: 'fit-content' }}>
+        <div className="flex flex-col items-center bg-white p-2 sm:p-3 rounded-xl shadow-sm border border-slate-200 max-w-full overflow-hidden w-fit mx-auto">
             <img 
                 src={barcodeUrl} 
                 alt={`Barcode ${value}`} 
-                className="h-8 sm:h-10 md:h-12 w-auto object-contain" 
+                className="h-8 sm:h-10 md:h-12 w-full max-w-[200px] sm:max-w-[250px] object-contain" 
                 crossOrigin="anonymous" 
             />
-            <span className="text-[8px] sm:text-[10px] font-mono mt-1.5 tracking-[0.2em] font-bold text-slate-800">
+            <span className="text-[8px] sm:text-[10px] font-mono mt-1.5 sm:mt-2 tracking-[0.2em] font-bold text-slate-800 break-all text-center w-full">
                 {value}
             </span>
         </div>
     );
-};
+});
+VisualBarcode.displayName = 'VisualBarcode';
 
 const DonutChart = ({ data, isDark }) => {
     let cumulativePercent = 0;
@@ -88,23 +91,24 @@ const MetricCard = ({ title, value, icon: Icon, colorTheme, isDark, onClick }) =
 };
 
 const getAssetIconPath = (type) => {
-    const t = (type || '').toLowerCase();
-
-    if (t.includes('bus')) return '/assets_icons/bus.svg';
-    if (t.includes('car')) return '/assets_icons/car.svg';
-    if (t.includes('house') || t.includes('room') || t.includes('office')) return '/assets_icons/house.svg';
-    if (t.includes('id') || t.includes('card') || t.includes('badge')) return '/assets_icons/id_card.svg';
-    if (t.includes('key')) return '/assets_icons/key.svg';
-    if (t.includes('keyboard')) return '/assets_icons/keyboard.svg';
-    if (t.includes('laptop') || t.includes('mac') || t.includes('pc')) return '/assets_icons/laptop.svg';
-    if (t.includes('monitor') || t.includes('screen') || t.includes('display')) return '/assets_icons/monitor.svg';
-    if (t.includes('mouse')) return '/assets_icons/mouse.svg';
-    if (t.includes('phone') || t.includes('mobile') || t.includes('cell')) return '/assets_icons/phone.svg';
-    if (t.includes('printer') || t.includes('scanner')) return '/assets_icons/printer.svg';
-    if (t.includes('projector')) return '/assets_icons/projector.svg';
-    if (t.includes('watch') || t.includes('wearable')) return '/assets_icons/watch.svg';
-
-    return null;
+    switch (type) {
+        case 'Laptop': return '/assets_icons/laptop.svg';
+        case 'Mobile Phone': return '/assets_icons/phone.svg';
+        case 'Desktop': return '/assets_icons/monitor.svg';
+        case 'Server': return '/assets_icons/server.svg';
+        case 'Monitor': return '/assets_icons/monitor.svg';
+        case 'Keyboard': return '/assets_icons/keyboard.svg';
+        case 'Mouse': return '/assets_icons/mouse.svg';
+        case 'Printer': return '/assets_icons/printer.svg';
+        case 'Projector': return '/assets_icons/projector.svg';
+        case 'Car': return '/assets_icons/car.svg';
+        case 'ID Card': return '/assets_icons/id_card.svg';
+        case 'Bus': return '/assets_icons/bus.svg';
+        case 'Keys': return '/assets_icons/key.svg';
+        case 'House': return '/assets_icons/house.svg';
+        case 'Watch': return '/assets_icons/watch.svg';
+        default: return null;
+    }
 };
 
 export default function AssetManagement({ user, onBack, isDark }) {
@@ -112,6 +116,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     
+    // Authorization variables
     const userRole = typeof user === 'string' ? user : (user?.roleCode || user?.role || user?.type || '');
     const userEmail = typeof user === 'object' ? user?.email : '';
     const userId = user?.id || user?.employee_id;
@@ -124,9 +129,11 @@ export default function AssetManagement({ user, onBack, isDark }) {
     
     const [filters, setFilters] = useState({ status: 'All', category: 'All', personnel: 'All', search: '' });
     
+    // UI Modal States
     const [showAddModal, setShowAddModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showScanner, setShowScanner] = useState(false);
+    const [assetToDelete, setAssetToDelete] = useState(null); // New state for deletion
     
     const [selectedAsset, setSelectedAsset] = useState(null);
     const [assetTickets, setAssetTickets] = useState([]);
@@ -136,6 +143,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
     const [scannerError, setScannerError] = useState(null);
     const [isCameraLoading, setIsCameraLoading] = useState(false);
 
+    // Form States
     const [formData, setFormData] = useState({
         asset_name: '', asset_type: 'Laptop', serial_number: '', 
         status: 'active', assigned_employee_id: '', room_id: ''
@@ -160,6 +168,17 @@ export default function AssetManagement({ user, onBack, isDark }) {
 
     const handleBackClick = () => window.history.back();
 
+    // Fix interface cutting: Lock body scroll when any modal is open
+    useEffect(() => {
+        const hasOpenModal = showAddModal || showEditModal || showScanner || selectedAsset || assetToDelete;
+        if (hasOpenModal) {
+            document.body.style.overflow = 'hidden';
+        } else {
+            document.body.style.overflow = 'unset';
+        }
+        return () => { document.body.style.overflow = 'unset'; };
+    }, [showAddModal, showEditModal, showScanner, selectedAsset, assetToDelete]);
+
     const fetchDashboardData = async () => {
         try {
             const currentRoleHeader = userRole || (isPlatformAdmin ? 'PA' : 'SA');
@@ -180,6 +199,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
         fetchDashboardData();
     }, [API, user]);
 
+    // Fetch tickets when employee views their asset details
     useEffect(() => {
         if (selectedAsset && !canEdit) {
             const fetchAssetTickets = async () => {
@@ -355,6 +375,25 @@ export default function AssetManagement({ user, onBack, isDark }) {
 
             await fetchDashboardData();
             setShowEditModal(false);
+        } catch (err) {
+            console.error(err.message);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleDeleteAsset = async () => {
+        if (!assetToDelete) return;
+        setIsSubmitting(true);
+        try {
+            const response = await fetch(`${API}/api/assets/${assetToDelete.asset_id}`, {
+                method: 'DELETE',
+                headers: { 'x-user-role': user?.roleCode || 'SA' }
+            });
+            if (!response.ok) throw new Error("Failed to delete asset");
+            
+            await fetchDashboardData();
+            setAssetToDelete(null);
         } catch (err) {
             console.error(err.message);
         } finally {
@@ -640,7 +679,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 // --- ADMIN VIEW (TABLE) ---
                 <div className={`rounded-2xl sm:rounded-3xl border overflow-hidden shadow-sm ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white'}`}>
                     <div className="overflow-x-auto w-full scrollbar-thin">
-                        <table className="w-full text-xs sm:text-sm text-left min-w-[800px]">
+                        <table className="w-full text-xs sm:text-sm text-left min-w-[900px]">
                             <thead className={`text-[9px] sm:text-[10px] uppercase font-black tracking-widest border-b whitespace-nowrap ${isDark ? 'text-slate-500 border-slate-800 bg-slate-900' : 'text-slate-500 border-slate-200 bg-slate-50'}`}>
                                 <tr>
                                     <th className="px-4 sm:px-6 py-3 sm:py-4">ID / Tag</th>
@@ -697,12 +736,22 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                             {asset.room_name || 'Storage'}
                                         </td>
                                         <td className="px-4 sm:px-6 py-3 sm:py-4 text-right">
-                                            <button 
-                                                onClick={() => openEditModal(asset)} 
-                                                className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl border transition-colors inline-flex ${isDark ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-blue-400' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-blue-600'}`}
-                                            >
-                                                <Edit className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                                            </button>
+                                            <div className="flex justify-end gap-2">
+                                                <button 
+                                                    onClick={() => openEditModal(asset)} 
+                                                    className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl border transition-colors inline-flex ${isDark ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-blue-400' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-blue-600'}`}
+                                                    title="Edit Asset"
+                                                >
+                                                    <Edit className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                                </button>
+                                                <button 
+                                                    onClick={() => setAssetToDelete(asset)} 
+                                                    className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl border transition-colors inline-flex ${isDark ? 'border-red-900/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 hover:text-red-300' : 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700'}`}
+                                                    title="Delete Asset"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
@@ -769,12 +818,12 @@ export default function AssetManagement({ user, onBack, isDark }) {
                 </div>
             )}
 
-            {/* Employee Detailed Asset View Modal */}
-            {selectedAsset && !canEdit && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md p-2 sm:p-4 md:p-6 overflow-hidden animate-in fade-in duration-300" onClick={() => setSelectedAsset(null)}>
-                    <div className={`w-full max-w-5xl h-[95vh] sm:h-[90vh] md:h-[80vh] flex flex-col rounded-2xl sm:rounded-[2rem] shadow-2xl relative border overflow-hidden animate-in zoom-in-95 ${isDark ? 'bg-[#0f1623] border-slate-800' : 'bg-white border-slate-200'}`} onClick={e => e.stopPropagation()}>
+            {/* Employee Detailed Asset View Modal - Responsive Fix */}
+            {selectedAsset && !canEdit && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-md p-2 sm:p-4 overflow-hidden animate-in fade-in duration-300" onClick={() => setSelectedAsset(null)}>
+                    <div className={`w-full max-w-5xl max-h-[95dvh] md:max-h-[85dvh] flex flex-col rounded-2xl sm:rounded-[2rem] shadow-2xl relative border overflow-hidden animate-in zoom-in-95 ${isDark ? 'bg-[#0f1623] border-slate-800' : 'bg-white border-slate-200'}`} onClick={e => e.stopPropagation()}>
                         
-                        <div className={`flex items-center justify-between p-4 sm:p-6 md:px-10 border-b shrink-0 ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-100 bg-slate-50/50'}`}>
+                        <div className={`flex items-center justify-between p-4 sm:p-6 md:px-8 border-b shrink-0 ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-100 bg-slate-50/50'}`}>
                             <div className="min-w-0 flex-1 pr-4">
                                 <h2 className={`text-lg sm:text-xl md:text-2xl font-black truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedAsset.asset_name}</h2>
                                 <p className={`text-[9px] sm:text-[10px] md:text-xs font-bold uppercase tracking-wider mt-0.5 sm:mt-1 truncate ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{selectedAsset.asset_type}</p>
@@ -789,25 +838,24 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             </div>
                         </div>
 
-                        {/* Mobile: Scrollable column. Desktop: Split panes */}
-                        <div className="flex flex-col md:flex-row flex-1 overflow-y-auto md:overflow-hidden">
+                        {/* Responsive content area */}
+                        <div className="flex flex-col md:flex-row flex-1 overflow-y-auto md:overflow-hidden min-h-0">
                             
-                            {/* Left Panel: Compact Row on Mobile, Column on Desktop */}
-                            <div className={`w-full md:w-1/3 p-4 sm:p-6 lg:p-10 flex flex-row md:flex-col items-center md:items-center border-b md:border-b-0 md:border-r shrink-0 md:shrink-0 md:overflow-y-auto ${isDark ? 'border-slate-800 bg-slate-900/20' : 'border-slate-100 bg-white'}`}>
-                                
-                                <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-40 md:h-40 lg:w-48 lg:h-48 flex items-center justify-center drop-shadow-2xl mb-0 md:mb-8 shrink-0 mr-4 md:mr-0">
+                            {/* Left Panel */}
+                            <div className={`w-full md:w-1/3 lg:w-1/4 p-4 sm:p-6 flex flex-row md:flex-col items-center border-b md:border-b-0 md:border-r shrink-0 md:overflow-y-auto scrollbar-thin ${isDark ? 'border-slate-800 bg-slate-900/20' : 'border-slate-100 bg-white'}`}>
+                                <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-32 md:h-32 lg:w-40 lg:h-40 flex items-center justify-center drop-shadow-2xl mb-0 md:mb-6 shrink-0 mr-4 md:mr-0">
                                     {getAssetIconPath(selectedAsset.asset_type) ? (
                                         <img src={getAssetIconPath(selectedAsset.asset_type)} alt={selectedAsset.asset_type} className="w-full h-full object-contain filter drop-shadow-xl" />
                                     ) : (
-                                        <Box className={`w-12 h-12 md:w-24 md:h-24 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
+                                        <Box className={`w-12 h-12 md:w-20 md:h-20 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
                                     )}
                                 </div>
 
-                                <div className="w-full space-y-2 md:space-y-6 flex-1 min-w-0">
-                                    <div className={`p-2.5 sm:p-3 md:p-5 rounded-xl md:rounded-2xl border flex flex-col items-center justify-center min-w-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                        <p className={`hidden md:block text-[9px] md:text-[10px] font-bold uppercase tracking-widest mb-2 md:mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Hardware Identity</p>
+                                <div className="w-full space-y-2 md:space-y-4 flex-1 min-w-0">
+                                    <div className={`p-2 sm:p-3 md:p-4 rounded-xl border flex flex-col items-center justify-center min-w-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                                        <p className={`hidden md:block text-[9px] md:text-[10px] font-bold uppercase tracking-widest mb-2 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Hardware Identity</p>
                                         {selectedAsset.serial_number ? (
-                                            <div className="flex justify-center w-full overflow-hidden transform scale-90 md:scale-100 origin-center"><VisualBarcode value={selectedAsset.serial_number} /></div>
+                                            <div className="w-full flex justify-center"><VisualBarcode value={selectedAsset.serial_number} /></div>
                                         ) : (
                                             <span className={`font-mono text-[9px] sm:text-[10px] md:text-xs text-center truncate w-full ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>No physical tag assigned. ID: #{selectedAsset.asset_id}</span>
                                         )}
@@ -816,18 +864,18 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                         </span>
                                     </div>
 
-                                    <div className={`text-[10px] sm:text-xs md:text-sm space-y-2 md:space-y-4 hidden md:block ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                                        <div className="flex justify-between border-b pb-2 border-slate-200 dark:border-slate-800">
-                                            <span className="font-semibold opacity-70">Category</span>
-                                            <span className="font-bold truncate max-w-[60%] text-right">{selectedAsset.asset_type}</span>
+                                    <div className={`text-[10px] sm:text-xs md:text-sm space-y-2 hidden md:block ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                                        <div className="flex flex-col border-b pb-1.5 border-slate-200 dark:border-slate-800">
+                                            <span className="font-semibold opacity-70 text-[9px]">Category</span>
+                                            <span className="font-bold truncate">{selectedAsset.asset_type}</span>
                                         </div>
-                                        <div className="flex justify-between border-b pb-2 border-slate-200 dark:border-slate-800">
-                                            <span className="font-semibold opacity-70">Purchase Date</span>
+                                        <div className="flex flex-col border-b pb-1.5 border-slate-200 dark:border-slate-800">
+                                            <span className="font-semibold opacity-70 text-[9px]">Purchase Date</span>
                                             <span className="font-bold">{selectedAsset.purchase_date ? new Date(selectedAsset.purchase_date).toLocaleDateString('en-GB') : 'N/A'}</span>
                                         </div>
-                                        <div className="flex justify-between pb-2">
-                                            <span className="font-semibold opacity-70">Location</span>
-                                            <span className="font-bold truncate max-w-[60%] text-right">{selectedAsset.room_name || 'With Assignee'}</span>
+                                        <div className="flex flex-col pb-1">
+                                            <span className="font-semibold opacity-70 text-[9px]">Location</span>
+                                            <span className="font-bold truncate">{selectedAsset.room_name || 'With Assignee'}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -835,8 +883,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
 
                             {/* Right Panel (Tabs) */}
                             <div className="flex-1 flex flex-col bg-transparent md:overflow-hidden min-w-0">
-                                {/* Scrollable Tabs Container */}
-                                <div className={`flex px-4 sm:px-6 lg:px-10 pt-4 md:pt-6 gap-4 md:gap-6 border-b shrink-0 overflow-x-auto scrollbar-hide whitespace-nowrap w-full ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                                <div className={`flex px-4 sm:px-6 md:px-8 pt-4 md:pt-6 gap-4 md:gap-6 border-b shrink-0 overflow-x-auto scrollbar-hide whitespace-nowrap w-full ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                                     <button onClick={() => setActiveTab('info')} className={`pb-3 md:pb-4 font-bold text-xs sm:text-sm tracking-wide transition-colors relative shrink-0 ${activeTab === 'info' ? (isDark ? 'text-blue-400' : 'text-blue-600') : (isDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-500 hover:text-slate-800')}`}>
                                         <span className="flex items-center gap-1.5 sm:gap-2"><Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Overview</span>
                                         {activeTab === 'info' && <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-500 rounded-t-full"></div>}
@@ -851,12 +898,11 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                     </button>
                                 </div>
 
-                                {/* Tab Content */}
-                                <div className="flex-1 md:overflow-y-auto p-4 sm:p-6 lg:p-10 scrollbar-thin">
+                                <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 scrollbar-thin">
                                     {activeTab === 'info' && (
                                         <div className="space-y-4 sm:space-y-6 animate-in fade-in">
-                                            {/* Mobile specific extra details block */}
-                                            <div className={`md:hidden p-4 rounded-xl border mb-4 space-y-2 text-[10px] sm:text-xs ${isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
+                                            {/* Mobile Extra Details */}
+                                            <div className={`md:hidden p-3 rounded-xl border mb-2 space-y-1.5 text-[10px] sm:text-xs ${isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
                                                 <div className="flex justify-between border-b pb-1.5 border-slate-200 dark:border-slate-800">
                                                     <span className="font-semibold opacity-70">Category</span><span className="font-bold">{selectedAsset.asset_type}</span>
                                                 </div>
@@ -873,10 +919,10 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                                 This {selectedAsset.asset_type.toLowerCase()} is officially allocated to you. Please ensure proper care and notify the IT or Facilities department via the Support module if you encounter any technical defects.
                                             </p>
                                             
-                                            <div className="mt-6 sm:mt-8 p-4 sm:p-6 rounded-xl sm:rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
-                                                <AlertCircle className="w-6 h-6 sm:w-8 sm:h-8 text-indigo-500 shrink-0" />
+                                            <div className="mt-6 sm:mt-8 p-3 sm:p-5 rounded-xl sm:rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                                                <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 text-indigo-500 shrink-0" />
                                                 <div className="text-[10px] sm:text-xs md:text-sm">
-                                                    <span className="font-bold text-indigo-500 dark:text-indigo-400 block mb-0.5 sm:mb-1">Having an issue with this device?</span>
+                                                    <span className="font-bold text-indigo-500 dark:text-indigo-400 block mb-0.5">Having an issue with this device?</span>
                                                     <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Use the Operations & Support module to raise a new maintenance ticket directly against this asset.</span>
                                                 </div>
                                             </div>
@@ -888,12 +934,12 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                             {data.activity.filter(a => a.item === selectedAsset.asset_name).length > 0 ? (
                                                 data.activity.filter(a => a.item === selectedAsset.asset_name).map((act, i) => (
                                                     <div key={act.lifecycle_id} className="relative">
-                                                        <div className={`absolute -left-[27px] sm:-left-[31px] md:-left-[43px] p-1 md:p-1.5 rounded-full ring-4 ${isDark ? 'bg-slate-900 ring-slate-900' : 'bg-white ring-white'}`}>
+                                                        <div className={`absolute -left-[27px] sm:-left-[31px] md:-left-[41px] p-1 md:p-1.5 rounded-full ring-4 ${isDark ? 'bg-slate-900 ring-slate-900' : 'bg-white ring-white'}`}>
                                                             <div className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full ${act.action.toLowerCase().includes('maintenance') ? 'bg-amber-500' : 'bg-blue-500'}`}></div>
                                                         </div>
                                                         <span className={`text-[10px] sm:text-xs font-bold ${isDark ? 'text-slate-500' : 'text-slate-400'} flex items-center mb-1`}><Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 mr-1" /> {new Date(act.date).toLocaleDateString('en-GB')}</span>
                                                         <h4 className={`text-xs sm:text-sm font-black uppercase tracking-wider mb-1.5 sm:mb-2 ${formatStageColor(act.action).split(' ')[0]}`}>{act.action}</h4>
-                                                        <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-300' : 'text-slate-700'} bg-slate-50 dark:bg-slate-800/50 p-3 sm:p-4 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm leading-relaxed`}>{act.remarks}</p>
+                                                        <p className={`text-[10px] sm:text-xs md:text-sm ${isDark ? 'text-slate-300' : 'text-slate-700'} bg-slate-50 dark:bg-slate-800/50 p-3 sm:p-4 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm leading-relaxed`}>{act.remarks}</p>
                                                     </div>
                                                 ))
                                             ) : (
@@ -938,12 +984,13 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             </div>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* Scanner Modal overlay */}
-            {showScanner && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+            {showScanner && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-hidden">
                     <div className={`w-full max-w-lg p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-2xl relative flex flex-col items-center my-4 ${isDark ? 'bg-[#0f1623] border border-slate-800' : 'bg-white'}`}>
                         <button onClick={() => setShowScanner(false)} className={`absolute top-3 right-3 sm:top-4 sm:right-4 p-1.5 sm:p-2 rounded-full z-20 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
                             <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -956,7 +1003,7 @@ export default function AssetManagement({ user, onBack, isDark }) {
                         <h2 className="text-lg sm:text-xl font-black mb-1 sm:mb-2 text-center w-full" style={{ color: isDark ? 'white' : 'black' }}>
                             Scan Asset Tag
                         </h2>
-                        <p className={`text-xs sm:text-sm mb-4 sm:mb-6 text-center px-2 sm:px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        <p className={`text-[10px] sm:text-xs md:text-sm mb-4 sm:mb-6 text-center px-2 sm:px-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             Align the physical barcode horizontally within the frame below to instantly retrieve the asset profile.
                         </p>
                         
@@ -978,160 +1025,213 @@ export default function AssetManagement({ user, onBack, isDark }) {
                             )}
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
+            )}
+
+            {/* Delete Confirmation Modal (Admin Only) */}
+            {canEdit && assetToDelete && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-hidden animate-in fade-in">
+                    <div className={`w-full max-w-md p-6 sm:p-8 rounded-2xl sm:rounded-3xl shadow-2xl relative ${isDark ? 'bg-[#0f1623] border border-slate-800' : 'bg-white'}`}>
+                        <div className="flex flex-col items-center text-center">
+                            <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
+                                <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-500" />
+                            </div>
+                            <h2 className={`text-lg sm:text-xl font-black mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>Delete Asset?</h2>
+                            <p className={`text-xs sm:text-sm mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                Are you sure you want to permanently delete <strong>{assetToDelete.asset_name}</strong>? This action will remove it from the directory and cannot be undone.
+                            </p>
+                            <div className="flex w-full gap-3">
+                                <button 
+                                    onClick={() => setAssetToDelete(null)}
+                                    disabled={isSubmitting}
+                                    className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors ${isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                                >
+                                    Cancel
+                                </button>
+                                <button 
+                                    onClick={handleDeleteAsset}
+                                    disabled={isSubmitting}
+                                    className="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-red-600 hover:bg-red-700 transition-colors flex justify-center items-center"
+                                >
+                                    {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Yes, Delete'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>,
+                document.body
             )}
 
             {/* Add Asset Modal (Admin Only) */}
-            {canEdit && showAddModal && (
-                <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
-                    <div className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl sm:rounded-[2rem] shadow-2xl relative my-4 sm:my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
-                        <div className={`flex items-center justify-between p-4 sm:p-8 pb-3 sm:pb-4 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+            {canEdit && showAddModal && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 md:p-6 overflow-hidden">
+                    <div className={`w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-[2rem] shadow-2xl relative ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
+                        <div className={`flex items-center justify-between p-4 sm:p-6 md:p-8 pb-3 sm:pb-4 md:pb-5 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                             <div className="min-w-0 pr-4">
-                                <h2 className="text-lg sm:text-2xl font-black mb-0.5 sm:mb-1 truncate">Register New Asset</h2>
-                                <p className={`text-[10px] sm:text-sm truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Enter equipment details and generate a physical tag identity.</p>
+                                <h2 className="text-lg sm:text-xl md:text-2xl font-black mb-0.5 sm:mb-1 truncate">Register New Asset</h2>
+                                <p className={`text-[9px] sm:text-xs md:text-sm truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Enter equipment details and generate a physical tag identity.</p>
                             </div>
                             <button onClick={() => setShowAddModal(false)} className={`p-1.5 sm:p-2 rounded-full transition-colors shrink-0 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
                                 <X className="w-4 h-4 sm:w-5 sm:h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleAddAsset} className="p-4 sm:p-8 pt-3 sm:pt-4 overflow-y-auto flex-1 space-y-4 sm:space-y-6 scrollbar-thin">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Asset Name / Model *</label>
-                                    <input required type="text" value={formData.asset_name} onChange={e => setFormData({...formData, asset_name: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-colors ${isDark ? 'bg-slate-900/50 border-slate-700 focus:border-blue-500' : 'bg-slate-50 border-slate-300 focus:border-blue-500'}`} placeholder="e.g., MacBook Pro M3" />
-                                </div>
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Category *</label>
-                                    <select required value={formData.asset_type} onChange={e => setFormData({...formData, asset_type: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="Laptop">Laptop</option>
-                                        <option value="Mobile Phone">Mobile Phone</option>
-                                        <option value="Desktop">Desktop</option>
-                                        <option value="Server">Server</option>
-                                        <option value="Monitor">Monitor</option>
-                                        <option value="Printer">Printer</option>
-                                        <option value="CCTV Camera">CCTV Camera</option>
-                                        <option value="Projector">Projector</option>
-                                        <option value="Car">Car</option>
-                                        <option value="ID Card">ID Card</option>
-                                        <option value="Keys">Keys</option>
-                                        <option value="House">House</option>
-                                        <option value="Watch">Watch</option>
-                                        <option value="Other">Other Equipment</option>
-                                    </select>
-                                </div>
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Initial Status</label>
-                                    <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="active">Active (Ready to Deploy)</option>
-                                        <option value="under_maintenance">Needs Setup/Maintenance</option>
-                                        <option value="inactive">Storage / Inactive</option>
-                                    </select>
-                                </div>
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign To Personnel</label>
-                                    <select value={formData.assigned_employee_id} onChange={e => setFormData({...formData, assigned_employee_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="">-- Leave Unassigned --</option>
-                                        {data.employees?.map(emp => <option key={emp.employee_id} value={emp.employee_id}>{emp.full_name}</option>)}
-                                    </select>
-                                </div>
-                                <div className="space-y-1.5 sm:space-y-2 md:col-span-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign Room</label>
-                                    <select value={formData.room_id} onChange={e => setFormData({...formData, room_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="">-- No Room / Storage --</option>
-                                        {data.rooms?.map(rm => <option key={rm.room_id} value={rm.room_id}>{rm.room_name}</option>)}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className={`mt-6 sm:mt-8 p-4 sm:p-6 rounded-xl sm:rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                <div className="flex justify-between items-start sm:items-center mb-3 sm:mb-4 gap-2">
-                                    <div className="min-w-0">
-                                        <h3 className="text-xs sm:text-sm font-bold flex items-center truncate"><QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 sm:mr-2 shrink-0" /> Asset Tag Identity</h3>
-                                        <p className={`text-[9px] sm:text-xs mt-0.5 sm:mt-1 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>This unique ID acts as the physical barcode payload.</p>
+                        <div className="overflow-y-auto flex-1 scrollbar-thin">
+                            <form onSubmit={handleAddAsset} className="p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Asset Name / Model *</label>
+                                        <input required type="text" value={formData.asset_name} onChange={e => setFormData({...formData, asset_name: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-colors ${isDark ? 'bg-slate-900/50 border-slate-700 focus:border-blue-500' : 'bg-slate-50 border-slate-300 focus:border-blue-500'}`} placeholder="e.g., MacBook Pro M3" />
                                     </div>
-                                    <button type="button" onClick={generateBarcode} className="text-[10px] sm:text-xs font-bold text-blue-500 hover:underline shrink-0">Regenerate</button>
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Category *</label>
+                                        <select required value={formData.asset_type} onChange={e => setFormData({...formData, asset_type: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="Laptop">Laptop</option>
+                                            <option value="Mobile Phone">Mobile Phone</option>
+                                            <option value="Desktop">Desktop</option>
+                                            <option value="Server">Server</option>
+                                            <option value="Monitor">Monitor</option>
+                                            <option value="Keyboard">Keyboard</option>
+                                            <option value="Mouse">Mouse</option>
+                                            <option value="Printer">Printer</option>
+                                            <option value="CCTV Camera">CCTV Camera</option>
+                                            <option value="Projector">Projector</option>
+                                            <option value="Car">Car</option>
+                                            <option value="ID Card">ID Card</option>
+                                            <option value="Bus">Bus</option>
+                                            <option value="Keys">Keys</option>
+                                            <option value="House">House</option>
+                                            <option value="Watch">Watch</option>
+                                            <option value="Other">Other Equipment</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Initial Status</label>
+                                        <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="active">Active (Ready to Deploy)</option>
+                                            <option value="under_maintenance">Needs Setup/Maintenance</option>
+                                            <option value="inactive">Storage / Inactive</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign To Personnel</label>
+                                        <select value={formData.assigned_employee_id} onChange={e => setFormData({...formData, assigned_employee_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="">-- Leave Unassigned --</option>
+                                            {data.employees?.map(emp => <option key={emp.employee_id} value={emp.employee_id}>{emp.full_name}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5 sm:space-y-2 md:col-span-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign Room</label>
+                                        <select value={formData.room_id} onChange={e => setFormData({...formData, room_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="">-- No Room / Storage --</option>
+                                            {data.rooms?.map(rm => <option key={rm.room_id} value={rm.room_id}>{rm.room_name}</option>)}
+                                        </select>
+                                    </div>
                                 </div>
-                                <div className={`flex flex-col items-center justify-center p-4 sm:p-6 rounded-xl border border-dashed overflow-hidden ${isDark ? 'bg-[#0f172a] border-slate-700' : 'bg-white border-slate-300'}`}>
-                                    {formData.serial_number ? (
-                                        <div className="w-full flex justify-center transform scale-90 sm:scale-100 origin-center"><VisualBarcode value={formData.serial_number} /></div>
-                                    ) : (
-                                        <span className="text-xs sm:text-sm font-bold text-slate-400">Click Regenerate to create ID</span>
-                                    )}
-                                </div>
-                            </div>
 
-                            <button type="submit" disabled={isSubmitting} className={`w-full py-3 sm:py-4 mt-2 sm:mt-4 rounded-xl font-black uppercase tracking-widest text-[10px] sm:text-sm flex items-center justify-center transition-all ${isSubmitting ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/20'}`}>
-                                {isSubmitting ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : 'Register Asset & Generate Tag'}
-                            </button>
-                        </form>
+                                <div className={`mt-6 p-4 sm:p-6 rounded-xl sm:rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                                    <div className="flex justify-between items-start sm:items-center mb-3 sm:mb-4 gap-2">
+                                        <div className="min-w-0">
+                                            <h3 className="text-xs sm:text-sm font-bold flex items-center truncate"><QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 sm:mr-2 shrink-0" /> Asset Tag Identity</h3>
+                                            <p className={`text-[9px] sm:text-[10px] md:text-xs mt-0.5 sm:mt-1 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>This unique ID acts as the physical barcode payload.</p>
+                                        </div>
+                                        <button type="button" onClick={generateBarcode} className="text-[10px] sm:text-xs font-bold text-blue-500 hover:underline shrink-0">Regenerate</button>
+                                    </div>
+                                    <div className={`flex flex-col items-center justify-center p-4 sm:p-6 rounded-xl border border-dashed overflow-hidden min-h-[120px] ${isDark ? 'bg-[#0f172a] border-slate-700' : 'bg-white border-slate-300'}`}>
+                                        {formData.serial_number ? (
+                                            <VisualBarcode value={formData.serial_number} />
+                                        ) : (
+                                            <span className="text-xs sm:text-sm font-bold text-slate-400">Click Regenerate to create ID</span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <button type="submit" disabled={isSubmitting} className={`w-full py-3 sm:py-4 mt-4 sm:mt-6 rounded-xl font-black uppercase tracking-widest text-[10px] sm:text-xs md:text-sm flex items-center justify-center transition-all ${isSubmitting ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/20'}`}>
+                                    {isSubmitting ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : 'Register Asset & Generate Tag'}
+                                </button>
+                            </form>
+                        </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* Edit Asset Modal (Admin Only) */}
-            {canEdit && showEditModal && (
-                <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-hidden">
-                    <div className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl sm:rounded-[2rem] shadow-2xl relative my-4 sm:my-8 ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
-                        <div className={`flex items-center justify-between p-4 sm:p-8 pb-3 sm:pb-4 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+            {canEdit && showEditModal && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 md:p-6 overflow-hidden">
+                    <div className={`w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-[2rem] shadow-2xl relative ${isDark ? 'bg-[#0f1623] border border-slate-800 text-white' : 'bg-white text-slate-900'}`}>
+                        <div className={`flex items-center justify-between p-4 sm:p-6 md:p-8 pb-3 sm:pb-4 md:pb-5 shrink-0 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                             <div className="min-w-0 pr-4">
-                                <h2 className="text-lg sm:text-2xl font-black mb-0.5 sm:mb-1 truncate">Edit Asset Details</h2>
-                                <p className={`text-[10px] sm:text-sm truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Update deployment status and ownership assignments.</p>
+                                <h2 className="text-lg sm:text-xl md:text-2xl font-black mb-0.5 sm:mb-1 truncate">Edit Asset Details</h2>
+                                <p className={`text-[9px] sm:text-xs md:text-sm truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Update deployment status and ownership assignments.</p>
                             </div>
                             <button onClick={() => setShowEditModal(false)} className={`p-1.5 sm:p-2 rounded-full transition-colors shrink-0 ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-500 hover:text-black'}`}>
                                 <X className="w-4 h-4 sm:w-5 sm:h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleEditAsset} className="p-4 sm:p-8 pt-3 sm:pt-4 overflow-y-auto flex-1 space-y-4 sm:space-y-6 scrollbar-thin">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6">
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Asset Name / Model *</label>
-                                    <input required type="text" value={editFormData.asset_name} onChange={e => setEditFormData({...editFormData, asset_name: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-colors ${isDark ? 'bg-slate-900/50 border-slate-700 focus:border-blue-500' : 'bg-slate-50 border-slate-300 focus:border-blue-500'}`} />
+                        <div className="overflow-y-auto flex-1 scrollbar-thin">
+                            <form onSubmit={handleEditAsset} className="p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Asset Name / Model *</label>
+                                        <input required type="text" value={editFormData.asset_name} onChange={e => setEditFormData({...editFormData, asset_name: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none transition-colors ${isDark ? 'bg-slate-900/50 border-slate-700 focus:border-blue-500' : 'bg-slate-50 border-slate-300 focus:border-blue-500'}`} />
+                                    </div>
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Category *</label>
+                                        <select required value={editFormData.asset_type} onChange={e => setEditFormData({...editFormData, asset_type: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="Laptop">Laptop</option>
+                                            <option value="Mobile Phone">Mobile Phone</option>
+                                            <option value="Desktop">Desktop</option>
+                                            <option value="Server">Server</option>
+                                            <option value="Monitor">Monitor</option>
+                                            <option value="Keyboard">Keyboard</option>
+                                            <option value="Mouse">Mouse</option>
+                                            <option value="Printer">Printer</option>
+                                            <option value="CCTV Camera">CCTV Camera</option>
+                                            <option value="Projector">Projector</option>
+                                            <option value="Car">Car</option>
+                                            <option value="ID Card">ID Card</option>
+                                            <option value="Bus">Bus</option>
+                                            <option value="Keys">Keys</option>
+                                            <option value="House">House</option>
+                                            <option value="Watch">Watch</option>
+                                            <option value="Other">Other Equipment</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Status</label>
+                                        <select value={editFormData.status} onChange={e => setEditFormData({...editFormData, status: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="active">Active</option>
+                                            <option value="under_maintenance">Maintenance</option>
+                                            <option value="inactive">Inactive / Disposed</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5 sm:space-y-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign To Personnel</label>
+                                        <select value={editFormData.assigned_employee_id || ''} onChange={e => setEditFormData({...editFormData, assigned_employee_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="">-- Leave Unassigned --</option>
+                                            {data.employees?.map(emp => <option key={emp.employee_id} value={emp.employee_id}>{emp.full_name}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5 sm:space-y-2 md:col-span-2">
+                                        <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign Room</label>
+                                        <select value={editFormData.room_id || ''} onChange={e => setEditFormData({...editFormData, room_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
+                                            <option value="">-- No Room / Storage --</option>
+                                            {data.rooms?.map(rm => <option key={rm.room_id} value={rm.room_id}>{rm.room_name}</option>)}
+                                        </select>
+                                    </div>
                                 </div>
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Category *</label>
-                                    <select required value={editFormData.asset_type} onChange={e => setEditFormData({...editFormData, asset_type: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="Laptop">Laptop</option>
-                                        <option value="Desktop">Desktop</option>
-                                        <option value="Server">Server</option>
-                                        <option value="Monitor">Monitor</option>
-                                        <option value="Printer">Printer</option>
-                                        <option value="CCTV Camera">CCTV Camera</option>
-                                        <option value="Projector">Projector</option>
-                                        <option value="Other">Other Equipment</option>
-                                    </select>
-                                </div>
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Status</label>
-                                    <select value={editFormData.status} onChange={e => setEditFormData({...editFormData, status: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="active">Active</option>
-                                        <option value="under_maintenance">Maintenance</option>
-                                        <option value="inactive">Inactive / Disposed</option>
-                                    </select>
-                                </div>
-                                <div className="space-y-1.5 sm:space-y-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign To Personnel</label>
-                                    <select value={editFormData.assigned_employee_id || ''} onChange={e => setEditFormData({...editFormData, assigned_employee_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="">-- Leave Unassigned --</option>
-                                        {data.employees?.map(emp => <option key={emp.employee_id} value={emp.employee_id}>{emp.full_name}</option>)}
-                                    </select>
-                                </div>
-                                <div className="space-y-1.5 sm:space-y-2 md:col-span-2">
-                                    <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Assign Room</label>
-                                    <select value={editFormData.room_id || ''} onChange={e => setEditFormData({...editFormData, room_id: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
-                                        <option value="">-- No Room / Storage --</option>
-                                        {data.rooms?.map(rm => <option key={rm.room_id} value={rm.room_id}>{rm.room_name}</option>)}
-                                    </select>
-                                </div>
-                            </div>
 
-                            <button type="submit" disabled={isSubmitting} className={`w-full py-3 sm:py-4 mt-6 sm:mt-8 rounded-xl font-black uppercase tracking-widest text-[10px] sm:text-sm flex items-center justify-center transition-all ${isSubmitting ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/20'}`}>
-                                {isSubmitting ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : 'Save Modifications'}
-                            </button>
-                        </form>
+                                <button type="submit" disabled={isSubmitting} className={`w-full py-3 sm:py-4 mt-6 sm:mt-8 rounded-xl font-black uppercase tracking-widest text-[10px] sm:text-xs md:text-sm flex items-center justify-center transition-all ${isSubmitting ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-500/20'}`}>
+                                    {isSubmitting ? <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /> : 'Save Modifications'}
+                                </button>
+                            </form>
+                        </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             <style dangerouslySetInnerHTML={{__html: `
