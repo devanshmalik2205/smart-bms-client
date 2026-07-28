@@ -1005,12 +1005,18 @@ export default function AssetManagement({ user, onBack, isDark }) {
                                     <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-70">Category *</label>
                                     <select required value={formData.asset_type} onChange={e => setFormData({...formData, asset_type: e.target.value})} className={`w-full p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-medium outline-none cursor-pointer ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-300'}`}>
                                         <option value="Laptop">Laptop</option>
+                                        <option value="Mobile Phone">Mobile Phone</option>
                                         <option value="Desktop">Desktop</option>
                                         <option value="Server">Server</option>
                                         <option value="Monitor">Monitor</option>
                                         <option value="Printer">Printer</option>
                                         <option value="CCTV Camera">CCTV Camera</option>
                                         <option value="Projector">Projector</option>
+                                        <option value="Car">Car</option>
+                                        <option value="ID Card">ID Card</option>
+                                        <option value="Keys">Keys</option>
+                                        <option value="House">House</option>
+                                        <option value="Watch">Watch</option>
                                         <option value="Other">Other Equipment</option>
                                     </select>
                                 </div>
