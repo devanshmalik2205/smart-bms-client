@@ -8,7 +8,8 @@ import {
     ChevronRight, Bell, Search, Loader2, Sun, Moon, AlertTriangle,
     ShieldOff, Menu, X, QrCode, Database, Laptop, Activity, MoveHorizontal,
     GripHorizontal, Plus, Layers, BookOpen, ChevronLeft, Bold, Smile,
-    AtSign, Send, User, AlertCircle, RefreshCw, Bot, Sparkles, ChevronDown, ChevronUp, FileJson, FileText, Table, Terminal, Download
+    AtSign, Send, User, AlertCircle, RefreshCw, Bot, Sparkles, ChevronDown, ChevronUp, FileJson, FileText, Table, Terminal, Download,
+    Phone, Calendar, Clock, Briefcase, CheckCircle, Ticket, MapPin
 } from 'lucide-react';
 
 import OrganizationManagement from './components/OrganizationManagement';
@@ -1988,6 +1989,214 @@ const AdvancedWidgetDashboard = ({ user, isDark, onNavigate }) => {
     );
 };
 
+const EmployeeDashboard = ({ user, isDark, onNavigate }) => {
+    const [empDetails, setEmpDetails] = useState(null);
+    const [todayAtt, setTodayAtt] = useState(null);
+    const [myLeaves, setMyLeaves] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        let isMounted = true;
+        const fetchData = async () => {
+            try {
+                const headers = { 'x-user-id': String(user?.id || ''), 'x-org-id': String(user?.orgId || 1) };
+                const [empRes, attRes, leaveRes] = await Promise.all([
+                    apiClient.get('/api/employees', { headers }).catch(() => ({ data: [] })),
+                    apiClient.get('/api/attendance', { headers }).catch(() => ({ data: [] })),
+                    apiClient.get('/api/leaves', { headers }).catch(() => ({ data: [] }))
+                ]);
+
+                if (!isMounted) return;
+
+                const emps = empRes.data || [];
+                const me = emps.find(e => String(e.employee_id) === String(user.employeeId || user.id)) || user;
+                setEmpDetails(me);
+
+                const today = new Date().toISOString().slice(0, 10);
+                const atts = attRes.data || [];
+                const mineAtt = atts.filter(a => String(a.employee_id) === String(user.employeeId || user.id));
+                const todayRecord = mineAtt.find(a => (a.attendance_date || a.date)?.startsWith(today));
+                setTodayAtt(todayRecord || null);
+
+                const leaves = leaveRes.data || [];
+                const myLvs = leaves.filter(l => String(l.employee_id) === String(user.employeeId || user.id));
+                // Show the 3 most recent leaves
+                setMyLeaves(myLvs.reverse().slice(0, 3));
+            } catch (err) {
+                console.error("Employee Dashboard data fetch error", err);
+            } finally {
+                if (isMounted) setIsLoading(false);
+            }
+        };
+        fetchData();
+        return () => { isMounted = false; };
+    }, [user]);
+
+    if (isLoading) {
+        return (
+            <div className="flex flex-col items-center justify-center h-64 animate-in fade-in">
+                <Loader2 className={`h-8 w-8 animate-spin mb-4 ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`} />
+                <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading your workspace...</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* Welcome / Profile Banner */}
+            <div className={`rounded-[2rem] p-6 md:p-8 flex flex-col md:flex-row items-center gap-6 shadow-sm border relative overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                {/* Background decoration */}
+                <div className="absolute top-0 right-0 -mt-16 -mr-16 w-64 h-64 bg-gradient-to-br from-blue-500 to-indigo-600 opacity-10 rounded-full blur-3xl"></div>
+                <div className="absolute bottom-0 left-0 -mb-16 -ml-16 w-48 h-48 bg-gradient-to-tr from-purple-500 to-pink-500 opacity-5 rounded-full blur-2xl"></div>
+
+                <div className="relative shrink-0 z-10">
+                    <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-slate-100 dark:border-slate-800 shadow-lg flex items-center justify-center text-4xl md:text-5xl font-bold bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
+                        {empDetails?.first_name?.charAt(0) || user?.name?.charAt(0) || 'U'}
+                    </div>
+                    <div className={`absolute bottom-2 right-2 w-6 h-6 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${user.status === 'active' ? 'bg-emerald-500' : 'bg-rose-500'}`}></div>
+                </div>
+
+                <div className="flex-1 text-center md:text-left z-10">
+                    <h1 className={`text-2xl md:text-4xl font-extrabold tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        Welcome back, {empDetails?.first_name || user.name.split(' ')[0]}!
+                    </h1>
+                    <p className={`text-sm md:text-base font-medium mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {empDetails?.designation || user.designation || user.roleName} • {empDetails?.department_name || 'Organization'}
+                    </p>
+                    <div className="flex flex-wrap justify-center md:justify-start gap-3">
+                        {empDetails?.email && (
+                            <span className={`inline-flex items-center text-xs px-3 py-1.5 rounded-full border ${isDark ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
+                                <AtSign size={12} className="mr-1.5" /> {empDetails.email}
+                            </span>
+                        )}
+                        {empDetails?.phone && (
+                            <span className={`inline-flex items-center text-xs px-3 py-1.5 rounded-full border ${isDark ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
+                                <Phone size={12} className="mr-1.5" /> {empDetails.phone}
+                            </span>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* Stats & Info Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                
+                {/* Today's Attendance */}
+                <div className={`p-6 rounded-3xl border shadow-sm flex flex-col transition-all hover:shadow-md ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center gap-3 mb-6">
+                        <div className={`p-3 rounded-xl ${isDark ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
+                            <Clock size={24} />
+                        </div>
+                        <div>
+                            <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Today's Attendance</h3>
+                            <p className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 flex flex-col items-center justify-center mb-6">
+                        <div className={`text-2xl font-black mb-1 ${todayAtt ? (todayAtt.attendance_status === 'present' ? 'text-emerald-500' : 'text-amber-500') : 'text-slate-500'}`}>
+                            {todayAtt ? todayAtt.attendance_status.toUpperCase() : 'NOT MARKED'}
+                        </div>
+                        <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {todayAtt ? 'You have marked your attendance today.' : 'Please log in to your branch to mark attendance.'}
+                        </p>
+                    </div>
+
+                    <div className={`grid grid-cols-2 gap-4 border-t pt-4 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                        <div className="text-center">
+                            <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Check In</p>
+                            <p className={`text-sm font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{todayAtt?.check_in_time || '--:--'}</p>
+                        </div>
+                        <div className={`text-center border-l ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                            <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Check Out</p>
+                            <p className={`text-sm font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{todayAtt?.check_out_time || '--:--'}</p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div className={`p-6 rounded-3xl border shadow-sm flex flex-col transition-all hover:shadow-md ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                   <div className="flex items-center gap-3 mb-6">
+                        <div className={`p-3 rounded-xl ${isDark ? 'bg-indigo-500/10 text-indigo-400' : 'bg-indigo-50 text-indigo-600'}`}>
+                            <Briefcase size={24} />
+                        </div>
+                        <div>
+                            <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Quick Actions</h3>
+                            <p className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Frequently used tools</p>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 flex-1">
+                        <button onClick={() => onNavigate('Employee Management')} className={`p-4 rounded-2xl border flex flex-col items-center justify-center text-center transition-all hover:-translate-y-1 hover:shadow-md active:scale-95 ${isDark ? 'bg-slate-800 border-slate-700 hover:border-indigo-500 text-slate-300' : 'bg-slate-50 border-slate-200 hover:border-indigo-300 hover:bg-white text-slate-700'}`}>
+                            <User size={24} className="mb-2 text-indigo-500" />
+                            <span className="text-xs font-bold">My Profile</span>
+                        </button>
+                        <button onClick={() => onNavigate('Building Management')} className={`p-4 rounded-2xl border flex flex-col items-center justify-center text-center transition-all hover:-translate-y-1 hover:shadow-md active:scale-95 ${isDark ? 'bg-slate-800 border-slate-700 hover:border-emerald-500 text-slate-300' : 'bg-slate-50 border-slate-200 hover:border-emerald-300 hover:bg-white text-slate-700'}`}>
+                            <MapPin size={24} className="mb-2 text-emerald-500" />
+                            <span className="text-xs font-bold">Book Space</span>
+                        </button>
+                        <button onClick={() => onNavigate('Leave Management')} className={`p-4 rounded-2xl border flex flex-col items-center justify-center text-center transition-all hover:-translate-y-1 hover:shadow-md active:scale-95 ${isDark ? 'bg-slate-800 border-slate-700 hover:border-amber-500 text-slate-300' : 'bg-slate-50 border-slate-200 hover:border-amber-300 hover:bg-white text-slate-700'}`}>
+                            <Calendar size={24} className="mb-2 text-amber-500" />
+                            <span className="text-xs font-bold">Apply Leave</span>
+                        </button>
+                        <button onClick={() => onNavigate('Ticket Management System')} className={`p-4 rounded-2xl border flex flex-col items-center justify-center text-center transition-all hover:-translate-y-1 hover:shadow-md active:scale-95 ${isDark ? 'bg-slate-800 border-slate-700 hover:border-rose-500 text-slate-300' : 'bg-slate-50 border-slate-200 hover:border-rose-300 hover:bg-white text-slate-700'}`}>
+                            <Ticket size={24} className="mb-2 text-rose-500" />
+                            <span className="text-xs font-bold">Raise Ticket</span>
+                        </button>
+                    </div>
+                </div>
+
+                {/* Recent Leaves */}
+                <div className={`p-6 rounded-3xl border shadow-sm flex flex-col transition-all hover:shadow-md ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center gap-3 mb-6">
+                        <div className={`p-3 rounded-xl ${isDark ? 'bg-pink-500/10 text-pink-400' : 'bg-pink-50 text-pink-600'}`}>
+                            <Calendar size={24} />
+                        </div>
+                        <div>
+                            <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Recent Leaves</h3>
+                            <p className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Your latest time-off requests</p>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto pr-1 space-y-3">
+                        {myLeaves.length === 0 ? (
+                            <div className="h-full flex flex-col items-center justify-center text-center opacity-70">
+                                <CheckCircle size={32} className={`mb-3 ${isDark ? 'text-slate-600' : 'text-slate-300'}`} />
+                                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>No recent leave requests.</p>
+                            </div>
+                        ) : (
+                            myLeaves.map((l, i) => (
+                                <div key={i} className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${isDark ? 'bg-slate-800/50 border-slate-700 hover:bg-slate-800' : 'bg-slate-50 border-slate-100 hover:bg-slate-100'}`}>
+                                    <div className="min-w-0">
+                                        <p className={`text-sm font-bold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{l.leave_type || 'Leave'}</p>
+                                        <p className={`text-[10px] sm:text-xs mt-0.5 truncate font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                            {l.start_date?.slice(0, 10)} to {l.end_date?.slice(0, 10)}
+                                        </p>
+                                    </div>
+                                    <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full shrink-0 ml-2 ${
+                                        l.status === 'approved' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' :
+                                        l.status === 'rejected' ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400' :
+                                        'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                                    }`}>
+                                        {l.status}
+                                    </span>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                    {myLeaves.length > 0 && (
+                        <button onClick={() => onNavigate('Leave Management')} className={`mt-4 w-full py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all active:scale-95 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
+                            View All Leaves
+                        </button>
+                    )}
+                </div>
+
+            </div>
+        </div>
+    );
+};
+
 const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialIntent, clearIntent }) => {
     const [workforcePermissions, setWorkforcePermissions] = useState([]);
     const [liveStatus, setLiveStatus] = useState(() => user?.status || 'active');
@@ -2058,7 +2267,7 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
                 };
             }
             return { ...m, features: m.features.filter(f => f.roles.includes(effectiveUser.roleCode)) };
-        }).filter(m => m.features.length > 0);
+        }).filter(m => m.features.length > 0 || m.id === 'analytics'); // Keep analytics unconditional so Dashboard renders
     }, [effectiveUser.roleCode, workforcePermissions, isTerminatedUser]);
 
     const [activeModuleId, setActiveModuleId]           = useState(() => {
@@ -2184,6 +2393,12 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
     const handleNavigateToBuilding = (orgId) => { setTargetOrgIdForBuilding(orgId); setActiveFeature('Building Management'); };
     const handleBackFromFeature = () => { setActiveFeature(null); setTargetOrgIdForBuilding(null); };
 
+    const handleNavigateToFeature = (featureName) => {
+        const mod = allowedModules.find(m => m.features.some(f => f.name === featureName));
+        if (mod) setActiveModule(mod);
+        setActiveFeature(featureName);
+    };
+
     useEffect(() => {
         if (initialIntent && initialIntent.qr_action === 'book') {
             const facilityMod = allowedModules.find(m => m.id === 'facility');
@@ -2238,6 +2453,10 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
     );
 
     const totalUnread = unreadNotifCount + unreadMsgCount;
+    
+    // Check if the current user should see the Employee Dashboard view vs Admin Widget view
+    const safeRole = String(effectiveUser.roleCode || '').toUpperCase();
+    const isEmpOrStaff = ['EMP', 'MS', 'SS'].includes(safeRole);
 
     return (
         <div className={`min-h-screen flex transition-colors duration-300 ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
@@ -2441,11 +2660,19 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
                 <div className="flex-1 overflow-auto p-3 sm:p-6 lg:p-8 w-full min-w-0 z-0 relative">
                     <div key={`${activeModule?.id}-${activeFeature}`} className="max-w-[1400px] mx-auto w-full min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out">
 
-                        {!activeFeature && activeModule.id === 'analytics' && (
+                        {!activeFeature && activeModule.id === 'analytics' && !isEmpOrStaff && (
                             <AdvancedWidgetDashboard
                                 user={effectiveUser}
                                 isDark={isDark}
-                                onNavigate={(featureName) => setActiveFeature(featureName)}
+                                onNavigate={handleNavigateToFeature}
+                            />
+                        )}
+
+                        {!activeFeature && activeModule.id === 'analytics' && isEmpOrStaff && (
+                            <EmployeeDashboard
+                                user={effectiveUser}
+                                isDark={isDark}
+                                onNavigate={handleNavigateToFeature}
                             />
                         )}
 
@@ -2469,7 +2696,6 @@ const Dashboard = ({ user, onLogout, onUpdateUser, isDark, toggleTheme, initialI
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                                                                         {activeModule.features.map((feature, idx) => {
                                                 const info = getFeatureDisplayInfo(feature.name, effectiveUser.roleCode);
-                                                const safeRole = String(effectiveUser.roleCode || '').toUpperCase();
                                                 const isAdminRole = ['SA', 'ADMIN', 'CEO', 'PA', 'SUPERADMIN', 'PLATFORM ADMIN'].includes(safeRole);
                                                 const cardStyles = [
                                                     'from-blue-600 to-indigo-600',
