@@ -5,7 +5,7 @@ import {
     Mail, Phone, Laptop, ShieldCheck, 
     X, Server, MonitorSmartphone, Key, Building2, MapPin, 
     Layers, Globe, Users, Command, MessageSquare,
-    Plus, Minus, UnfoldVertical, FoldVertical, Database
+    Plus, Minus, UnfoldVertical, FoldVertical, Database, ChevronLeft
 } from 'lucide-react';
 
 const formatCurrency = (val) => {
@@ -110,6 +110,27 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const isEmp = user && !isPA && !isSA;
     const canViewPayroll = isPA || isSA || user?.roleCode === 'HR';
 
+    // Handle Browser Back Navigation Safely
+    const onBackRef = useRef(onBack);
+    useEffect(() => {
+        onBackRef.current = onBack;
+    }, [onBack]);
+
+    useEffect(() => {
+        window.history.pushState({ name: 'galaxy_view' }, '');
+        const handlePopState = () => {
+            if (onBackRef.current) onBackRef.current();
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => {
+            window.removeEventListener('popstate', handlePopState);
+        };
+    }, []);
+
+    const handleBackClick = () => {
+        window.history.back();
+    };
+
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth < 640);
         handleResize();
@@ -128,12 +149,23 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
             try {
                 const [empRes, assetRes, payRes] = await Promise.allSettled([
                     fetch(`${API_BASE}/api/employees`, { headers }),
-                    fetch(`${API_BASE}/api/assets`, { headers }),
+                    fetch(`${API_BASE}/api/assets/dashboard`, { headers }), 
                     fetch(`${API_BASE}/api/payroll`, { headers })
                 ]);
-                if (empRes.status === 'fulfilled' && empRes.value.ok) setEmployees(await empRes.value.json() || []);
-                if (assetRes.status === 'fulfilled' && assetRes.value.ok) setAssets(await assetRes.value.json() || []);
-                if (payRes.status === 'fulfilled' && payRes.value.ok) setPayrolls(await payRes.value.json() || []);
+                
+                if (empRes.status === 'fulfilled' && empRes.value.ok) {
+                    setEmployees(await empRes.value.json() || []);
+                }
+                
+                if (assetRes.status === 'fulfilled' && assetRes.value.ok) {
+                    const assetData = await assetRes.value.json();
+                    setAssets(assetData.assets || []); 
+                }
+                
+                if (payRes.status === 'fulfilled' && payRes.value.ok) {
+                    setPayrolls(await payRes.value.json() || []);
+                }
+                
             } catch (error) {
                 console.warn("Backend unavailable. Initializing Galaxy failed.", error);
             } finally {
@@ -332,7 +364,16 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     }, [galaxyData.nodes]);
 
     const activeAssets = useMemo(() => selectedNode?.type === 'employee' ? assets.filter(a => a.assigned_employee_id === selectedNode.employee_id) : [], [selectedNode, assets]);
-    const activePayroll = useMemo(() => selectedNode?.type === 'employee' ? payrolls.find(p => p.employee_id === selectedNode.employee_id) : null, [selectedNode, payrolls]);
+    
+    // Grabbing the most recent payroll associated with the user
+    const activePayroll = useMemo(() => {
+        if (selectedNode?.type === 'employee') {
+            const userPayrolls = payrolls.filter(p => p.employee_id === selectedNode.employee_id);
+            // Assuming payrolls come ordered, or grab the first one matched
+            return userPayrolls.length > 0 ? userPayrolls[0] : null;
+        }
+        return null;
+    }, [selectedNode, payrolls]);
 
     const aggregatedStats = useMemo(() => {
         if (!selectedNode || selectedNode.type === 'employee') return null;
@@ -343,7 +384,7 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                 totalEmps++;
                 const pay = payrolls.find(p => p.employee_id === node.employee_id);
                 if (pay) {
-                    totalPayroll += parseFloat(String(pay.net_salary).replace(/[^0-9.-]+/g, "")) || 0;
+                    totalPayroll += parseFloat(String(pay.net_salary || pay.net_pay).replace(/[^0-9.-]+/g, "")) || 0;
                 }
                 totalAssets += assets.filter(a => a.assigned_employee_id === node.employee_id).length;
             }
@@ -362,22 +403,15 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
     const handleMessageClick = (e) => {
         e.stopPropagation();
         if (onMessageUser && selectedNode) {
-            // Replicate the EXACT format that the QuickMessagesWidget (Contacts) uses.
-            // By directly assigning window.messagingTargetUser and supplying a robust 
-            // object structure, we avoid screen blanking / crash issues when switching components.
             const targetUser = {
-                ...selectedNode, // Preserve all original API node data just in case
+                ...selectedNode, 
                 id: selectedNode.employee_id || selectedNode.id,
                 name: selectedNode.name || `${selectedNode.first_name || ''} ${selectedNode.last_name || ''}`.trim() || 'User',
                 role: selectedNode.designation || selectedNode.role,
                 department: selectedNode.department_name || selectedNode.department
             };
             
-            // Apply straight to the global messaging target variable first to ensure 
-            // it's ready when the active feature updates
             window.messagingTargetUser = targetUser;
-            
-            // Execute the standard navigation handler
             onMessageUser(targetUser);
         }
     };
@@ -393,8 +427,8 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
             {/* Overlay UI: Header */}
             <div className="absolute top-6 left-6 z-30 pointer-events-none">
                 <div className="pointer-events-auto">
-                    <button onClick={onBack} className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors mb-4 px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <ArrowLeft size={16} /> Dashboard
+                    <button onClick={handleBackClick} className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors mb-4 px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 shadow-sm group">
+                        <ChevronLeft size={16} className="transition-transform group-hover:-translate-x-1" /> Dashboard
                     </button>
                     <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-3 drop-shadow-md">
                         <Command className="text-indigo-500" size={32}/>
@@ -688,14 +722,21 @@ export default function OrganizationGalaxy({ user, onBack, isDark, onMessageUser
                                         {canViewPayroll && activePayroll && (
                                             <div className="pt-2">
                                                 <div className="flex items-center justify-between mb-3 ml-1">
-                                                    <h3 className="text-[10px] font-bold uppercase tracking-widest text-emerald-500 flex items-center gap-1.5"><ShieldCheck size={14} /> Level 1 Clearance: Payroll</h3>
+                                                    <h3 className="text-[10px] font-bold uppercase tracking-widest text-emerald-500 flex items-center gap-1.5">
+                                                        <ShieldCheck size={14} /> Level 1 Clearance: Payroll
+                                                    </h3>
+                                                    {activePayroll.month && (
+                                                        <span className="text-[9px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-2.5 py-1 rounded-md">
+                                                            {activePayroll.month}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="bg-emerald-50 dark:bg-emerald-500/5 rounded-[1.25rem] p-5 border border-emerald-200 dark:border-emerald-500/20 space-y-4 shadow-sm relative overflow-hidden">
                                                     <div className="absolute -right-6 -top-6 text-emerald-500/10 rotate-12"><ShieldCheck size={100} /></div>
                                                     <div className="relative z-10 flex justify-between items-center text-sm font-semibold"><span className="text-slate-600 dark:text-slate-400">Basic Component</span><span className="text-slate-900 dark:text-white">₹{formatCurrency(activePayroll.basic_salary)}</span></div>
                                                     <div className="relative z-10 flex justify-between items-center text-sm font-semibold"><span className="text-slate-600 dark:text-slate-400">Bonus & Allowance</span><span className="text-slate-900 dark:text-white">+ ₹{formatCurrency(activePayroll.bonus)}</span></div>
                                                     <div className="relative z-10 flex justify-between items-center text-sm font-semibold"><span className="text-slate-600 dark:text-slate-400">Deductions & Tax</span><span className="text-rose-500">- ₹{formatCurrency(activePayroll.deductions)}</span></div>
-                                                    <div className="relative z-10 pt-4 mt-4 border-t border-emerald-200/60 dark:border-emerald-500/20 flex justify-between items-center"><span className="font-black text-emerald-800 dark:text-emerald-400 uppercase tracking-widest text-xs">Net Month End</span><span className="text-xl font-black text-emerald-600 dark:text-emerald-400">₹{formatCurrency(activePayroll.net_salary)}</span></div>
+                                                    <div className="relative z-10 pt-4 mt-4 border-t border-emerald-200/60 dark:border-emerald-500/20 flex justify-between items-center"><span className="font-black text-emerald-800 dark:text-emerald-400 uppercase tracking-widest text-xs">Net Month End</span><span className="text-xl font-black text-emerald-600 dark:text-emerald-400">₹{formatCurrency(activePayroll.net_salary || activePayroll.net_pay)}</span></div>
                                                 </div>
                                             </div>
                                         )}

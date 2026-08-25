@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { ChevronRight, ChevronLeft, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw } from 'lucide-react';
+import { ChevronRight, Bold, Smile, AtSign, Send, User, AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function MessagingSystem({ user, onBack, isDark, onUnreadCountChange }) {
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -83,13 +83,13 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
             if (res.ok) {
                 const data = await res.json();
                 let members = Array.isArray(data) ? data : [];
-                
+
                 const pendingTarget = window.messagingTargetUser || activeChatUserRef.current;
                 if (pendingTarget) {
                     const targetId = String(pendingTarget.id || pendingTarget.employee_id);
                     const target = members.find(m => String(m.id) === targetId) || pendingTarget;
                     if (!target.name) target.name = `${target.first_name || ''} ${target.last_name || ''}`.trim() || 'User';
-                    
+
                     // Reorder members to bring target to top
                     const targetIdx = members.findIndex(m => String(m.id) === targetId);
                     if (targetIdx > 0) {
@@ -98,7 +98,7 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                     } else if (targetIdx === -1) {
                         members.unshift(target);
                     }
-                    
+
                     setOrgMembers(members);
                     setActiveChatUser(target);
                     window.messagingTargetUser = null; // Clear safely after setting
@@ -119,7 +119,7 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
     }, [currentUserId, currentOrgId, apiUrl]);
 
     useEffect(() => { fetchMembers(); }, [fetchMembers]);
-    
+
     // Clear global routing state on unmount
     useEffect(() => {
         return () => {
@@ -333,12 +333,12 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
 
     // ── RENDER ────────────────────────────────────────────────────────────────
     return (
-        <div className="space-y-6">
+        <div className="space-y-3 md:space-y-6">
             <div>
-                <button onClick={onBack} className={`text-sm flex items-center mb-2 transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+                <button onClick={onBack} className={`md:hidden text-sm flex items-center mb-2 transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
                     <ChevronRight className="h-4 w-4 mr-1 rotate-180" /> Back to Modules
                 </button>
-                <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Messaging System</h2>
+                <h2 className={`text-xl md:text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Messaging System</h2>
             </div>
 
             {directoryError && (
@@ -350,11 +350,16 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                 </div>
             )}
 
-            <div className={`rounded-xl border h-[650px] flex overflow-hidden shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+            {/*
+              Responsive shell:
+              - Mobile: full-bleed, viewport-height card, no border/rounding (feels like a native app screen)
+              - Desktop (md+): fixed 650px height, bordered card like before
+            */}
+            <div className={`rounded-none md:rounded-xl border-0 md:border h-[calc(100dvh-150px)] md:h-[650px] flex overflow-hidden shadow-none md:shadow-sm -mx-4 md:mx-0 ${isDark ? 'bg-slate-900 md:border-slate-800' : 'bg-white md:border-slate-200'}`}>
 
-                {/* ── SIDEBAR ── */}
+                {/* ── SIDEBAR (contact list) ── */}
                 <div className={`${isMobileChatOpen ? 'hidden md:flex' : 'flex'} w-full md:w-1/3 lg:w-1/4 border-r flex-col ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                    <div className={`p-4 border-b font-bold ${isDark ? 'border-slate-800 text-slate-200' : 'border-slate-200 text-slate-800'}`}>
+                    <div className={`p-4 border-b font-bold shrink-0 ${isDark ? 'border-slate-800 text-slate-200' : 'border-slate-200 text-slate-800'}`}>
                         Conversations
                     </div>
                     <div className="overflow-y-auto flex-1 p-2 space-y-1">
@@ -400,35 +405,32 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                 </div>
 
                 {/* ── CHAT AREA ── */}
-                <div className={`${!isMobileChatOpen ? 'hidden md:flex' : 'flex'} flex-1 flex-col relative`}>
+                <div className={`${!isMobileChatOpen ? 'hidden md:flex' : 'flex'} flex-1 flex-col relative min-w-0`}>
                     {/* Header */}
-                    <div className={`p-4 border-b font-bold flex items-center justify-between ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
-                        <div className="flex items-center">
-                            <button onClick={() => setIsMobileChatOpen(false)} className={`md:hidden mr-2 p-1.5 rounded-lg transition-colors ${isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}>
-                                <ChevronLeft className="h-5 w-5" />
-                            </button>
+                    <div className={`p-3 md:p-4 border-b font-bold flex items-center justify-between shrink-0 ${isDark ? 'border-slate-800 text-white bg-slate-900' : 'border-slate-200 text-slate-800 bg-white'}`}>
+                        <div className="flex items-center min-w-0">
                             {(() => {
                                 const chatName = activeChatUser?.name || 'User';
                                 const headerColor = activeChatUser ? getAvatarColor(chatName) : { bg: isDark ? 'bg-slate-800' : 'bg-slate-200', text: isDark ? 'text-slate-400' : 'text-slate-500' };
                                 return (
-                                    <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 font-bold ${headerColor.bg} ${headerColor.text}`}>
+                                    <div className={`h-8 w-8 rounded-full flex items-center justify-center mr-3 font-bold shrink-0 ${headerColor.bg} ${headerColor.text}`}>
                                         {activeChatUser ? chatName.charAt(0) : <User className="h-4 w-4" />}
                                     </div>
                                 );
                             })()}
-                            {activeChatUser ? (activeChatUser.name || 'User') : 'Select a conversation'}
+                            <span className="truncate">{activeChatUser ? (activeChatUser.name || 'User') : 'Select a conversation'}</span>
                         </div>
                         {activeChatUser && (
-                            <span className="flex items-center gap-1.5 text-xs font-normal text-green-500">
-                                <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" /> Live
+                            <span className="flex items-center gap-1.5 text-xs font-normal text-green-500 shrink-0 ml-2">
+                                <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" /> <span className="hidden sm:inline">Live</span>
                             </span>
                         )}
                     </div>
 
                     {/* Messages */}
-                    <div className={`flex-1 p-5 space-y-4 overflow-y-auto ${isDark ? 'bg-slate-950/30' : 'bg-slate-50/50'}`}>
+                    <div className={`flex-1 p-3 md:p-5 space-y-4 overflow-y-auto ${isDark ? 'bg-slate-950/30' : 'bg-slate-50/50'}`}>
                         {!activeChatUser && !isLoading && (
-                            <div className="h-full flex items-center justify-center text-slate-400">
+                            <div className="h-full flex items-center justify-center text-slate-400 text-center px-4">
                                 Select a conversation to start messaging.
                             </div>
                         )}
@@ -439,7 +441,7 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
                             const isMe = String(msg.sender_id) === String(currentUserId);
                             return (
                                 <div key={String(msg.message_id) || idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                    <div className={`px-4 py-2.5 rounded-2xl max-w-[75%] shadow-sm text-sm ${
+                                    <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] sm:max-w-[75%] shadow-sm text-sm break-words ${
                                         isMe
                                             ? 'bg-blue-600 text-white rounded-tr-sm'
                                             : isDark ? 'bg-slate-800 text-slate-200 rounded-tl-sm' : 'bg-white border text-slate-800 rounded-tl-sm'
@@ -452,7 +454,7 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
 
                     {/* Mention Dropdown */}
                     {showMentionDropdown && orgMembers.length > 0 && (
-                        <div className={`absolute bottom-[110px] left-6 w-56 max-h-48 overflow-y-auto rounded-xl border shadow-xl z-50 ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
+                        <div className={`absolute bottom-[110px] left-3 md:left-6 w-56 max-h-48 overflow-y-auto rounded-xl border shadow-xl z-50 ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
                             {orgMembers.map(m => (
                                 <button key={m.id} type="button" onClick={() => handleSelectMention(m.name)}
                                         className={`w-full text-left px-4 py-2 text-sm font-medium ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>
@@ -464,7 +466,7 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
 
                     {/* Emoji Picker */}
                     {showEmojiPicker && (
-                        <div className={`absolute bottom-[110px] left-6 p-3 rounded-xl border shadow-xl flex gap-2 flex-wrap max-w-[220px] z-50 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
+                        <div className={`absolute bottom-[110px] left-3 md:left-6 p-3 rounded-xl border shadow-xl flex gap-2 flex-wrap max-w-[220px] z-50 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
                             {quickEmojis.map(e => (
                                 <button key={e} type="button"
                                         onClick={() => { editorRef.current?.focus(); document.execCommand('insertText', false, e); setShowEmojiPicker(false); }}
@@ -477,7 +479,7 @@ export default function MessagingSystem({ user, onBack, isDark, onUnreadCountCha
 
                     {/* Input */}
                     {activeChatUser && (
-                        <div className={`p-4 ${isDark ? 'bg-slate-900 border-t border-slate-800' : 'bg-white border-t border-slate-200'}`}>
+                        <div className={`p-3 md:p-4 shrink-0 ${isDark ? 'bg-slate-900 border-t border-slate-800' : 'bg-white border-t border-slate-200'}`}>
                             <div className={`border rounded-2xl p-3 flex flex-col justify-between min-h-[100px] shadow-sm ${isDark ? 'bg-slate-950 border-slate-700 focus-within:border-blue-500 text-white' : 'bg-slate-50 border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 text-slate-900'}`}>
                                 <div
                                     ref={editorRef}
