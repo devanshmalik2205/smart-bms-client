@@ -158,6 +158,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
   // ─── EMP state ──────────────────────────────────────────────────────────
   const [todayRecord, setTodayRecord] = useState(undefined); // undefined = loading, null = no record
   const [halfDay, setHalfDay] = useState(null);      // approved half-day record for today
+  const [todayLeave, setTodayLeave] = useState(null);  // approved full-day leave today (blocks check-in/out)
   const [historyRows, setHistoryRows] = useState([]);
   const [gpsStatus, setGpsStatus] = useState('idle');    // idle | checking | ok | denied | far
   const [gpsDistance, setGpsDistance] = useState(null);
@@ -243,9 +244,27 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     }
   };
 
+  // Check for any approved full-day (non-half-day) leave covering today
+  const fetchTodayLeaveStatus = async () => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await apiClient.get(`/api/leaves?employee_id=${userId}&start_date=${today}&end_date=${today}`);
+      const leaves = Array.isArray(res.data) ? res.data : [];
+      const fullDayLeave = leaves.find(
+        (l) =>
+          Number(l.employee_id) === userId &&
+          l.status === 'approved' &&
+          String(l.leave_type || '').trim().toLowerCase() !== 'half day'
+      );
+      setTodayLeave(fullDayLeave || null);
+    } catch {
+      setTodayLeave(null);
+    }
+  };
+
   const fetchMyHistory = async () => {
     try {
-      const res = await apiClient.get('/api/attendance');
+      const res = await apiClient.get(`/api/attendance?employee_id=${userId}`);
       const all = Array.isArray(res.data) ? res.data : [];
       setHistoryRows(all.filter((r) => Number(r.employee_id) === userId));
     } catch {
@@ -272,6 +291,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     if (isEmp) {
       fetchTodayRecord();
       fetchHalfDayStatus();
+      fetchTodayLeaveStatus();
       fetchMyHistory();
     } else {
       fetchAllAttendance();
@@ -279,6 +299,18 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Keep today's status and half-day approval fresh without requiring a manual reload —
+  // an admin can approve a half-day or edit today's record while this tab is already open.
+  useEffect(() => {
+    if (!isEmp) return;
+    const poll = setInterval(() => {
+      fetchTodayRecord();
+      fetchHalfDayStatus();
+      fetchTodayLeaveStatus();
+    }, 30000);
+    return () => clearInterval(poll);
+  }, [isEmp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ─── EMP: time-gate logic ─────────────────────────────────────────────────
   const checkGPS = useCallback(() => {
@@ -323,15 +355,24 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
 
 
   // ─── EMP: time-gate logic ─────────────────────────────────────────────────
+  // Fixed office hours: check-in opens at 09:00, checkout at 17:00 (IST)
+  const CHECKIN_HOUR  = 9;  const CHECKIN_MIN  = 0;   // 09:00
+  const CHECKOUT_HOUR = 17; const CHECKOUT_MIN = 0;   // 17:00
+  const LATE_HOUR     = 9;  const LATE_MIN     = 10;  // 09:10 threshold
+
   const isAfterTime = (h, m) => {
     const now = currentTime;
     return now.getHours() > h || (now.getHours() === h && now.getMinutes() >= m);
   };
 
-  const checkInAllowed = isAfterTime(checkInHour, checkInMin);
+  // True if current time is after 09:00
+  const checkInAllowed = !todayLeave && isAfterTime(CHECKIN_HOUR, CHECKIN_MIN);
+
+  // For checkout: half-day employees use approved_checkout_time, others must wait until 17:00
   const checkOutAllowed = (() => {
+    if (todayLeave) return false; // blocked by full-day leave
     if (!halfDay?.approved_checkout_time) {
-      return isAfterTime(checkOutHour, checkOutMin);
+      return isAfterTime(CHECKOUT_HOUR, CHECKOUT_MIN);
     }
     if (typeof halfDay.approved_checkout_time === 'number' || (!isNaN(Number(halfDay.approved_checkout_time)) && !String(halfDay.approved_checkout_time).includes(':') && !String(halfDay.approved_checkout_time).includes('-'))) {
       const d = new Date(typeof halfDay.approved_checkout_time === 'string' && halfDay.approved_checkout_time.length <= 10 ? Number(halfDay.approved_checkout_time) * 1000 : Number(halfDay.approved_checkout_time));
@@ -344,6 +385,17 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     }
     const parts = timeStr.split(':');
     return isAfterTime(Number(parts[0]) || 0, Number(parts[1]) || 0);
+  })();
+
+  // Is the current or already-recorded check-in after 09:10? (used for late badge)
+  const isLateCheckin = (() => {
+    if (todayRecord?.check_in_time) {
+      // Check stored check-in time
+      const t = String(todayRecord.check_in_time).slice(0, 5).split(':');
+      const h = Number(t[0]); const m = Number(t[1]);
+      if (!isNaN(h) && !isNaN(m)) return h * 60 + m > LATE_HOUR * 60 + LATE_MIN;
+    }
+    return false;
   })();
 
   // Bug #61: Countdown timer displaying negative values once hour has passed instead of 00:00 or null
@@ -531,6 +583,11 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
         const [h1, m1] = checkIn.split(':').map(Number);
         const [h2, m2] = checkOut.split(':').map(Number);
         if (!isNaN(h1) && !isNaN(m1) && !isNaN(h2) && !isNaN(m2)) {
+          if ((h2 * 60 + m2) < (h1 * 60 + m1)) {
+            setError("Check-out time cannot be earlier than check-in time.");
+            setIsLoading(false);
+            return;
+          }
           hrs = Math.max(0, parseFloat((((h2 * 60 + m2) - (h1 * 60 + m1)) / 60).toFixed(2)));
         }
       }
@@ -558,9 +615,13 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     }
   };
 
-  const visibleRows = useMemo(() => {
+  const baseRows = useMemo(() => {
     const base = Array.isArray(rows) ? rows : [];
-    let filtered = !showAll ? base.filter((r) => Number(r.employee_id) === userId) : base;
+    return !showAll ? base.filter((r) => Number(r.employee_id) === userId) : base;
+  }, [rows, showAll, userId]);
+
+  const visibleRows = useMemo(() => {
+    let filtered = baseRows;
     if (adminSearch.trim()) {
       const q = adminSearch.trim().toLowerCase();
       filtered = filtered.filter(
@@ -578,11 +639,12 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
       });
     }
     return filtered;
-  }, [rows, showAll, userId, adminSearch, adminStatusFilter]);
+  }, [baseRows, adminSearch, adminStatusFilter]);
 
-  // Admin KPI Stats
+  // Admin KPI Stats — computed from baseRows (role-visibility only) so the cards show stable,
+  // real totals regardless of what the admin is currently searching/filtering for in the table.
   const adminKpiStats = useMemo(() => {
-    const list = Array.isArray(visibleRows) ? visibleRows : [];
+    const list = Array.isArray(baseRows) ? baseRows : [];
     const total = list.length;
     const present = list.filter(r => {
       const st = String(r.attendance_status || r.status || '').trim().toLowerCase();
@@ -595,7 +657,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     }).length;
     const rate = total > 0 ? Math.round((present / total) * 100) : 100;
     return { total, present, late, onLeave, rate };
-  }, [visibleRows]);
+  }, [baseRows]);
 
   // Employee KPI Stats
   const empKpiStats = useMemo(() => {
@@ -700,6 +762,18 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
       statusLabel = status || 'Checked Out';
       statusColor = status === 'Half Day' ? 'text-orange-600 dark:text-orange-400' : 'text-blue-600 dark:text-blue-400';
       statusDot = status === 'Half Day' ? 'bg-orange-500' : 'bg-blue-500';
+    } else if (status === 'On Leave') {
+      statusLabel = 'On Leave';
+      statusColor = 'text-purple-600 dark:text-purple-400';
+      statusDot = 'bg-purple-500';
+    } else if (status === 'Holiday') {
+      statusLabel = 'Holiday';
+      statusColor = 'text-cyan-600 dark:text-cyan-400';
+      statusDot = 'bg-cyan-500';
+    } else if (status === 'Absent') {
+      statusLabel = 'Absent';
+      statusColor = 'text-rose-600 dark:text-rose-400';
+      statusDot = 'bg-rose-500';
     } else {
       statusLabel = 'Attendance Pending';
       statusColor = 'text-slate-500 dark:text-slate-400';
@@ -725,12 +799,20 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
             )}
           </div>
         </div>
-        {halfDay && (
+        {halfDay?.status === 'approved' && (
           <span className={`text-xs px-2.5 py-1 rounded-full border font-medium backdrop-blur-sm ${isDark
             ? 'border-orange-700/40 bg-orange-950/30 text-orange-300'
             : 'border-orange-200/60 bg-orange-50/80 text-orange-700'
             }`}>
             Half Day Approved · Out by {fmt12(halfDay.approved_checkout_time)}
+          </span>
+        )}
+        {halfDay?.status === 'pending' && (
+          <span className={`text-xs px-2.5 py-1 rounded-full border font-medium backdrop-blur-sm ${isDark
+            ? 'border-amber-700/40 bg-amber-950/30 text-amber-300'
+            : 'border-amber-200/60 bg-amber-50/80 text-amber-700'
+            }`}>
+            Half Day Requested · Pending Approval
           </span>
         )}
       </div>
@@ -742,12 +824,14 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
     const alreadyCheckedIn = !!todayRecord?.check_in_time;
     const alreadyCheckedOut = !!todayRecord?.check_out_time;
     const gpsOk = gpsStatus === 'ok';
+    const onLeaveToday = !!todayLeave;
 
-    const checkInBtnEnabled = checkInAllowed && gpsOk && !alreadyCheckedIn && !checkingIn;
-    const checkOutBtnEnabled = checkOutAllowed && gpsOk && alreadyCheckedIn && !alreadyCheckedOut && !checkingOut;
+    // Disable buttons if on approved full-day leave
+    const checkInBtnEnabled = checkInAllowed && gpsOk && !alreadyCheckedIn && !checkingIn && !onLeaveToday;
+    const checkOutBtnEnabled = checkOutAllowed && gpsOk && alreadyCheckedIn && !alreadyCheckedOut && !checkingOut && !onLeaveToday;
 
-    const checkInCountdown = !checkInAllowed ? timeUntil(checkInHour, checkInMin) : null;
-    const checkOutCountdown = !checkOutAllowed && !halfDay ? timeUntil(checkOutHour, checkOutMin) : null;
+    const checkInCountdown = !isAfterTime(CHECKIN_HOUR, CHECKIN_MIN) ? timeUntil(CHECKIN_HOUR, CHECKIN_MIN) : null;
+    const checkOutCountdown = !checkOutAllowed && !halfDay && !onLeaveToday ? timeUntil(CHECKOUT_HOUR, CHECKOUT_MIN) : null;
 
     return (
       <div className="space-y-6">
@@ -825,6 +909,31 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               </div>
             )}
 
+            {/* ── On-Leave Banner: shown when employee has an approved full-day leave today ── */}
+            {onLeaveToday && (
+              <div className={`rounded-xl p-4 flex items-start gap-3 backdrop-blur-sm ${isDark
+                ? 'bg-purple-500/10 text-purple-300 border border-purple-500/20'
+                : 'bg-purple-50/80 text-purple-700 border border-purple-200/60'
+                }`}>
+                <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-sm">You are on approved {todayLeave.leave_type} today.</p>
+                  <p className="text-xs mt-0.5 opacity-80">Check-in and check-out are not available on leave days.</p>
+                </div>
+              </div>
+            )}
+
+            {/* ── Late Arrival Badge ── */}
+            {isLateCheckin && (
+              <div className={`rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold backdrop-blur-sm ${isDark
+                ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
+                : 'bg-amber-50/80 text-amber-700 border border-amber-200/60'
+                }`}>
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                Late Arrival — Checked in after 09:10 AM
+              </div>
+            )}
+
             {/* Verification Status Indicators */}
             <div className="space-y-3">
               {/* GPS status */}
@@ -881,10 +990,12 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                     <span className="text-emerald-600 dark:text-emerald-400 font-medium">
                       ✓ Checked in at {fmt12(todayRecord.check_in_time)}
                     </span>
+                  ) : onLeaveToday ? (
+                    <span className="text-purple-600 dark:text-purple-400">Not available — on leave</span>
                   ) : checkInAllowed ? (
                     'Check-in is now open'
                   ) : (
-                    <span>Opens in <strong>{checkInCountdown}</strong> ({checkInHour % 12 || 12}:{String(checkInMin).padStart(2, '0')} {checkInHour >= 12 ? 'PM' : 'AM'})</span>
+                    <span>Opens in <strong>{checkInCountdown}</strong> (09:00 AM)</span>
                   )}
                 </div>
                 <button
@@ -925,6 +1036,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                     <span className="text-blue-600 dark:text-blue-400 font-medium">
                       ✓ Checked out at {fmt12(todayRecord.check_out_time)}
                     </span>
+                  ) : onLeaveToday ? (
+                    <span className="text-purple-600 dark:text-purple-400">Not available — on leave</span>
                   ) : halfDay?.approved_checkout_time ? (
                     <span className="text-orange-600 dark:text-orange-400">
                       Half Day — early checkout at {fmt12(halfDay.approved_checkout_time)}
@@ -932,7 +1045,7 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
                   ) : checkOutAllowed ? (
                     'Check-out is now open'
                   ) : (
-                    <span>Opens in <strong>{checkOutCountdown}</strong> ({checkOutHour % 12 || 12}:{String(checkOutMin).padStart(2, '0')} {checkOutHour >= 12 ? 'PM' : 'AM'})</span>
+                    <span>Opens in <strong>{checkOutCountdown}</strong> (05:00 PM)</span>
                   )}
                 </div>
                 <button
@@ -962,6 +1075,34 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
               </div>
             </div>
 
+            {/* Request Half Day quick action */}
+            {!alreadyCheckedOut && !halfDay && (
+              <div className={`rounded-2xl border p-4 flex items-center justify-between gap-3 backdrop-blur-sm ${isDark ? 'border-slate-600/40 bg-slate-800/20' : 'border-slate-200/60 bg-white/40'}`}>
+                <div className={`flex items-center gap-2 text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <Clock className="h-4 w-4 shrink-0" />
+                  <span>Need to leave early today? You can request a half day.</span>
+                </div>
+                <button
+                  onClick={handleRequestHalfDay}
+                  disabled={requestingHalfDay}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed ${isDark
+                    ? 'bg-orange-500/10 text-orange-300 border border-orange-500/20 hover:bg-orange-500/20'
+                    : 'bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100'
+                    }`}
+                >
+                  {requestingHalfDay ? (<><Loader2 className="h-3.5 w-3.5 animate-spin" /> Requesting…</>) : 'Request Half Day'}
+                </button>
+              </div>
+            )}
+            {halfDayMsg && (
+              <div className={`rounded-xl p-3 text-xs flex items-center gap-2 backdrop-blur-sm ${isDark
+                ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
+                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}>
+                <CheckCircle className="h-4 w-4 shrink-0" />
+                {halfDayMsg}
+              </div>
+            )}
 
             {/* Bug #68: GPS & Error alert notification display */}
             {(gpsStatus === 'far' || gpsStatus === 'denied' || error) && (
