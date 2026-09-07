@@ -128,8 +128,8 @@ export default function AttendanceManagement({ isDark, user, permissions }) {
   const assignedBranch = useMemo(() => {
     return getAssignedBranch(user?.branch_id || user?.branchId) || {
       branch_name: 'Assigned Branch',
-      latitude: 28.198169,
-      longitude: 76.637184,
+      latitude: 28.247769,
+      longitude: 76.812636,
       radius_meters: 1000,
     };
   }, [getAssignedBranch, user]);
